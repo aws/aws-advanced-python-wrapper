@@ -747,8 +747,8 @@ class TestBlueGreenDeploymentAsync:
                     version = record[6]
                     is_green = BlueGreenRole.parse_role(role, version) == BlueGreenRole.TARGET
 
-                    def _log_and_return_time(_: Any) -> int:
-                        self.logger.debug(f"[AsyncDirectTopology @ {host_id}] Status changed to: {status}.")
+                    def _log_and_return_time(changed_status: Any) -> int:
+                        self.logger.debug(f"[AsyncDirectTopology @ {host_id}] Status changed to: {changed_status}.")
                         return perf_counter_ns()
 
                     if is_green:

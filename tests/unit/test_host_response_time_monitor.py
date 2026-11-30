@@ -73,11 +73,12 @@ def test_run_host_available(mock_conn, mock_plugin_service, host_info, props):
     mock_plugin_service.force_connect.assert_called()
 
     mock_conn.close.assert_called_once()
-    monitor._is_stopped.is_set()
-    monitor._monitoring_conn is None
+    assert monitor._is_stopped.is_set()
+    assert monitor._monitoring_conn is None
 
 
 def test_run_interrupted(mocker, mock_plugin_service, host_info, props):
+    mocker.patch("aws_advanced_python_wrapper.fastest_response_strategy_plugin.Thread")
     mocker.patch(
         "aws_advanced_python_wrapper.fastest_response_strategy_plugin.HostResponseTimeMonitor._open_connection", side_effect=InterruptedError())
     monitor: HostResponseTimeMonitor = HostResponseTimeMonitor(
@@ -85,29 +86,29 @@ def test_run_interrupted(mocker, mock_plugin_service, host_info, props):
         host_info,
         props, 1_000)
 
+    monitor.run()
+
     mock_plugin_service.driver_dialect.ping.assert_not_called()
     mock_plugin_service.force_connect.assert_not_called()
+    assert monitor._is_stopped.is_set()
+    assert monitor._monitoring_conn is None
 
-    monitor._is_stopped.is_set()
-    monitor._monitoring_conn is None
 
-
-def test_connect_interrupted(mocker, mock_conn, mock_plugin_service, host_info, props, mock_driver_dialect):
-    exception = Exception("Test Exception")
-    plugin_service = mocker.MagicMock()
-    plugin_service.driver_dialect = mock_driver_dialect
-
+def test_connect_interrupted(mocker, mock_conn, mock_plugin_service, host_info, props):
+    mocker.patch("aws_advanced_python_wrapper.fastest_response_strategy_plugin.Thread")
     monitor: HostResponseTimeMonitor = HostResponseTimeMonitor(
         mock_plugin_service,
         host_info,
         props, 1_000)
 
     def force_connect_side_effect(host_info, properties, timeout_event) -> Connection:
-
         monitor._monitoring_conn = mock_conn
-        raise exception
+        raise Exception("Test Exception")
 
     mock_plugin_service.force_connect.side_effect = force_connect_side_effect
 
-    monitor._is_stopped.is_set()
-    monitor._monitoring_conn is None
+    monitor._open_connection()
+
+    mock_conn.close.assert_called_once()
+    assert monitor._monitoring_conn is None
+    assert not monitor._is_stopped.is_set()

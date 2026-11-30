@@ -302,7 +302,7 @@ def test_async_mixin_runs_parent_and_passes_failover_errors_through():
 
         class _ParentRaises:
             def do_execute(self, *a, **k):
-                raise raised
+                raise raised  # noqa: B023
 
         class _DialectRaises(_AsyncDriverErrorNormalizeMixin, _ParentRaises):
             pass

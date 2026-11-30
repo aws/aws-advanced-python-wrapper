@@ -198,9 +198,6 @@ class StaleDnsPlugin(Plugin):
 
         init_host_provider_func()
 
-        if self._host_list_provider_service.is_static_host_list_provider():
-            raise Exception(Messages.get_formatted("StaleDnsPlugin.RequireDynamicProvider"))
-
     def notify_host_list_changed(self, changes: Dict[str, Set[HostEvent]]):
         self._stale_dns_helper.notify_host_list_changed(changes)
 

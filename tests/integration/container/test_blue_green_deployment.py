@@ -562,8 +562,8 @@ class TestBlueGreenDeployment:
                             version = record[6]
                             is_green = BlueGreenRole.parse_role(role, version) == BlueGreenRole.TARGET
 
-                            def _log_and_return_time(_) -> int:
-                                self.logger.debug(f"[DirectTopology] @ {host_id}] Status changed to: {status}.")
+                            def _log_and_return_time(changed_status) -> int:
+                                self.logger.debug(f"[DirectTopology] @ {host_id}] Status changed to: {changed_status}.")
                                 return perf_counter_ns()
 
                             if is_green:

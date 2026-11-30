@@ -478,7 +478,7 @@ class TestReadWriteSplittingAsync:
                 if test_driver == TestDriver.MYSQL_ASYNC:
                     await conn.set_read_only(True)
                 elif test_driver == TestDriver.PG_ASYNC:
-                    with pytest.raises(Exception):
+                    with pytest.raises(Exception):  # noqa: B017
                         await conn.set_read_only(True)
                     assert conn.read_only is False
 
@@ -1285,13 +1285,13 @@ class TestReadWriteSplittingAsync:
                     assert privileged_driver_conn is not limited_driver_conn
 
                     async with conn2.cursor() as cursor2:
-                        with pytest.raises(Exception):
+                        with pytest.raises(Exception):  # noqa: B017
                             # The limited user does not have create permissions on the default database, so this should fail
                             await cursor2.execute(
                                 f"CREATE DATABASE {limited_user_new_db}"
                             )
 
-                        with pytest.raises(Exception):
+                        with pytest.raises(Exception):  # noqa: B017
                             await connect_async(
                                 test_driver=test_driver,
                                 connect_params=wrong_user_right_password_props,

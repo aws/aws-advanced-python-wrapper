@@ -112,7 +112,7 @@ def test_setup_empty_host(round_robin_host_selector, default_props, hosts_list_1
     default_props[WrapperProperties.ROUND_ROBIN_HOST_WEIGHT_PAIRS.name] = host_weights
 
     with pytest.raises(AwsWrapperError):
-        round_robin_host_selector.get_host(hosts_list_123, HostRole.READER, default_props).host
+        round_robin_host_selector.get_host(hosts_list_123, HostRole.READER, default_props)
 
 
 def test_setup_empty_weight(round_robin_host_selector, default_props, hosts_list_123):
@@ -152,7 +152,7 @@ def test_setup_bad_weight_format(round_robin_host_selector, default_props, hosts
     default_props[WrapperProperties.ROUND_ROBIN_HOST_WEIGHT_PAIRS.name] = host_weights
 
     with pytest.raises(AwsWrapperError):
-        round_robin_host_selector.get_host(hosts_list_123, HostRole.READER, default_props).host
+        round_robin_host_selector.get_host(hosts_list_123, HostRole.READER, default_props)
 
 
 def test_setup_float_weights(round_robin_host_selector, default_props, hosts_list_123):
@@ -169,7 +169,7 @@ def test_setup_float_default_weight(round_robin_host_selector, default_props, ho
     default_props[WrapperProperties.ROUND_ROBIN_HOST_WEIGHT_PAIRS.name] = "1.123"
 
     with pytest.raises(AwsWrapperError):
-        round_robin_host_selector.get_host(hosts_list_123, HostRole.READER, default_props).host
+        round_robin_host_selector.get_host(hosts_list_123, HostRole.READER, default_props)
 
 
 def test_setup_negative_weight(round_robin_host_selector, default_props, hosts_list_123):
@@ -186,21 +186,21 @@ def test_setup_negative_default_weight(round_robin_host_selector, default_props,
     default_props[WrapperProperties.ROUND_ROBIN_HOST_WEIGHT_PAIRS.name] = "-1"
 
     with pytest.raises(AwsWrapperError):
-        round_robin_host_selector.get_host(hosts_list_123, HostRole.READER, default_props).host
+        round_robin_host_selector.get_host(hosts_list_123, HostRole.READER, default_props)
 
 
 def test_setup_parse_weight_error(round_robin_host_selector, default_props, hosts_list_123):
     default_props[WrapperProperties.ROUND_ROBIN_HOST_WEIGHT_PAIRS.name] = "instance-0:1,instance-1:1a"
 
     with pytest.raises(AwsWrapperError):
-        round_robin_host_selector.get_host(hosts_list_123, HostRole.READER, default_props).host
+        round_robin_host_selector.get_host(hosts_list_123, HostRole.READER, default_props)
 
 
 def test_setup_parse_default_weight_error(round_robin_host_selector, default_props, hosts_list_123):
     default_props[WrapperProperties.ROUND_ROBIN_HOST_WEIGHT_PAIRS.name] = "1a"
 
     with pytest.raises(AwsWrapperError):
-        round_robin_host_selector.get_host(hosts_list_123, HostRole.READER, default_props).host
+        round_robin_host_selector.get_host(hosts_list_123, HostRole.READER, default_props)
 
 
 def test_get_host_no_readers(round_robin_host_selector, default_props, writer_hosts_list):

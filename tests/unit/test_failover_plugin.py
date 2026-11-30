@@ -33,8 +33,6 @@ from aws_advanced_python_wrapper.failover_plugin import (FailoverMode,
 from aws_advanced_python_wrapper.failover_result import (ReaderFailoverResult,
                                                          WriterFailoverResult)
 from aws_advanced_python_wrapper.host_availability import HostAvailability
-from aws_advanced_python_wrapper.host_list_provider import \
-    HostListProviderService
 from aws_advanced_python_wrapper.hostinfo import HostInfo
 from aws_advanced_python_wrapper.pep249 import Error
 from aws_advanced_python_wrapper.utils.notifications import HostEvent
@@ -100,9 +98,7 @@ def test_init_host_provider_failover_disabled(plugin_service_mock, host_list_pro
     WrapperProperties.ENABLE_FAILOVER.set(properties, "False")
     plugin = FailoverPlugin(plugin_service_mock, properties)
 
-    with mock.patch.object(HostListProviderService, "is_static_host_list_provider") as method_mock:
-        plugin.init_host_provider(properties, host_list_provider_service_mock, init_host_provider_func_mock)
-        method_mock.assert_not_called()
+    plugin.init_host_provider(properties, host_list_provider_service_mock, init_host_provider_func_mock)
 
 
 def test_init_host_provider_with_static_host_provider(plugin_service_mock, host_list_provider_service_mock,
@@ -114,10 +110,8 @@ def test_init_host_provider_with_static_host_provider(plugin_service_mock, host_
     plugin.init_host_provider(properties, host_list_provider_service_mock, init_host_provider_func_mock)
     plugin._host_list_provider_service.host_list_provider = host_list_provider_mock
 
-    with mock.patch.object(HostListProviderService, "is_static_host_list_provider") as method_mock:
-        plugin.init_host_provider(properties, host_list_provider_service_mock, init_host_provider_func_mock)
-        plugin._host_list_provider_service.host_list_provider = host_list_provider_mock
-        method_mock.assert_not_called()
+    plugin.init_host_provider(properties, host_list_provider_service_mock, init_host_provider_func_mock)
+    plugin._host_list_provider_service.host_list_provider = host_list_provider_mock
 
     assert host_list_provider_service_mock.host_list_provider == host_list_provider_mock
 

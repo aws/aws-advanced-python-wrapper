@@ -361,7 +361,7 @@ def test_network_exception_retries_then_raises():
         strategy_pick=reader,
     )
     driver_dialect.connect.side_effect = RuntimeError("network-down")
-    svc.is_network_exception = MagicMock(return_value=True)  # type: ignore[method-assign]
+    svc.is_network_exception = MagicMock(return_value=True)
 
     host = _cluster_host_info(_READER_CLUSTER)
 
@@ -396,10 +396,10 @@ def test_availability_marked_when_verification_fails_after_connecting():
         strategy_pick=reader,
     )
     # Candidate connect succeeds; the role probe then fails with a network error.
-    svc.connect = AsyncMock(return_value=MagicMock(name="instance_conn"))  # type: ignore[method-assign]
-    svc.get_host_role = AsyncMock(  # type: ignore[method-assign]
+    svc.connect = AsyncMock(return_value=MagicMock(name="instance_conn"))
+    svc.get_host_role = AsyncMock(
         side_effect=RuntimeError("probe failed"))
-    svc.is_network_exception = MagicMock(return_value=True)  # type: ignore[method-assign]
+    svc.is_network_exception = MagicMock(return_value=True)
 
     host = _cluster_host_info(_READER_CLUSTER)
 
@@ -436,7 +436,7 @@ def test_login_exception_raises_without_retrying():
         strategy_pick=reader,
     )
     driver_dialect.connect.side_effect = RuntimeError("bad password")
-    svc.is_login_exception = MagicMock(return_value=True)  # type: ignore[method-assign]
+    svc.is_login_exception = MagicMock(return_value=True)
 
     host = _cluster_host_info(_READER_CLUSTER)
 
@@ -497,7 +497,7 @@ def test_instance_connect_skips_this_plugin():
     writer = _writer_host()
     plugin, svc, driver_dialect = _build(
         all_hosts=(writer,), role=HostRole.WRITER, strategy_pick=writer)
-    svc.connect = AsyncMock(return_value=MagicMock(name="instance_conn"))  # type: ignore[method-assign]
+    svc.connect = AsyncMock(return_value=MagicMock(name="instance_conn"))
 
     host = _cluster_host_info(_WRITER_CLUSTER)
 
@@ -529,7 +529,7 @@ def test_stale_topology_uses_is_rds_instance_not_cluster_dns():
         port=5432, role=HostRole.WRITER)
     plugin, svc, driver_dialect = _build(
         all_hosts=(custom_cluster_host,), role=HostRole.WRITER)
-    svc.connect = AsyncMock(name="should_not_be_used")  # type: ignore[method-assign]
+    svc.connect = AsyncMock(name="should_not_be_used")
     cluster_conn = MagicMock(name="cluster_conn")
 
     host = _cluster_host_info(_WRITER_CLUSTER)

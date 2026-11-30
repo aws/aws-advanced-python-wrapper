@@ -236,13 +236,13 @@ def test_fake_plugin_exercises_every_abc_method():
 def test_async_driver_dialect_is_abstract():
     """AsyncDriverDialect cannot be instantiated directly."""
     with pytest.raises(TypeError):
-        AsyncDriverDialect()  # type: ignore[abstract]
+        AsyncDriverDialect()
 
 
 def test_async_plugin_is_abstract():
     """AsyncPlugin cannot be instantiated directly (subscribed_methods is abstract)."""
     with pytest.raises(TypeError):
-        AsyncPlugin()  # type: ignore[abstract]
+        AsyncPlugin()
 
 
 def test_async_plugin_default_behaviors():

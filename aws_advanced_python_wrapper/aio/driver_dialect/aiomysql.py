@@ -259,7 +259,7 @@ class AsyncAiomysqlDriverDialect(AsyncDriverDialect):
                 "SET SESSION TRANSACTION READ WRITE"
             )
         # Stash intent on the conn so is_read_only can read it back.
-        conn._aws_read_only = bool(read_only)  # type: ignore[attr-defined]
+        conn._aws_read_only = bool(read_only)
 
     async def can_execute_query(self, conn: Any) -> bool:
         # aiomysql exposes ``closed`` (no ``open`` -- see is_closed).

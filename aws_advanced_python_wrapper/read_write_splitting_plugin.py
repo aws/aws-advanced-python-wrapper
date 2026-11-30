@@ -458,10 +458,7 @@ class ReadWriteSplittingPlugin(AbstractReadWriteSplittingPlugin):
 
         current_conn = connect_func()
 
-        if not is_initial_connection or (
-            self._host_list_provider_service is not None
-            and self._host_list_provider_service.is_static_host_list_provider()
-        ):
+        if not is_initial_connection:
             return current_conn
 
         current_role = self._plugin_service.get_host_role(current_conn)
