@@ -229,7 +229,7 @@ def env(mocker):
     """The plugin's collaborators, patched where the plugin looks them up: no database, no KMS, no thread."""
     env = SimpleNamespace(configs=[SSN, DOB], built=[], on_start=lambda metadata: None)
 
-    def build(source, sql, config):
+    def build(source, driver_dialect, sql, config):
         env.built.append(FakeMetadata(sql, env.configs, env))
         return env.built[-1]
 

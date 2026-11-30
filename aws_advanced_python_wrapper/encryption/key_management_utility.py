@@ -43,6 +43,7 @@ from aws_advanced_python_wrapper.utils.properties import (Properties,
 from aws_advanced_python_wrapper.wrapper import AwsWrapperConnection
 
 if TYPE_CHECKING:
+    from aws_advanced_python_wrapper.driver_dialect import DriverDialect
     from aws_advanced_python_wrapper.encryption.config import EncryptionConfig
 
 logger = Logger(__name__)
@@ -117,25 +118,27 @@ class KeyManagementUtility:
         driver_props = Properties(props or {})
         target = connection.target_connection if isinstance(connection, AwsWrapperConnection) else connection
         dialect = DriverDialectManager().get_dialect_for_connection(target, driver_props)
-        if not isinstance(dialect, EncryptionDriverDialect):
+        # The None check comes first so mypy narrows to a dialect that has both bases.
+        if dialect is None or not isinstance(dialect, EncryptionDriverDialect):
             raise EncryptionConfigError(
                 Messages.get_formatted("KeyManagementUtility.UnsupportedDriver", type(target).__name__))
         if dialect.get_connection_from_obj(connection) is not connection:
             # props' socket_timeout applies only to the driver's own connection, because that is the only connection this dialect can abort.
             # On any other object only its own settings limit a statement, such as the socket_timeout an AwsWrapperConnection was opened with.
             driver_props.pop(WrapperProperties.SOCKET_TIMEOUT_SEC.name, None)
-        self._driver_dialect = dialect
+        self._driver_dialect: DriverDialect = dialect
+        self._encryption_dialect: EncryptionDriverDialect = dialect
         self._connections = CallerConnectionSource(connection)
         self._kms = kms_client
         self._config = config
         # Interpolated into every statement below.
         self._schema = config.metadata_schema
         # The utility never decrypts a data key, so there is nothing to cache.
-        self._key_manager = KeyManager(kms_client, self._connections, self._driver_dialect, config,
+        self._key_manager = KeyManager(kms_client, self._connections, self._driver_dialect, self._encryption_dialect, config,
                                        DataKeyCache(1, 1.0, enabled=False))
         # Never started, so every lookup reads the database through the
         # caller's connection and sees this transaction's own changes.
-        self._metadata = MetadataManager(self._connections, self._driver_dialect, config)
+        self._metadata = MetadataManager(self._connections, self._driver_dialect, self._encryption_dialect, config)
 
     def create_master_key(self, description: str, *, policy: Optional[str] = None,
                           create_alias: bool = True) -> str:
@@ -184,8 +187,8 @@ class KeyManagementUtility:
         key_storage_id = self._store_new_data_key(table_name, column_name, master_key_arn, algorithm)
         sql = (f"INSERT INTO {self._schema}.encryption_metadata "
                "(table_name, column_name, encryption_algorithm, key_id) VALUES (%s, %s, %s, %s) "
-               + self._driver_dialect.upsert_clause(("table_name", "column_name"), ("encryption_algorithm", "key_id"),
-                                                    extra_assignments=("updated_at = CURRENT_TIMESTAMP",)))
+               + self._encryption_dialect.upsert_clause(("table_name", "column_name"), ("encryption_algorithm", "key_id"),
+                                                        extra_assignments=("updated_at = CURRENT_TIMESTAMP",)))
         self._run(KeyOperation.STORE_ENCRYPTION_METADATA, sql, (table_name, column_name, algorithm, key_storage_id))
         logger.info("KeyManagementUtility.StoredDataKey", table_name, column_name, key_storage_id)
         return key_storage_id
@@ -220,7 +223,7 @@ class KeyManagementUtility:
 
         key_storage_id = self._store_new_data_key(table_name, column_name, master_key_arn, current.algorithm)
         sql = (f"UPDATE {self._schema}.encryption_metadata SET key_id = %s, updated_at = CURRENT_TIMESTAMP "
-               f"WHERE table_name {self._driver_dialect.equals_operator} %s AND column_name {self._driver_dialect.equals_operator} %s")
+               f"WHERE table_name {self._encryption_dialect.equals_operator} %s AND column_name {self._encryption_dialect.equals_operator} %s")
         if self._run(KeyOperation.UPDATE_ENCRYPTION_METADATA, sql, (key_storage_id, table_name, column_name)) == 0:
             raise KeyManagementError(
                 Messages.get_formatted("KeyManagementUtility.NotEncrypted", table_name, column_name),
@@ -237,7 +240,7 @@ class KeyManagementUtility:
         """
         self._require(table_name=table_name, column_name=column_name)
         sql = (f"DELETE FROM {self._schema}.encryption_metadata "
-               f"WHERE table_name {self._driver_dialect.equals_operator} %s AND column_name {self._driver_dialect.equals_operator} %s")
+               f"WHERE table_name {self._encryption_dialect.equals_operator} %s AND column_name {self._encryption_dialect.equals_operator} %s")
         removed = self._run(KeyOperation.DELETE_ENCRYPTION_METADATA, sql, (table_name, column_name)) > 0
         if not removed:
             logger.warning("KeyManagementUtility.NothingToRemove", table_name, column_name)
@@ -247,7 +250,7 @@ class KeyManagementUtility:
         """The ``"table.column"`` names that use a ``key_storage.id``, to see
         what rotating or retiring that key would affect."""
         sql = (f"SELECT table_name, column_name FROM {self._schema}.encryption_metadata "
-               f"WHERE key_id {self._driver_dialect.equals_operator} %s ORDER BY table_name, column_name")
+               f"WHERE key_id {self._encryption_dialect.equals_operator} %s ORDER BY table_name, column_name")
         try:
             with self._connections.connection() as conn:
                 rows = fetch_rows(self._driver_dialect, conn, sql, (key_storage_id,))

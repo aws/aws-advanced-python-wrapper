@@ -15,6 +15,7 @@
 
 import pytest
 
+from aws_advanced_python_wrapper.driver_dialect import DriverDialect
 from aws_advanced_python_wrapper.encryption.sql_tokenizer import (ParamStyle,
                                                                   tokenize)
 from aws_advanced_python_wrapper.encryption_driver_dialect import \
@@ -23,7 +24,7 @@ from aws_advanced_python_wrapper.errors import UnsupportedOperationError
 from aws_advanced_python_wrapper.utils.properties import Properties
 
 
-class _PlainDialect(EncryptionDriverDialect):
+class _PlainDialect(DriverDialect, EncryptionDriverDialect):
     def upsert_clause(self, conflict_columns, update_columns, extra_assignments=()):
         return ""
 
@@ -54,3 +55,15 @@ def test_param_style_of_any_parameters_binds(params, style):
 def test_tokenize_without_token_pattern_raises():
     with pytest.raises(UnsupportedOperationError, match="_PlainDialect"):
         tokenize("SELECT 1", _PlainDialect, ParamStyle.NONE)
+
+
+def test_encryption_driver_dialect_is_mixed_into_the_driver_dialects():
+    """The encryption members stay off the DriverDialect hierarchy and are mixed into the dialects that support them."""
+    from aws_advanced_python_wrapper.mysql_driver_dialect import \
+        MySQLDriverDialect
+    from aws_advanced_python_wrapper.pg_driver_dialect import PgDriverDialect
+
+    assert not issubclass(EncryptionDriverDialect, DriverDialect)
+    for dialect in (PgDriverDialect, MySQLDriverDialect):
+        assert dialect.__mro__[1] is DriverDialect
+        assert issubclass(dialect, EncryptionDriverDialect)

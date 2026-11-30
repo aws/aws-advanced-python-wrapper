@@ -144,7 +144,7 @@ def no_filters(mocker):
 
 def manager(kms_client, db, cfg=None, cache=None, sleeps=None, sql=PG):
     sleeps = sleeps if sleeps is not None else []
-    return KeyManager(kms_client, db, sql, cfg or config(),
+    return KeyManager(kms_client, db, sql, sql, cfg or config(),
                       cache or DataKeyCache(10, 60, start_cleanup_thread=False), sleep=sleeps.append)
 
 
@@ -644,7 +644,7 @@ def _call_kms(client) -> int:
     # A fresh manager and cache, so Decrypt reaches KMS instead of the cache.
     cache = DataKeyCache(10, 60, start_cleanup_thread=False)
     try:
-        km = KeyManager(client, FakeDb(), PG, config(), cache)
+        km = KeyManager(client, FakeDb(), PG, PG, config(), cache)
         km.generate_data_key(ARN)
         km.decrypt_data_key(EDK, ARN)
     finally:

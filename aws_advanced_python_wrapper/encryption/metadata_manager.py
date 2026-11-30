@@ -31,6 +31,7 @@ from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
 
 if TYPE_CHECKING:
+    from aws_advanced_python_wrapper.driver_dialect import DriverDialect
     from aws_advanced_python_wrapper.encryption.config import EncryptionConfig
     from aws_advanced_python_wrapper.encryption.connection_source import \
         ConnectionSource
@@ -79,9 +80,11 @@ class MetadataManager:
 
     SHUTDOWN_TIMEOUT_SEC = 5.0
 
-    def __init__(self, connection_source: ConnectionSource, driver_dialect: EncryptionDriverDialect, config: EncryptionConfig):
+    def __init__(self, connection_source: ConnectionSource, driver_dialect: DriverDialect,
+                 encryption_dialect: EncryptionDriverDialect, config: EncryptionConfig):
         self._connections = connection_source
         self._driver_dialect = driver_dialect
+        self._encryption_dialect = encryption_dialect
         self._config = config
         self._snapshot: Optional[_Snapshot] = None
         self._started = False
@@ -165,10 +168,10 @@ class MetadataManager:
         if table_name is None or column_name is None:
             return None
         snapshot = self._usable_snapshot(table_name, column_name)
-        key = self._driver_dialect.metadata_key
+        key = self._encryption_dialect.metadata_key
         if snapshot is not None:
             return snapshot.columns.get((key(table_name), key(column_name)))
-        equals = self._driver_dialect.equals_operator
+        equals = self._encryption_dialect.equals_operator
         rows = self._query(
             f"{self._joined_sql()} WHERE em.table_name {equals} %s AND em.column_name {equals} %s",
             (table_name, column_name), table_name=table_name, column_name=column_name)
@@ -180,8 +183,8 @@ class MetadataManager:
             return ()
         snapshot = self._usable_snapshot(table_name)
         if snapshot is not None:
-            return snapshot.by_table.get(self._driver_dialect.metadata_key(table_name), ())
-        rows = self._query(f"{self._joined_sql()} WHERE em.table_name {self._driver_dialect.equals_operator} %s",
+            return snapshot.by_table.get(self._encryption_dialect.metadata_key(table_name), ())
+        rows = self._query(f"{self._joined_sql()} WHERE em.table_name {self._encryption_dialect.equals_operator} %s",
                            (table_name,), table_name=table_name)
         return tuple(self._to_column_config(row) for row in rows)
 
@@ -217,7 +220,7 @@ class MetadataManager:
         # returned.
         loaded_at = time.monotonic()
         columns = self._load_all(table_name=table_name, column_name=column_name)
-        key = self._driver_dialect.metadata_key
+        key = self._encryption_dialect.metadata_key
         by_table: Dict[str, List[ColumnEncryptionConfig]] = {}
         for config in columns.values():
             by_table.setdefault(key(config.table_name), []).append(config)
@@ -268,7 +271,7 @@ class MetadataManager:
                 f"ks.hmac_key AS {p}hmac_key, ks.key_spec AS {p}key_spec, "
                 f"ks.created_at AS {p}created_at, ks.last_used_at AS {p}last_used_at "
                 f"FROM {schema}.encryption_metadata em "
-                f"LEFT JOIN {schema}.key_storage ks ON em.key_id {self._driver_dialect.equals_operator} ks.id")
+                f"LEFT JOIN {schema}.key_storage ks ON em.key_id {self._encryption_dialect.equals_operator} ks.id")
 
     @staticmethod
     def _to_column_config(row: Mapping[str, Any]) -> ColumnEncryptionConfig:

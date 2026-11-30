@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 from contextlib import closing
 from inspect import signature
 
+from aws_advanced_python_wrapper.driver_dialect import DriverDialect
 from aws_advanced_python_wrapper.driver_dialect_codes import DriverDialectCodes
 from aws_advanced_python_wrapper.encryption_driver_dialect import \
     EncryptionDriverDialect
@@ -56,7 +57,7 @@ except ImportError:
     pass
 
 
-class MySQLDriverDialect(EncryptionDriverDialect):
+class MySQLDriverDialect(DriverDialect, EncryptionDriverDialect):
     _driver_name = "MySQL Connector Python"
     TARGET_DRIVER_CODE = "MySQL"
     AUTH_PLUGIN_PARAM = "auth_plugin"

@@ -122,7 +122,7 @@ def config(**overrides):
 
 def test_joined_query_left_joins_on_integer_id():
     db = FakeDb()
-    MetadataManager(db, PG, config()).load_metadata()
+    MetadataManager(db, PG, PG, config()).load_metadata()
     sql = db.executed[0][0]
     assert "FROM encrypt.encryption_metadata em LEFT JOIN encrypt.key_storage ks" in sql
     assert "ON em.key_id OPERATOR(pg_catalog.=) ks.id" in sql
@@ -131,14 +131,14 @@ def test_joined_query_left_joins_on_integer_id():
 
 def test_mysql_uses_plain_equals():
     db = FakeDb()
-    MetadataManager(db, MYSQL, config(metadata_schema="app_enc")).load_metadata()
+    MetadataManager(db, MYSQL, MYSQL, config(metadata_schema="app_enc")).load_metadata()
     assert "ON em.key_id = ks.id" in db.executed[0][0]
     assert "app_enc.encryption_metadata" in db.executed[0][0]
 
 
 def test_start_loads_snapshot_lookups_hit_cache(clock):
     db = FakeDb([row("users", "ssn"), row("users", "dob", 2), row("orders", "card", 3)])
-    mm = MetadataManager(db, PG, config())
+    mm = MetadataManager(db, PG, PG, config())
     mm.start()
     assert mm.cache_size == 3
     assert db.opened == 1
@@ -158,7 +158,7 @@ def test_start_loads_snapshot_lookups_hit_cache(clock):
 
 def test_column_with_missing_key_row_still_reads_as_encrypted(clock):
     db = FakeDb([row("users", "ssn", key_id=7, with_key=False)])
-    mm = MetadataManager(db, PG, config())
+    mm = MetadataManager(db, PG, PG, config())
     mm.start()
     config_ = mm.column_config("users", "ssn")
     assert config_ is not None
@@ -171,8 +171,8 @@ def test_column_with_missing_key_row_still_reads_as_encrypted(clock):
 def _expired_with_background_refresh(clock, managers, db):
     # A background refresh is configured but hasn't run yet when the snapshot
     # expires, so the next lookup is what reloads it.
-    mm = MetadataManager(db, PG, config(metadata_cache_expiration_sec=10.0,
-                                        metadata_cache_refresh_interval_sec=3600.0))
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_expiration_sec=10.0,
+                                            metadata_cache_refresh_interval_sec=3600.0))
     managers.append(mm)
     mm.start()
     clock.now += 10.0
@@ -206,7 +206,7 @@ def test_expired_snapshot_reload_sees_added_column(clock, managers):
 
 def test_expired_snapshot_is_reloaded_when_there_is_no_background_refresh(clock):
     db = FakeDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config(metadata_cache_expiration_sec=10.0))  # refresh interval 0
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_expiration_sec=10.0))  # refresh interval 0
     mm.start()
     clock.now += 10.0
     db.rows = [row("users", "ssn"), row("users", "dob", 2)]
@@ -221,7 +221,7 @@ def test_manager_that_was_never_started_always_queries(clock):
     # The admin utility relies on this: it never starts its manager, so every
     # lookup sees the caller's own transaction.
     db = FakeDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config())
+    mm = MetadataManager(db, PG, PG, config())
     assert mm.is_column_encrypted("users", "ssn")
     assert mm.is_column_encrypted("users", "ssn")
     assert db.opened == 2
@@ -230,7 +230,7 @@ def test_manager_that_was_never_started_always_queries(clock):
 
 def test_disabled_cache_always_queries(clock):
     db = FakeDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config(metadata_cache_enabled=False))
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_enabled=False))
     mm.start()
     assert db.opened == 0
     assert not mm.is_cache_loaded
@@ -241,7 +241,7 @@ def test_disabled_cache_always_queries(clock):
 
 def test_refresh_replaces_snapshot_atomically(clock):
     db = FakeDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config())
+    mm = MetadataManager(db, PG, PG, config())
     mm.start()
     db.rows = [row("users", "dob")]
     assert mm.refresh() == 1
@@ -251,7 +251,7 @@ def test_refresh_replaces_snapshot_atomically(clock):
 
 def test_failed_refresh_keeps_previous_snapshot(clock):
     db = FakeDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config())
+    mm = MetadataManager(db, PG, PG, config())
     mm.start()
     db.error = RuntimeError("db down")
     with pytest.raises(MetadataError, match="db down"):
@@ -263,13 +263,13 @@ def test_initial_load_failure_raises_metadata_error():
     db = FakeDb()
     db.error = RuntimeError("no such schema")
     with pytest.raises(MetadataError):
-        MetadataManager(db, PG, config()).start()
+        MetadataManager(db, PG, PG, config()).start()
 
 
 def test_lookup_failure_carries_table_and_column(clock):
     db = FakeDb()
     db.error = RuntimeError("x")
-    mm = MetadataManager(db, PG, config(metadata_cache_enabled=False))
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_enabled=False))
     with pytest.raises(MetadataError) as err:
         mm.column_config("users", "ssn")
     assert (err.value.table_name, err.value.column_name) == ("users", "ssn")
@@ -278,7 +278,7 @@ def test_lookup_failure_carries_table_and_column(clock):
 def test_background_refresh_thread_runs_and_stops(managers):
     db = FakeDb([row("users", "ssn")])
     refreshed = threading.Event()
-    mm = MetadataManager(db, PG, config(metadata_cache_refresh_interval_sec=0.01))
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_refresh_interval_sec=0.01))
     managers.append(mm)
     original = mm.refresh
 
@@ -302,7 +302,7 @@ def test_background_refresh_thread_runs_and_stops(managers):
 
 def test_background_refresh_survives_errors(managers):
     db = FakeDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config(metadata_cache_refresh_interval_sec=0.01))
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_refresh_interval_sec=0.01))
     managers.append(mm)
     mm.start()
     db.error = RuntimeError("blip")
@@ -337,7 +337,7 @@ class BlockingDb(FakeDb):
 
 def test_refresh_after_close_keeps_cache_empty(managers):
     db = BlockingDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config())
+    mm = MetadataManager(db, PG, PG, config())
     managers.append(mm)
     mm.start()
     db.block = True
@@ -359,7 +359,7 @@ def test_refresh_after_close_keeps_cache_empty(managers):
 
 def test_start_after_close_does_nothing():
     db = FakeDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config(metadata_cache_refresh_interval_sec=0.01))
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_refresh_interval_sec=0.01))
     mm.close()
     mm.start()
     assert db.opened == 0
@@ -372,7 +372,7 @@ def test_concurrent_refreshes_cannot_publish_older_data():
     # the data changes and a second refresh starts. Refreshes are serialized,
     # so the second one's newer data is published last.
     db = BlockingDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config())
+    mm = MetadataManager(db, PG, PG, config())
     db.block = True
     first = threading.Thread(target=mm.refresh, daemon=True)
     first.start()
@@ -397,7 +397,7 @@ def test_unclosed_manager_stops_its_thread_when_collected():
     # A long interval, so the thread stops because the finalizer wakes it,
     # not because its next wait happened to time out.
     db = FakeDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config(metadata_cache_refresh_interval_sec=60.0))
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_refresh_interval_sec=60.0))
     mm.start()
     thread = mm._refresh_thread
     ref = weakref.ref(mm)
@@ -442,7 +442,7 @@ def test_close_from_refresh_thread_succeeds(managers):
             with super().connection() as conn:
                 yield conn
 
-    mm = MetadataManager(ClosingDb([row("users", "ssn")]), PG, config(metadata_cache_refresh_interval_sec=0.01))
+    mm = MetadataManager(ClosingDb([row("users", "ssn")]), PG, PG, config(metadata_cache_refresh_interval_sec=0.01))
     managers.append(mm)
     mm.start()
     assert done.wait(5)
@@ -452,7 +452,7 @@ def test_close_from_refresh_thread_succeeds(managers):
 
 def test_finalizer_gets_refresh_thread(managers):
     # The _finalize test passes the holder by hand; this pins the wiring.
-    mm = MetadataManager(FakeDb([row("users", "ssn")]), PG, config(metadata_cache_refresh_interval_sec=60.0))
+    mm = MetadataManager(FakeDb([row("users", "ssn")]), PG, PG, config(metadata_cache_refresh_interval_sec=60.0))
     managers.append(mm)
     mm.start()
     assert mm._refresh_thread is not None
@@ -461,7 +461,7 @@ def test_finalizer_gets_refresh_thread(managers):
 
 def test_failed_table_configs_reload_names_table(clock):
     db = FakeDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config(metadata_cache_expiration_sec=10.0))
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_expiration_sec=10.0))
     mm.start()
     clock.now += 10.0
     db.error = RuntimeError("db down")
@@ -481,8 +481,8 @@ def test_snapshot_age_counts_from_load_start(clock, managers):
             clock.now += 5.0
 
     db = SlowDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config(metadata_cache_expiration_sec=10.0,
-                                        metadata_cache_refresh_interval_sec=3600.0))
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_expiration_sec=10.0,
+                                            metadata_cache_refresh_interval_sec=3600.0))
     managers.append(mm)
     mm.start()
     # 10 s after the data was read, 5 s after the query returned.
@@ -495,7 +495,7 @@ def test_snapshot_age_counts_from_load_start(clock, managers):
 
 def test_lookups_that_expire_together_share_one_reload(clock):
     db = BlockingDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config(metadata_cache_expiration_sec=10.0))  # no background refresh
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_expiration_sec=10.0))  # no background refresh
     mm.start()
     clock.now += 10.0
     db.block = True
@@ -517,7 +517,7 @@ def test_lookups_that_expire_together_share_one_reload(clock):
 
 def test_lookups_queued_when_close_runs_do_not_reload(clock):
     db = BlockingDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config(metadata_cache_expiration_sec=10.0))  # no background refresh
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_expiration_sec=10.0))  # no background refresh
     mm.start()
     clock.now += 10.0
     db.block = True
@@ -543,7 +543,7 @@ def test_lookups_queued_when_close_runs_do_not_reload(clock):
 
 def test_failed_reload_names_lookup(clock):
     db = FakeDb([row("users", "ssn")])
-    mm = MetadataManager(db, PG, config(metadata_cache_expiration_sec=10.0))
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_expiration_sec=10.0))
     mm.start()
     clock.now += 10.0
     db.error = RuntimeError("db down")
@@ -555,7 +555,7 @@ def test_failed_reload_names_lookup(clock):
 def test_postgresql_lookups_are_exact(clock):
     # Names are stored as the catalog has them; "Users" and users differ.
     db = FakeDb([row("users", "ssn"), row("Users", "SSN", 2)])
-    mm = MetadataManager(db, PG, config())
+    mm = MetadataManager(db, PG, PG, config())
     mm.start()
     assert mm.column_config("users", "ssn").key_id == 1
     assert mm.column_config("Users", "SSN").key_id == 2
@@ -567,7 +567,7 @@ def test_mysql_lookups_ignore_case(clock):
     # MySQL compares these names case-insensitively, as the uncached query's
     # WHERE does under the metadata table's collation.
     db = FakeDb([row("Users", "SSN")])
-    mm = MetadataManager(db, MYSQL, config())
+    mm = MetadataManager(db, MYSQL, MYSQL, config())
     mm.start()
     found = mm.column_config("users", "ssn")
     assert found is not None
@@ -580,7 +580,7 @@ def test_mysql_lookups_ignore_case(clock):
 
 def test_load_metadata_keeps_stored_names():
     db = FakeDb([row("Users", "SSN")])
-    assert list(MetadataManager(db, MYSQL, config()).load_metadata()) == [("Users", "SSN")]
+    assert list(MetadataManager(db, MYSQL, MYSQL, config()).load_metadata()) == [("Users", "SSN")]
 
 
 @pytest.mark.parametrize("raw", [b"users", bytearray(b"users"), memoryview(b"users")])
@@ -589,7 +589,7 @@ def test_bytes_names_are_decoded(clock, raw):
     # use_unicode=False, returns text as bytes. Undecoded, the snapshot would
     # be keyed by bytes and no str lookup would find the encrypted column.
     db = FakeDb([row(raw, b"ssn")])
-    mm = MetadataManager(db, PG, config())
+    mm = MetadataManager(db, PG, PG, config())
     mm.start()
     assert mm.is_column_encrypted("users", "ssn")
     assert mm.column_config("users", "ssn").table_name == "users"
@@ -598,7 +598,7 @@ def test_bytes_names_are_decoded(clock, raw):
 @pytest.mark.parametrize("raw", [b"\xff\xfe", 42, None])
 def test_names_that_are_not_text_are_refused(clock, raw):
     db = FakeDb([row(raw, "ssn")])
-    mm = MetadataManager(db, PG, config())
+    mm = MetadataManager(db, PG, PG, config())
     with pytest.raises(MetadataError, match="table_name") as info:
         mm.start()
     assert info.value.__context__ is None
@@ -606,14 +606,14 @@ def test_names_that_are_not_text_are_refused(clock, raw):
 
 def test_non_text_names_uncached_lookup_raises():
     db = FakeDb([row("users", 7)])
-    mm = MetadataManager(db, PG, config(metadata_cache_enabled=False))
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_enabled=False))
     with pytest.raises(MetadataError, match="column_name"):
         mm.column_config("users", 7)  # type: ignore[arg-type]
 
 
 def test_column_config_without_name_returns_none():
     db = FakeDb()
-    mm = MetadataManager(db, PG, config())
+    mm = MetadataManager(db, PG, PG, config())
     assert mm.column_config(None, "ssn") is None
     assert mm.column_config("users", None) is None
     assert db.executed == []
@@ -621,14 +621,14 @@ def test_column_config_without_name_returns_none():
 
 def test_table_configs_without_table_returns_empty():
     db = FakeDb()
-    assert MetadataManager(db, PG, config()).table_configs(None) == ()
+    assert MetadataManager(db, PG, PG, config()).table_configs(None) == ()
     assert db.executed == []
 
 
 def test_refresh_loop_collected_manager_returns(mocker):
     stop = mocker.MagicMock()
     stop.wait.return_value = False
-    collected = weakref.ref(MetadataManager(FakeDb(), PG, config()))
+    collected = weakref.ref(MetadataManager(FakeDb(), PG, PG, config()))
     assert collected() is None
     MetadataManager._refresh_loop(collected, stop, 0.0)
     stop.wait.assert_called_once_with(0.0)

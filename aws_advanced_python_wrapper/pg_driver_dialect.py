@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 from contextlib import closing
 from inspect import signature
 
+from aws_advanced_python_wrapper.driver_dialect import DriverDialect
 from aws_advanced_python_wrapper.driver_dialect_codes import DriverDialectCodes
 from aws_advanced_python_wrapper.encryption_driver_dialect import \
     EncryptionDriverDialect
@@ -49,7 +50,7 @@ logger = Logger(__name__)
 _ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 
-class PgDriverDialect(EncryptionDriverDialect):
+class PgDriverDialect(DriverDialect, EncryptionDriverDialect):
     _driver_name: str = "Psycopg"
     TARGET_DRIVER_CODE: str = "psycopg"
 

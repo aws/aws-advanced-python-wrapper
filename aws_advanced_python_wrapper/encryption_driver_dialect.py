@@ -24,13 +24,11 @@ if TYPE_CHECKING:
 
 from abc import ABC, abstractmethod
 
-from aws_advanced_python_wrapper.driver_dialect import DriverDialect
 
-
-class EncryptionDriverDialect(DriverDialect, ABC):
+class EncryptionDriverDialect(ABC):
     """
-    The driver dialect members the KMS Encryption Plugin uses.
-    The plugin refuses any other driver dialect.
+    The members the KMS Encryption Plugin needs from a driver dialect, mixed into the driver dialects that support it.
+    The KMS Encryption Plugin and KeyManagementUtility refuse a driver dialect that does not include it.
     """
 
     # The equality operator the encryption plugin writes in its own statements.

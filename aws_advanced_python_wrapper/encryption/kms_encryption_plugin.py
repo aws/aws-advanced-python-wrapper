@@ -49,6 +49,7 @@ from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
 
 if TYPE_CHECKING:
+    from aws_advanced_python_wrapper.driver_dialect import DriverDialect
     from aws_advanced_python_wrapper.encryption.models import (
         ColumnEncryptionConfig, KeyMetadata)
     from aws_advanced_python_wrapper.encryption.sql_analyzer import \
@@ -125,7 +126,8 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
             raise EncryptionConfigError(
                 Messages.get_formatted("KmsEncryptionPlugin.UnsupportedDriver", driver_dialect.driver_name))
         # Under the internal pool, the service's dialect turns generic after connect.
-        self._driver_dialect: EncryptionDriverDialect = driver_dialect
+        self._driver_dialect: DriverDialect = driver_dialect
+        self._encryption_dialect: EncryptionDriverDialect = driver_dialect
         # Imported here so the wrapper imports without the encryption extra; a missing extra fails at connect.
         from aws_advanced_python_wrapper.encryption import (encryption_service,
                                                             sql_analyzer)
@@ -238,21 +240,21 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
             # An empty batch has no value to encrypt, and the driver sends nothing.
             if not params:
                 return args, kwargs
-        text, codec = self._driver_dialect.analyzable_sql(sql, target)
+        text, codec = self._encryption_dialect.analyzable_sql(sql, target)
         # Other SQL objects, and bytes the driver dialect rejects, run unanalyzed.
         if text is None:
             if self._new_warning(type(sql)):
                 logger.warning("KmsEncryptionPlugin.NotAnalysed", type(sql).__name__)
             return args, kwargs
         metadata = self._components()
-        analysis = self._analyze(text, type(self._driver_dialect), params[0] if many and params else params)
+        analysis = self._analyze(text, type(self._encryption_dialect), params[0] if many and params else params)
         tables: List[str] = []
         configs: Dict[str, Sequence[ColumnEncryptionConfig]] = {}
         for table in analysis.tables:
             found = metadata.table_configs(table.name)
             if found:
                 tables.append(table.name)
-                configs[self._driver_dialect.metadata_key(table.name)] = found
+                configs[self._encryption_dialect.metadata_key(table.name)] = found
         self._refuse_shadowing_cte(analysis, metadata)
         if tables and analysis.gap is self._gaps.HIDDEN_PLACEHOLDER:
             # The driver binds a hidden placeholder too, so the analysis can't tell which value lands in an encrypted column.
@@ -290,7 +292,7 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
             finally:
                 self._wipe(data_keys)
             args, kwargs = _replace(args, kwargs, params_at, params)
-            prefix = self._driver_dialect.binary_placeholder_prefix(target)
+            prefix = self._encryption_dialect.binary_placeholder_prefix(target)
             if prefix is not None:
                 # Every parameter set shares one SQL text, so a key that is None in any set gets no prefix.
                 keys = {k for k in targets if all(_bound(p, k) is not None for p in (params if many else [params]))}
@@ -308,14 +310,14 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
         plugin doesn't encrypt them."""
         self._remember(target, None)
         sql = _argument(args, kwargs, 0 if args else _keyword(kwargs, _COPY_SQL_NAMES))
-        text, _ = self._driver_dialect.analyzable_sql(sql, target)
+        text, _ = self._encryption_dialect.analyzable_sql(sql, target)
         if text is None:
             if self._new_warning(type(sql)):
                 logger.warning("KmsEncryptionPlugin.NotAnalysed", type(sql).__name__)
             return
         metadata = self._components()
         params = _argument(args, kwargs, 1 if len(args) > 1 else _keyword(kwargs, _PARAM_NAMES))
-        analysis = self._analyze(text, type(self._driver_dialect), params)
+        analysis = self._analyze(text, type(self._encryption_dialect), params)
         self._refuse_shadowing_cte(analysis, metadata)
         tables = [table.name for table in analysis.tables if metadata.table_configs(table.name)]
         only = analysis.tables[0].name if len(analysis.tables) == 1 else None
@@ -426,7 +428,7 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
     def _names_a_table_used(self, analysis: StatementAnalysis, column: ColumnRef) -> bool:
         """Whether an annotated value's column names a table the statement uses, read or written, which makes the
         annotation trusted."""
-        key = self._driver_dialect.metadata_key
+        key = self._encryption_dialect.metadata_key
         return column.table is not None and any(key(column.table) == key(t.name) for t in analysis.tables)
 
     def _encrypt(self, params: Any, targets: Dict[Any, ColumnEncryptionConfig], keys: Optional[_CallKeys]) -> Any:
@@ -544,7 +546,7 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
         description = target.description
         if description is None:
             return _NOT_READY
-        key = self._driver_dialect.metadata_key
+        key = self._encryption_dialect.metadata_key
         names = [d[0] for d in description]
         # So a name repeated in another letter case counts as a repeat.
         lowered = [str(n).lower() for n in names]
@@ -570,7 +572,7 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
                 positions[i] = config
         # Checked before any row is built, except through _decoder_after_fetch.
         if positions:
-            factory = self._driver_dialect.unsupported_row_factory(target)
+            factory = self._encryption_dialect.unsupported_row_factory(target)
             if factory is not None:
                 raise MetadataError(Messages.get_formatted("KmsEncryptionPlugin.RowFactory", factory))
         # A dict row keeps only the last column of each name, so it is decoded with that column's configuration.
@@ -691,7 +693,7 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
                     session = AwsCredentialsManager.get_session(self._plugin_service.current_host_info, self._props,
                                                                 config.kms_region)
                     client = KeyManager.create_kms_client(session, config)
-                    metadata = MetadataManager(self._source, self._driver_dialect, config)
+                    metadata = MetadataManager(self._source, self._driver_dialect, self._encryption_dialect, config)
                     metadata.start()
                     # The cache's constructor starts its cleanup thread, so it comes after every step that can
                     # fail; if that thread can't start, stop the refresh thread start() began.
@@ -702,7 +704,7 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
                         metadata.close()
                         raise
                     self._cache, self._kms_client = cache, client
-                    self._keys = KeyManager(client, self._source, self._driver_dialect, config, cache)
+                    self._keys = KeyManager(client, self._source, self._driver_dialect, self._encryption_dialect, config, cache)
                     # Last: the check outside the lock reads it.
                     self._metadata = metadata
                     # Closed during this build: release what it started, which that close couldn't see.

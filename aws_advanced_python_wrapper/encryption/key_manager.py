@@ -51,6 +51,7 @@ from aws_advanced_python_wrapper.utils.properties import WrapperProperties
 if TYPE_CHECKING:
     from boto3 import Session
 
+    from aws_advanced_python_wrapper.driver_dialect import DriverDialect
     from aws_advanced_python_wrapper.encryption.config import EncryptionConfig
     from aws_advanced_python_wrapper.encryption.connection_source import \
         ConnectionSource
@@ -168,12 +169,13 @@ class KeyManager:
     # not idempotent (CreateKey) can be retried without creating a duplicate.
     NOT_PROCESSED_ERROR_CODES = frozenset({"ThrottlingException"})
 
-    def __init__(self, kms_client: Any, connection_source: ConnectionSource, driver_dialect: EncryptionDriverDialect,
-                 config: EncryptionConfig, data_key_cache: DataKeyCache,
+    def __init__(self, kms_client: Any, connection_source: ConnectionSource, driver_dialect: DriverDialect,
+                 encryption_dialect: EncryptionDriverDialect, config: EncryptionConfig, data_key_cache: DataKeyCache,
                  *, sleep: Callable[[float], None] = time.sleep):
         self._kms = kms_client
         self._connections = connection_source
         self._driver_dialect = driver_dialect
+        self._encryption_dialect = encryption_dialect
         self._config = config
         self._cache = data_key_cache
         self._sleep = sleep
@@ -332,7 +334,7 @@ class KeyManager:
         failure: Optional[str] = None
         try:
             with self._connections.connection() as conn:
-                new_id = self._driver_dialect.insert_returning_id(conn, sql, params)
+                new_id = self._encryption_dialect.insert_returning_id(conn, sql, params)
         except Exception as e:
             # The bound HMAC key is a secret, and some driver errors quote the
             # interpolated statement. Keep only the exception type and the
@@ -348,7 +350,7 @@ class KeyManager:
     def key_metadata_by_id(self, key_storage_id: int) -> Optional[KeyMetadata]:
         """Read one ``key_storage`` row by its integer ``id``."""
         sql = ("SELECT id, key_id, name, master_key_arn, encrypted_data_key, hmac_key, key_spec, "
-               f"created_at, last_used_at FROM {self._config.metadata_schema}.key_storage WHERE id {self._driver_dialect.equals_operator} %s")
+               f"created_at, last_used_at FROM {self._config.metadata_schema}.key_storage WHERE id {self._encryption_dialect.equals_operator} %s")
         try:
             with self._connections.connection() as conn:
                 rows = fetch_rows(self._driver_dialect, conn, sql, (key_storage_id,))
@@ -361,7 +363,7 @@ class KeyManager:
     def touch_key(self, key_uuid: str) -> None:
         """Stamp ``last_used_at``. Bookkeeping only: failures are logged."""
         sql = (f"UPDATE {self._config.metadata_schema}.key_storage SET last_used_at = CURRENT_TIMESTAMP "
-               f"WHERE key_id {self._driver_dialect.equals_operator} %s")
+               f"WHERE key_id {self._encryption_dialect.equals_operator} %s")
         try:
             with self._connections.connection() as conn:
                 run_statement(self._driver_dialect, conn, sql, (key_uuid,))
