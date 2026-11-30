@@ -412,7 +412,7 @@ class TestReadWriteSplitting:
             if test_driver == TestDriver.MYSQL:
                 conn.read_only = True
             elif test_driver == TestDriver.PG:
-                with pytest.raises(Exception):
+                with pytest.raises(Exception):  # noqa: B017
                     conn.read_only = True
                 assert conn.read_only is False
 
@@ -1127,13 +1127,13 @@ class TestReadWriteSplitting:
                         assert privileged_driver_conn is not limited_driver_conn
 
                         with conn2.cursor() as cursor2:
-                            with pytest.raises(Exception):
+                            with pytest.raises(Exception):  # noqa: B017
                                 # The limited user does not have create permissions on the default database, so this should fail
                                 cursor2.execute(
                                     f"CREATE DATABASE {limited_user_new_db}"
                                 )
 
-                            with pytest.raises(Exception):
+                            with pytest.raises(Exception):  # noqa: B017
                                 AwsWrapperConnection.connect(
                                     target_driver_connect,
                                     **wrong_user_right_password_props,

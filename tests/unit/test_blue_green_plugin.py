@@ -19,7 +19,8 @@ import pytest
 
 from aws_advanced_python_wrapper.blue_green_plugin import (
     BlueGreenPhase, BlueGreenRole, BlueGreenStatus, BlueGreenStatusMonitor,
-    SubstituteConnectRouting, SuspendUntilCorrespondingHostFoundConnectRouting)
+    BlueGreenStatusProvider, SubstituteConnectRouting,
+    SuspendUntilCorrespondingHostFoundConnectRouting)
 from aws_advanced_python_wrapper.database_dialect import BlueGreenDialect
 from aws_advanced_python_wrapper.federated_plugin import FederatedAuthPlugin
 from aws_advanced_python_wrapper.hostinfo import HostInfo
@@ -29,6 +30,7 @@ from aws_advanced_python_wrapper.utils.iam_utils import IamAuthUtils
 from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.properties import (Properties,
                                                           WrapperProperties)
+from aws_advanced_python_wrapper.utils.rds_utils import RdsUtils
 
 BG_ID = "1"
 PORT = 3306
@@ -113,3 +115,29 @@ def test_suspend_until_corresponding_host_found_continues_when_a_host_given_in_u
     routing = SuspendUntilCorrespondingHostFoundConnectRouting(BLUE_HOST, BlueGreenRole.SOURCE, BG_ID)
 
     assert routing.apply(MagicMock(), HostInfo(BLUE_HOST.upper(), PORT), props, True, MagicMock(), plugin_service) is None
+
+
+def test_post_status_routings_register_iam_success_for_their_own_green_host():
+    blue_reader = "database-1.cluster-ro-c1a2b3c4d5e6.us-east-1.rds.amazonaws.com"
+    green_reader = "database-1-green-abc123.cluster-ro-c1a2b3c4d5e6.us-east-1.rds.amazonaws.com"
+    provider = BlueGreenStatusProvider.__new__(BlueGreenStatusProvider)
+    provider._blue_dns_update_completed = False
+    provider._all_green_hosts_changed_name = False
+    provider._green_dns_removed = True
+    provider._rds_utils = RdsUtils()
+    provider._host_ip_addresses = {}
+    provider._iam_auth_success_hosts = ConcurrentDict()
+    provider._interim_statuses = [MagicMock(port=PORT), None]
+    provider._roles_by_host = {BLUE_HOST: BlueGreenRole.SOURCE, blue_reader: BlueGreenRole.SOURCE}
+    provider._corresponding_hosts = {
+        BLUE_HOST: (HostInfo(BLUE_HOST, PORT), HostInfo(GREEN_HOST, PORT)),
+        blue_reader: (HostInfo(blue_reader, PORT), HostInfo(green_reader, PORT)),
+    }
+    provider._register_iam_host = MagicMock()
+    registered = {}
+
+    for routing in provider._get_post_status_connect_routings():
+        routing._iam_auth_success_handler("iam-host")
+        registered[routing._endpoint.split(":")[0]] = provider._register_iam_host.call_args.args[0]
+
+    assert registered == {BLUE_HOST: GREEN_HOST, blue_reader: green_reader}

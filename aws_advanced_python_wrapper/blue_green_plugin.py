@@ -1759,7 +1759,7 @@ class BlueGreenStatusProvider:
                     iam_hosts = (green_host_info,) if blue_host_info is None else (green_host_info, blue_host_info)
 
                 iam_auth_success_handler = None if is_blue_host_instance \
-                    else lambda iam_host: self._register_iam_host(green_host, iam_host)
+                    else self._make_iam_success_handler(green_host)
                 host_substitute_routing = SubstituteConnectRouting(
                     green_ip_host_info, blue_host, role, iam_hosts, iam_auth_success_handler)
                 interim_status = self._interim_statuses[role.value]
@@ -1775,6 +1775,9 @@ class BlueGreenStatusProvider:
             routings.append(RejectConnectRouting(None, BlueGreenRole.TARGET))
 
         return routings
+
+    def _make_iam_success_handler(self, green_host: str) -> Callable[[str], None]:
+        return lambda iam_host: self._register_iam_host(green_host, iam_host)
 
     def _is_already_successfully_connected(self, connect_host: str, iam_host: str):
         success_hosts = self._iam_auth_success_hosts.compute_if_absent(connect_host, lambda _: ConcurrentSet())

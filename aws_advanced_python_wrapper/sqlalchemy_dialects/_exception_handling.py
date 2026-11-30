@@ -133,10 +133,10 @@ class _DriverErrorNormalizeMixin:
         """
         return None
 
-    def do_execute(  # type: ignore[no-untyped-def]
+    def do_execute(
             self, cursor, statement, parameters, context=None):
         try:
-            super().do_execute(  # type: ignore[misc]
+            super().do_execute(
                 cursor, statement, parameters, context)
         except Exception as e:
             normalized = _normalize_driver_error(e, self._driver_error_module())
@@ -144,10 +144,10 @@ class _DriverErrorNormalizeMixin:
                 raise normalized from e
             raise
 
-    def do_executemany(  # type: ignore[no-untyped-def]
+    def do_executemany(
             self, cursor, statement, parameters, context=None):
         try:
-            super().do_executemany(  # type: ignore[misc]
+            super().do_executemany(
                 cursor, statement, parameters, context)
         except Exception as e:
             normalized = _normalize_driver_error(e, self._driver_error_module())
@@ -177,10 +177,10 @@ class _AsyncDriverErrorNormalizeMixin:
         """See :meth:`_DriverErrorNormalizeMixin._driver_error_module`."""
         return None
 
-    def do_execute(  # type: ignore[no-untyped-def]
+    def do_execute(
             self, cursor, statement, parameters, context=None):
         try:
-            super().do_execute(  # type: ignore[misc]
+            super().do_execute(
                 cursor, statement, parameters, context)
         except Exception as e:
             normalized = _normalize_driver_error(e, self._driver_error_module())
@@ -188,10 +188,10 @@ class _AsyncDriverErrorNormalizeMixin:
                 raise normalized from e
             raise
 
-    def do_executemany(  # type: ignore[no-untyped-def]
+    def do_executemany(
             self, cursor, statement, parameters, context=None):
         try:
-            super().do_executemany(  # type: ignore[misc]
+            super().do_executemany(
                 cursor, statement, parameters, context)
         except Exception as e:
             normalized = _normalize_driver_error(e, self._driver_error_module())

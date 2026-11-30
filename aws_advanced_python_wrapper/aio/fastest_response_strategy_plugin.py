@@ -576,7 +576,7 @@ class AsyncFastestResponseStrategyPlugin(AsyncPlugin):
 
         best: Optional[HostInfo] = None
         best_ns: int = _MAX_RESPONSE_NS
-        for host, r in zip(candidates, results):
+        for host, r in zip(candidates, results, strict=False):
             if isinstance(r, BaseException):
                 continue
             if not isinstance(r, int) or r >= _MAX_RESPONSE_NS:

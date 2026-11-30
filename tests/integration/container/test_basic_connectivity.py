@@ -125,8 +125,7 @@ class TestBasicConnectivity:
         try:
             AwsWrapperConnection.connect(target_driver_connect, **conn_utils.get_proxy_connect_params(), **props)
 
-            # Should not be here since proxy is blocking db connectivity
-            assert False
+            pytest.fail("Should not be here since proxy is blocking db connectivity")
 
         except Exception:
             # That is expected exception. Test pass.

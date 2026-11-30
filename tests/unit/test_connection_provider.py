@@ -199,4 +199,4 @@ def test_driver_connection_provider_accepted_strategies_returns_mapping():
     # Mapping is read-only
     import pytest
     with pytest.raises(TypeError):
-        strategies["new_strategy"] = None  # type: ignore[index]
+        strategies["new_strategy"] = None

@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 import asyncio
-import time
 
 from aws_advanced_python_wrapper.aio.storage.sliding_expiration_cache_async import (
     AsyncSlidingExpirationCache, CacheItem)
@@ -135,7 +134,7 @@ def test_cleanup_disposes_expired_items():
         # Use a very short expiration so the entry is expired immediately
         await cache.compute_if_absent("k", factory, item_expiration_ns=1)
         # Sleep enough to surely exceed 1 ns
-        time.sleep(0.001)
+        await asyncio.sleep(0.001)
         # Trigger cleanup by inserting another key (cleanup runs inline)
         await cache.compute_if_absent("k2", factory, item_expiration_ns=10**12)
         assert disposed == [5]
@@ -165,7 +164,7 @@ def test_cleanup_skips_when_should_dispose_returns_false():
             return 3
 
         await cache.compute_if_absent("k", factory, item_expiration_ns=1)
-        time.sleep(0.001)
+        await asyncio.sleep(0.001)
         await cache.compute_if_absent("k2", factory, item_expiration_ns=10**12)
         assert disposed == []
         assert "k" in cache  # not disposed because should_dispose returned False

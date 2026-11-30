@@ -805,7 +805,7 @@ class AsyncFailoverPlugin(AsyncPlugin):
             target, self._plugin_service.props, self)
 
     def _build_target_props(self, target: HostInfo) -> Properties:
-        props_copy = self._plugin_service.props.copy()  # type: ignore[attr-defined]
+        props_copy = self._plugin_service.props.copy()
         props_copy["host"] = target.host
         if target.is_port_specified():
             props_copy["port"] = str(target.port)
