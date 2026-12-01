@@ -59,14 +59,20 @@ jobs:
           role-duration-seconds: 21600
           aws-region: ${{ secrets.AWS_DEFAULT_REGION }}
 
+      - name: 'Set a random database password'
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          echo "DB_PASSWORD=$password" >> "$GITHUB_ENV"
+
       - name: 'Run LTS Integration Tests'
         run: |
           ./gradlew --no-parallel --no-daemon test-python-${{ matrix.python-version }}-${{ matrix.environment }} --info
         env:
-          RDS_CLUSTER_DOMAIN: ${{ secrets.DB_CONN_SUFFIX }}
           RDS_DB_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
-          AURORA_MYSQL_DB_ENGINE_VERSION: lts
-          AURORA_PG_ENGINE_VERSION: lts
+          MYSQL_VERSION: default
+          PG_VERSION: default
+          SWEEP_DRY_RUN: ${{ github.ref_name != 'main' }}
 
       - name: 'Archive LTS results'
         if: always()
@@ -113,14 +119,20 @@ jobs:
           role-duration-seconds: 21600
           aws-region: ${{ secrets.AWS_DEFAULT_REGION }}
 
+      - name: 'Set a random database password'
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          echo "DB_PASSWORD=$password" >> "$GITHUB_ENV"
+
       - name: 'Run Latest Integration Tests'
         run: |
           ./gradlew --no-parallel --no-daemon test-python-${{ matrix.python-version }}-${{ matrix.environment }} --info
         env:
-          RDS_CLUSTER_DOMAIN: ${{ secrets.DB_CONN_SUFFIX }}
           RDS_DB_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
-          AURORA_MYSQL_DB_ENGINE_VERSION: latest
-          AURORA_PG_ENGINE_VERSION: latest
+          MYSQL_VERSION: latest
+          PG_VERSION: latest
+          SWEEP_DRY_RUN: ${{ github.ref_name != 'main' }}
 
       - name: 'Archive Latest results'
         if: always()

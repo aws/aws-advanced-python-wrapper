@@ -60,6 +60,12 @@ jobs:
           role-duration-seconds: 21600
           aws-region: ${{ secrets.AWS_DEFAULT_REGION }}
 
+      - name: 'Set a random database password'
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          echo "DB_PASSWORD=$password" >> "$GITHUB_ENV"
+
       - name: 'Run Blue/Green Integration Tests'
         run: |
           ./gradlew --no-parallel --no-daemon test-bgd-${{ matrix.task }} --info
@@ -67,6 +73,7 @@ jobs:
           RDS_DB_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
           MYSQL_VERSION: default
           PG_VERSION: default
+          SWEEP_DRY_RUN: ${{ github.ref_name != 'main' }}
 
       - name: 'Archive Blue/Green results'
         if: always()
