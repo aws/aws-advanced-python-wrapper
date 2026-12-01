@@ -14,8 +14,6 @@ permissions:
 env:
   # CodeBuild runners share outbound addresses, and Docker Hub limits anonymous pulls per address.
   TEST_CONTAINER_REGISTRY: ecr
-  # The Docker daemon runs in the runner's own container, so the published ports are on localhost.
-  TESTCONTAINERS_HOST_OVERRIDE: localhost
   # Each job authorizes its address and one job revokes them all, so the harness must not revoke
   # a rule that other jobs on the same address still use.
   SKIP_IP_AUTHORIZATION: true
