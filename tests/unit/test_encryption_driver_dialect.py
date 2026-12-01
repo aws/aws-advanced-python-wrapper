@@ -21,6 +21,8 @@ from aws_advanced_python_wrapper.encryption.sql_tokenizer import (ParamStyle,
 from aws_advanced_python_wrapper.encryption_driver_dialect import \
     EncryptionDriverDialect
 from aws_advanced_python_wrapper.errors import UnsupportedOperationError
+from aws_advanced_python_wrapper.mysql_driver_dialect import MySQLDriverDialect
+from aws_advanced_python_wrapper.pg_driver_dialect import PgDriverDialect
 from aws_advanced_python_wrapper.utils.properties import Properties
 
 
@@ -38,8 +40,8 @@ def dialect():
 
 
 def test_encryption_driver_dialect_is_abstract():
-    with pytest.raises(TypeError):
-        EncryptionDriverDialect(Properties())  # type: ignore[abstract]
+    with pytest.raises(TypeError, match="abstract"):
+        EncryptionDriverDialect()  # type: ignore[abstract]
 
 
 def test_analyzable_sql_bytes_runs_unanalyzed(dialect, mocker):
@@ -57,12 +59,7 @@ def test_tokenize_without_token_pattern_raises():
         tokenize("SELECT 1", _PlainDialect, ParamStyle.NONE)
 
 
-def test_encryption_driver_dialect_is_mixed_into_the_driver_dialects():
-    """The encryption members stay off the DriverDialect hierarchy and are mixed into the dialects that support them."""
-    from aws_advanced_python_wrapper.mysql_driver_dialect import \
-        MySQLDriverDialect
-    from aws_advanced_python_wrapper.pg_driver_dialect import PgDriverDialect
-
+def test_encryption_driver_dialect_is_mixed_into_driver_dialects():
     assert not issubclass(EncryptionDriverDialect, DriverDialect)
     for dialect in (PgDriverDialect, MySQLDriverDialect):
         assert dialect.__mro__[1] is DriverDialect

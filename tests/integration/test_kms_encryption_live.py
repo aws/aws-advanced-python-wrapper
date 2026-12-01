@@ -459,7 +459,7 @@ class _Verifier:
                                                         encryption_allowed_master_key_arns=bed.arns[engine]))
         source = CallerConnectionSource(self._conn)
         dialect = PgDriverDialect(Properties()) if engine == "pg" else MySQLDriverDialect(Properties())
-        metadata = MetadataManager(source, dialect, config)
+        metadata = MetadataManager(source, dialect, dialect, config)
         found = metadata.column_config("users", column)
         metadata.close()
         if (found is None or found.key_id is None or found.key_metadata is None
@@ -470,7 +470,7 @@ class _Verifier:
         self._hmac_key = found.key_metadata.hmac_key
         self._algorithm = found.algorithm
         self._cache = DataKeyCache(10, 60.0, start_cleanup_thread=False)
-        self._keys = KeyManager(_kms_client(bed.env), source, dialect, config, self._cache)
+        self._keys = KeyManager(_kms_client(bed.env), source, dialect, dialect, config, self._cache)
 
     def stored(self, name: str) -> List[Any]:
         with self._conn.cursor() as cur:
