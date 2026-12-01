@@ -81,7 +81,9 @@ Async tests do not introduce any new pytest dependencies — they follow the rep
 
 **Aurora Serverless v2 operational notes:**
 
-1. **Security-group allowlist is not managed automatically when `REUSE_RDS_DB=true`.** The harness skips IP authorization in reuse mode. Ensure the test runner's outbound IP is already in the target cluster's security group(s) before invoking any Gradle task; the first failure mode otherwise is connection refused / network unreachable.
+1. **The harness manages only the region's `default` security group, also when `REUSE_RDS_DB=true`.**
+   In reuse mode it still adds a rule for the runner's IP address there (TCP 3306 and 5432), and it leaves the rule in place when the run ends.
+   If the reused cluster uses another security group, add the runner's outbound IP address to that group before you run any Gradle task, or connections to the cluster fail.
 2. **Cold-start latency.** Serverless v2 can take 30–60 seconds to scale from 0 ACUs on the first connection. Warm the cluster with a trivial query (`SELECT 1`) before running timing-sensitive tests so that warmup cost isn't charged against a test's 600-second timeout.
 3. **Topology-gated tests skip environmentally.** Multi-instance tests (failover, some read/write splitting assertions) need ≥2 instances to execute; they skip on single-writer topologies. Blue/Green and Global Database tests require specific engine versions / cluster configurations. Tests skipped under these conditions are environmental, not regressions — they are equivalent to the sync suite's existing behavior under the same cluster topology.
 
@@ -138,17 +140,25 @@ Async tests do not introduce any new pytest dependencies — they follow the rep
 
 | Environment Variable Name | Required | Description                                                                                                                                                                                                      | Example Value                                |
 |---------------------------|----------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------|
-| `DB_USERNAME`             | Yes      | The username to access the database.                                                                                                                                                                             | `admin`                                      |
-| `DB_PASSWORD`             | Yes      | The database cluster password.                                                                                                                                                                                   | `password`                                   |
-| `DB_DATABASE_NAME`        | No       | Name of the database that will be used by the tests. The default database name is test.                                                                                                                          | `test_db_name`                               |
-| `RDS_DB_NAME`             | Yes      | The database identifier for your Aurora or RDS cluster. Must be a unique value to avoid conflicting with existing clusters.                                                                                      | `db-identifier`                              |
+| `DB_USERNAME`             | No       | The username to access the database. Defaults to `test_user`.                                                                                                                                                    | `admin`                                      |
+| `DB_PASSWORD`             | No       | The database password. Defaults to `secret_password`.                                                                                                                                                            | `password`                                   |
+| `DB_DATABASE_NAME`        | No       | Name of the database that will be used by the tests. The default database name is `test_database`.                                                                                                               | `test_db_name`                               |
+| `RDS_DB_NAME`             | No       | The identifier of the existing Aurora cluster, Multi-AZ DB cluster or Multi-AZ DB instance to use, required when `REUSE_RDS_DB` is true. Without reuse, the harness gives the database it creates this identifier, or a random one that starts with `test-` when this is unset. | `db-identifier`                              |
 | `RDS_DB_DOMAIN`           | No       | The existing database connection suffix. Use this variable to run against an existing database.                                                                                                                  | `XYZ.us-east-2.rds.amazonaws.com`            |
 | `IAM_USER`                | No       | User within the database that is identified with AWSAuthenticationPlugin. This is used for AWS IAM Authentication and is optional                                                                                | `example_user_name`                          |
 | `AWS_ACCESS_KEY_ID`       | Yes      | An AWS access key associated with an IAM user or role with RDS permissions.                                                                                                                                      | `ASIAIOSFODNN7EXAMPLE`                       |
 | `AWS_SECRET_ACCESS_KEY`   | Yes      | The secret key associated with the provided AWS_ACCESS_KEY_ID.                                                                                                                                                   | `wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY`   |
-| `AWS_SESSION_TOKEN`       | No       | AWS Session Token for CLI, SDK, & API access. This value is for MFA credentials only. See: [temporary AWS credentials](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_use-resources.html). | `AQoDYXdzEJr...<remainder of session token>` |                                          |
-| `REUSE_RDS_DB`            | Yes      | Set to true if you would like to use an existing cluster for your tests.                                                                                                                                         | `false`                                      |
-| `RDS_DB_REGION`           | Yes      | The database region.                                                                                                                                                                                             | `us-east-2`                                  |
+| `AWS_SESSION_TOKEN`       | No       | The session token that comes with temporary AWS credentials, for example from an assumed role or MFA. See: [temporary AWS credentials](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_use-resources.html). | `AQoDYXdzEJr...<remainder of session token>` |
+| `REUSE_RDS_DB`            | No       | Set to true to run the tests against an existing database instead of creating one. Defaults to false.                                                                                                            | `false`                                      |
+| `RDS_DB_REGION`           | No       | The database region. Defaults to `us-east-2`.                                                                                                                                                                    | `us-east-2`                                  |
+| `MYSQL_VERSION`           | No       | The MySQL engine version of the Aurora and RDS test databases: `default` for the RDS default version, `latest` for the newest version, or a version number. Unset means `default`.                               | `latest`                                     |
+| `PG_VERSION`              | No       | The PostgreSQL engine version of the Aurora and RDS test databases, with the same values as `MYSQL_VERSION`. Unset means `default`.                                                                              | `default`                                    |
+| `NUM_INSTANCES`           | No       | Runs only the test environments with this number of database instances: `1`, `2`, `3` or `5`. When unset, the tests run on every supported size except 3-instance Aurora clusters.                               | `2`                                          |
+| `FILTER`                  | No       | A pytest `-k` expression that selects the tests to run. See [Filtering tests](#filtering-tests).                                                                                                                 | `test_iam`                                   |
+| `RDS_ENDPOINT`            | No       | A custom RDS API endpoint for the harness and the tests to use instead of the region's public one.                                                                                                               | `https://rds.us-east-2.amazonaws.com`        |
+| `TEST_CONTAINER_REGISTRY` | No       | Where the harness pulls its container images from: `dockerhub` (the default) or `ecr`, which takes the same images from Amazon ECR Public and so avoids the Docker Hub pull limit. Toxiproxy always comes from the GitHub container registry. With `ecr`, the Gradle test tasks also turn off the Testcontainers Ryuk container and startup check (`TESTCONTAINERS_RYUK_DISABLED` and `TESTCONTAINERS_CHECKS_DISABLE`) unless you set those yourself, because both pull from Docker Hub. Any other value fails the run before it creates anything. | `ecr`                                        |
+| `SKIP_IP_AUTHORIZATION`   | No       | Set to true when something else allows the runner's IP address in the region's `default` security group, as the CodeBuild workflows do. The harness then neither adds nor removes a rule for that address. Defaults to false. | `true`                                       |
+| `SWEEP_DRY_RUN`           | No       | Controls the cleanup sweeps that run before each AWS test environment is built (see [Continuous integration](#continuous-integration)). Only `false`, in any letter case, deletes stale `test-` resources. Any other value, or none, only logs what the sweeps would delete. The sweeps also run when `REUSE_RDS_DB` is true, so with `false` they can delete a reused database or its instances when the identifiers start with `test-` and the resources are more than 12 hours old. | `false`                                      |
 | `DEBUG_ENV`               | No       | The IDE you will be using to debug the tests, values are either `PYCHARM` or `VSCODE`                                                                                                                            | `PYCHARM`                                    |
 
 ## Managing Environment Variables
@@ -239,3 +249,35 @@ can also be useful.
 The test results can be viewed in the test report generated at
 `tests/integration/container/reports/integration_tests.html`. The logs can be viewed from the console where you executed
 the tests or by clicking `show details` on a given test in the test report.
+
+## Continuous integration
+
+The CodeBuild workflows, `integration_tests_codebuild.yml` and `blue_green_integration_tests_codebuild.yml`, run the integration tests on CodeBuild-hosted GitHub Actions runners.
+Their jobs use the runner label `codebuild-pythonWrapper-${{ github.run_id }}-${{ github.run_attempt }}` and pull the test images from Amazon ECR Public (`TEST_CONTAINER_REGISTRY=ecr`).
+
+CodeBuild runners can share a public IP address, so the workflow manages the security group rules instead of the harness:
+
+- Each test job adds TCP 3306 and 5432 rules for its runner's address to the region's `default` security group, and records the address as a `runner-ip-*` artifact.
+- One revoke job runs after all test jobs, even when they fail, and removes the rules for every recorded address.
+- The workflows set `SKIP_IP_AUTHORIZATION=true`, so the harness neither adds nor removes rules itself.
+
+The rule description is `Test run at <time>`, so the sweeps described below remove a rule that a cancelled run leaves behind once it is 12 hours old.
+The workflows on GitHub-hosted runners leave `SKIP_IP_AUTHORIZATION` unset, and there the harness adds the rule when it builds the first AWS environment and removes it when the last one closes.
+Other hosts can use the same public address as a runner, so every test job, on CodeBuild and on GitHub-hosted runners, sets `DB_PASSWORD` to a random value before it starts Gradle.
+Only that job knows the password of the databases it creates, and GitHub masks the value in the job log.
+The authorize step needs `ec2:AuthorizeSecurityGroupIngress`, and `ec2:UpdateSecurityGroupRuleDescriptionsIngress` to refresh the time of a rule that already exists.
+The revoke job needs `ec2:RevokeSecurityGroupIngress`.
+
+Before the harness builds an AWS test environment, it sweeps the region for resources that earlier runs left behind and that are more than 12 hours old:
+
+- Aurora and RDS clusters and instances whose identifiers start with `test-` (for an Aurora cluster that still has instances, only its `test-` instances)
+- Blue/Green deployments whose names start with `bgd-test-`
+- cluster and DB parameter groups whose names start with `test-`, that no cluster or instance uses, and whose `created` tag is more than 12 hours old
+- inbound rules of the `default` security group whose description is `Test run at <time>`
+
+The sweeps touch nothing else, and they run only when the harness has AWS credentials.
+Unless `SWEEP_DRY_RUN` is `false`, in any letter case, they delete nothing and log a `Sweep dry run:` line for each resource they would delete.
+The workflows set `SWEEP_DRY_RUN=false` only on `main`, so a run on another branch only logs.
+Each sweep ends with a `Sweep summary:` line that gives its count.
+The sweeps use `rds:DescribeDBClusters`, `rds:DescribeDBInstances`, `rds:DescribeBlueGreenDeployments`, `rds:DescribeDBClusterParameterGroups`, `rds:DescribeDBParameterGroups`, `rds:ListTagsForResource`, `rds:DeleteDBCluster`, `rds:DeleteDBInstance`, `rds:DeleteBlueGreenDeployment`, `rds:DeleteDBClusterParameterGroup`, `rds:DeleteDBParameterGroup`, `ec2:DescribeSecurityGroups`, `ec2:DescribeSecurityGroupRules` and `ec2:RevokeSecurityGroupIngress`.
+A sweep that lacks a permission logs a warning, and the run goes on.
