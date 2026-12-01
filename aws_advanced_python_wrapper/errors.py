@@ -67,7 +67,7 @@ class FailoverSuccessError(FailoverError):
     __module__ = "aws_advanced_python_wrapper"
 
 
-class ConnectionLifetimeError(OperationalError):
+class ConnectionLifetimeError(AwsWrapperError, OperationalError):
     __module__ = "aws_advanced_python_wrapper"
 
 

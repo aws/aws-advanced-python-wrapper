@@ -23,10 +23,12 @@ from aws_advanced_python_wrapper.connection_lifetime_plugin import (
     ConnectionLifetimePlugin, parse_connection_lifetime_action,
     parse_connection_lifetime_ns)
 from aws_advanced_python_wrapper.errors import (AwsWrapperError,
+                                                ConnectionLifetimeError,
                                                 ConnectionLifetimeExpiredError,
                                                 ConnectionLifetimeFailedError,
                                                 ConnectionLifetimeSuccessError)
 from aws_advanced_python_wrapper.hostinfo import HostInfo
+from aws_advanced_python_wrapper.pep249 import OperationalError
 from aws_advanced_python_wrapper.pep249_methods import DbApiMethod
 from aws_advanced_python_wrapper.utils.notifications import ConnectionEvent
 from aws_advanced_python_wrapper.utils.properties import Properties
@@ -141,6 +143,15 @@ def open_connection(plugin, plugin_service, connection) -> None:
 
 def execute(plugin, result: str = "rows") -> Any:
     return plugin.execute(None, EXECUTE, lambda: result)
+
+
+@pytest.mark.parametrize("error_class", [
+    ConnectionLifetimeExpiredError, ConnectionLifetimeSuccessError, ConnectionLifetimeFailedError])
+def test_lifetime_errors_are_wrapper_operational_errors(error_class):
+    assert issubclass(error_class, ConnectionLifetimeError)
+    assert issubclass(error_class, AwsWrapperError)
+    assert issubclass(error_class, OperationalError)
+    assert error_class("closed").driver_error is None
 
 
 @pytest.mark.parametrize("raw", [None, "", "abc", "0", "-5"])
