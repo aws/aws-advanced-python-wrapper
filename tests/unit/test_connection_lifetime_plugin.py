@@ -19,9 +19,9 @@ from typing import Any, List, Optional
 import pytest
 
 from aws_advanced_python_wrapper.connection_lifetime_plugin import (
-    ConnectionCreationTimes, ConnectionLifetimeAction,
-    ConnectionLifetimePlugin, parse_connection_lifetime_action,
-    parse_connection_lifetime_ns)
+    LIFECYCLE_METHODS, ConnectionCreationTimes, ConnectionLifetimeAction,
+    ConnectionLifetimePlugin, ConnectionLifetimePluginFactory,
+    parse_connection_lifetime_action, parse_connection_lifetime_ns)
 from aws_advanced_python_wrapper.errors import (AwsWrapperError,
                                                 ConnectionLifetimeError,
                                                 ConnectionLifetimeExpiredError,
@@ -30,6 +30,7 @@ from aws_advanced_python_wrapper.errors import (AwsWrapperError,
 from aws_advanced_python_wrapper.hostinfo import HostInfo
 from aws_advanced_python_wrapper.pep249 import OperationalError
 from aws_advanced_python_wrapper.pep249_methods import DbApiMethod
+from aws_advanced_python_wrapper.plugin_service import PluginManager
 from aws_advanced_python_wrapper.utils.notifications import ConnectionEvent
 from aws_advanced_python_wrapper.utils.properties import Properties
 
@@ -45,6 +46,16 @@ class FakeConnection:
 
     def close(self) -> None:
         self.closed = True
+
+
+class FailingCloseConnection(FakeConnection):
+    def __init__(self, name: str) -> None:
+        super().__init__(name)
+        self.close_attempts = 0
+
+    def close(self) -> None:
+        self.close_attempts += 1
+        raise RuntimeError(f"{self.name} close failed")
 
 
 class UnreferenceableConnection:
@@ -79,6 +90,7 @@ class FakePluginService:
         self.initial_connection_host_info: Optional[HostInfo] = None
         self.replacements: List[Any] = []
         self.connect_hosts: List[HostInfo] = []
+        self.connect_props: List[Properties] = []
         self.connect_error: Optional[Exception] = None
         self.driver_dialect = mocker.MagicMock()
         self.driver_dialect.is_closed.side_effect = lambda conn: conn.closed
@@ -98,6 +110,7 @@ class FakePluginService:
 
     def connect(self, host_info: HostInfo, props: Properties, plugin_to_skip: Any) -> Any:
         self.connect_hosts.append(host_info)
+        self.connect_props.append(props)
         if self.connect_error is not None:
             raise self.connect_error
         return self.replacements.pop(0)
@@ -125,12 +138,16 @@ def plugin_service(mocker):
     return FakePluginService(mocker)
 
 
-def make_plugin(plugin_service, clock, action: str = "reconnect") -> ConnectionLifetimePlugin:
-    props = Properties({
+def make_props(action: str = "reconnect") -> Properties:
+    return Properties({
         "connection_lifetime_ms": str(LIFETIME_MS),
         "connection_lifetime_action": action,
     })
-    return ConnectionLifetimePlugin(plugin_service, props, clock_ns=clock)
+
+
+def make_plugin(
+        plugin_service, clock, action: str = "reconnect", props: Optional[Properties] = None) -> ConnectionLifetimePlugin:
+    return ConnectionLifetimePlugin(plugin_service, props if props is not None else make_props(action), clock_ns=clock)
 
 
 def open_connection(plugin, plugin_service, connection) -> None:
@@ -161,8 +178,36 @@ def test_invalid_connection_lifetime_is_rejected(raw):
         parse_connection_lifetime_ns(props)
 
 
-def test_connection_lifetime_is_read_as_nanoseconds():
-    assert parse_connection_lifetime_ns(Properties({"connection_lifetime_ms": "250"})) == 250 * MS
+@pytest.mark.parametrize("raw, expected_ms", [
+    ("1", 1),
+    ("250", 250),
+    (" 300000 ", 300000),
+    (5000, 5000),
+])
+def test_connection_lifetime_is_read_as_nanoseconds(raw, expected_ms):
+    assert parse_connection_lifetime_ns(Properties({"connection_lifetime_ms": raw})) == expected_ms * MS
+
+
+def test_subscribed_methods_are_network_bound_methods_and_connect_hooks(plugin_service, clock):
+    plugin = make_plugin(plugin_service, clock)
+
+    assert plugin.subscribed_methods == {
+        EXECUTE,
+        DbApiMethod.CONNECTION_CLOSE.method_name,
+        DbApiMethod.CONNECT.method_name,
+        DbApiMethod.FORCE_CONNECT.method_name,
+        DbApiMethod.NOTIFY_CONNECTION_CHANGED.method_name,
+    }
+
+
+def test_plugin_has_the_lowest_weight():
+    # Relative-weight entries are a sentinel placed after the prior plugin, not a position.
+    weights = {
+        factory: weight for factory, weight in PluginManager.PLUGIN_FACTORY_WEIGHTS.items()
+        if weight != PluginManager.WEIGHT_RELATIVE_TO_PRIOR_PLUGIN}
+    lifetime_weight = weights.pop(ConnectionLifetimePluginFactory)
+
+    assert all(lifetime_weight < weight for weight in weights.values())
 
 
 @pytest.mark.parametrize("raw, expected", [
@@ -247,6 +292,26 @@ def test_close_action_chains_close_failure(plugin_service, clock, mocker):
     assert raised.value.__cause__ is close_error
 
 
+@pytest.mark.parametrize("action", ["close", "reconnect"])
+@pytest.mark.parametrize("method_name", sorted(LIFECYCLE_METHODS))
+def test_teardown_methods_never_trigger_action_on_expired_connection(plugin_service, clock, action, method_name):
+    plugin_service.network_bound_methods = {EXECUTE, *LIFECYCLE_METHODS}
+    plugin = make_plugin(plugin_service, clock, action)
+    connection = FakeConnection("first")
+    open_connection(plugin, plugin_service, connection)
+    clock.advance_ms(LIFETIME_MS)
+
+    assert plugin.execute(None, method_name, lambda: "teardown") == "teardown"
+
+    assert not connection.closed
+    assert plugin_service.connect_hosts == []
+    assert plugin_service.evicted == []
+    # The connection is still expired, so the next network-bound call runs the action.
+    plugin_service.replacements.append(FakeConnection("replacement"))
+    with pytest.raises(ConnectionLifetimeError):
+        execute(plugin)
+
+
 def test_lifecycle_methods_run_on_expired_connection(plugin_service, clock):
     plugin = make_plugin(plugin_service, clock, "close")
     open_connection(plugin, plugin_service, FakeConnection("first"))
@@ -298,6 +363,60 @@ def test_reconnect_action_replaces_connection_on_original_host(plugin_service, c
     assert not replacement.closed
 
 
+def test_reconnect_passes_the_plugin_properties(plugin_service, clock):
+    props = make_props()
+    plugin = make_plugin(plugin_service, clock, props=props)
+    plugin_service.replacements.append(FakeConnection("replacement"))
+    open_connection(plugin, plugin_service, FakeConnection("first"))
+    clock.advance_ms(LIFETIME_MS)
+
+    with pytest.raises(ConnectionLifetimeSuccessError):
+        execute(plugin)
+
+    assert len(plugin_service.connect_props) == 1
+    assert plugin_service.connect_props[0] is props
+    assert plugin_service.connect_props[0] == {
+        "connection_lifetime_ms": str(LIFETIME_MS),
+        "connection_lifetime_action": "reconnect",
+    }
+
+
+def test_reconnect_returning_the_current_connection_keeps_it(plugin_service, clock):
+    plugin = make_plugin(plugin_service, clock)
+    first = FakeConnection("first")
+    plugin_service.replacements.append(first)
+    open_connection(plugin, plugin_service, first)
+    clock.advance_ms(LIFETIME_MS)
+
+    with pytest.raises(ConnectionLifetimeSuccessError):
+        execute(plugin)
+
+    assert plugin_service.current_connection is first
+    assert plugin_service.evicted == []
+    assert not first.closed
+    # The timer restarts from the reconnect.
+    clock.advance_ms(LIFETIME_MS - 1)
+    assert execute(plugin) == "rows"
+
+
+def test_failed_install_of_the_current_connection_leaves_it_open(plugin_service, clock):
+    plugin = make_plugin(plugin_service, clock)
+    first = FakeConnection("first")
+    install_error = RuntimeError("session state could not be applied")
+    plugin_service.replacements.append(first)
+    plugin_service.install_error = install_error
+    open_connection(plugin, plugin_service, first)
+    clock.advance_ms(LIFETIME_MS)
+
+    with pytest.raises(ConnectionLifetimeFailedError) as raised:
+        execute(plugin)
+
+    assert raised.value.__cause__ is install_error
+    assert plugin_service.current_connection is first
+    assert plugin_service.evicted == []
+    assert not first.closed
+
+
 def test_reconnect_evicts_superseded_connection_before_closing(plugin_service, clock):
     plugin = make_plugin(plugin_service, clock)
     first = FakeConnection("first")
@@ -345,6 +464,47 @@ def test_terminal_reconnect_failure_evicts_only_previous_connection(plugin_servi
     assert replacement.closed
     with pytest.raises(ConnectionLifetimeExpiredError):
         execute(plugin)
+
+
+def test_failed_close_of_both_connections_keeps_reconnect_failure_as_cause(plugin_service, clock):
+    plugin = make_plugin(plugin_service, clock)
+    first = FailingCloseConnection("first")
+    replacement = FailingCloseConnection("replacement")
+    install_error = RuntimeError("session state could not be applied")
+    plugin_service.replacements.append(replacement)
+    # The plugin service keeps the previous connection, so only the plugin's cleanup closes it.
+    plugin_service.preserve_previous = True
+    plugin_service.install_error = install_error
+    open_connection(plugin, plugin_service, first)
+    clock.advance_ms(LIFETIME_MS)
+
+    with pytest.raises(ConnectionLifetimeFailedError) as raised:
+        execute(plugin)
+
+    assert raised.value.__cause__ is install_error
+    assert first.close_attempts == 1
+    assert replacement.close_attempts == 1
+    with pytest.raises(ConnectionLifetimeExpiredError):
+        execute(plugin)
+
+
+def test_failed_close_of_unattached_replacement_keeps_reconnect_failure_as_cause(plugin_service, clock, mocker):
+    plugin = make_plugin(plugin_service, clock)
+    first = FakeConnection("first")
+    replacement = FailingCloseConnection("replacement")
+    install_error = RuntimeError("replacement rejected before install")
+    plugin_service.replacements.append(replacement)
+    mocker.patch.object(plugin_service, "set_current_connection", side_effect=install_error)
+    open_connection(plugin, plugin_service, first)
+    clock.advance_ms(LIFETIME_MS)
+
+    with pytest.raises(ConnectionLifetimeFailedError) as raised:
+        execute(plugin)
+
+    assert raised.value.__cause__ is install_error
+    assert replacement.close_attempts == 1
+    assert plugin_service.current_connection is first
+    assert not first.closed
 
 
 def test_reconnected_connection_gets_a_fresh_lifetime(plugin_service, clock):
@@ -400,6 +560,25 @@ def test_failed_reconnect_keeps_previous_connection(plugin_service, clock):
     assert plugin_service.current_connection is first
     assert not first.closed
     assert plugin_service.evicted == []
+
+
+def test_failed_reconnect_is_retried_on_next_call(plugin_service, clock):
+    plugin = make_plugin(plugin_service, clock)
+    first = FakeConnection("first")
+    replacement = FakeConnection("replacement")
+    plugin_service.connect_error = RuntimeError("host unreachable")
+    open_connection(plugin, plugin_service, first)
+    clock.advance_ms(LIFETIME_MS)
+    with pytest.raises(ConnectionLifetimeFailedError):
+        execute(plugin)
+
+    plugin_service.connect_error = None
+    plugin_service.replacements.append(replacement)
+    with pytest.raises(ConnectionLifetimeSuccessError):
+        execute(plugin)
+
+    assert plugin_service.connect_hosts == [HOST, HOST]
+    assert plugin_service.current_connection is replacement
 
 
 def test_connection_creation_times_ignore_unreferenceable_connections():

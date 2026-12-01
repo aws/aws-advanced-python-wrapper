@@ -22,7 +22,15 @@ import pytest
 
 from aws_advanced_python_wrapper.aio.connection_lifetime_plugin import \
     AsyncConnectionLifetimePlugin
-from aws_advanced_python_wrapper.errors import (ConnectionLifetimeExpiredError,
+from aws_advanced_python_wrapper.aio.driver_dialect.aiomysql import \
+    AsyncAiomysqlDriverDialect
+from aws_advanced_python_wrapper.aio.plugin_factory import (
+    PLUGIN_FACTORY_WEIGHTS, WEIGHT_RELATIVE_TO_PRIOR_PLUGIN,
+    _ConnectionLifetimeFactory)
+from aws_advanced_python_wrapper.connection_lifetime_plugin import \
+    LIFECYCLE_METHODS
+from aws_advanced_python_wrapper.errors import (ConnectionLifetimeError,
+                                                ConnectionLifetimeExpiredError,
                                                 ConnectionLifetimeFailedError,
                                                 ConnectionLifetimeSuccessError)
 from aws_advanced_python_wrapper.hostinfo import HostInfo
@@ -53,6 +61,24 @@ class AiomysqlLikeConnection:
         self.close()
 
 
+class FailingAiomysqlLikeConnection:
+    """Both ensure_closed() and close() raise, as on a socket that is already gone."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self.closed = False
+        self.ensure_closed_calls = 0
+        self.close_calls = 0
+
+    def close(self) -> None:
+        self.close_calls += 1
+        raise RuntimeError(f"{self.name} close failed")
+
+    async def ensure_closed(self) -> None:
+        self.ensure_closed_calls += 1
+        raise ConnectionResetError(f"{self.name} peer reset while sending COM_QUIT")
+
+
 class PsycopgLikeConnection:
     """close() is a coroutine."""
 
@@ -61,6 +87,16 @@ class PsycopgLikeConnection:
 
     async def close(self) -> None:
         self.closed = True
+
+
+class FailingPsycopgLikeConnection(PsycopgLikeConnection):
+    def __init__(self) -> None:
+        super().__init__()
+        self.close_calls = 0
+
+    async def close(self) -> None:
+        self.close_calls += 1
+        raise RuntimeError("close failed")
 
 
 class FakeClock:
@@ -75,8 +111,15 @@ class FakeClock:
 
 
 class FakeDriverDialect:
+    # Closing goes through the real aiomysql dialect, which takes the graceful
+    # ensure_closed() path for aiomysql-like connections and close() otherwise.
+    _closer = AsyncAiomysqlDriverDialect()
+
     async def is_closed(self, connection: Any) -> bool:
         return bool(connection.closed)
+
+    async def close_connection(self, connection: Any) -> None:
+        await self._closer.close_connection(connection)
 
 
 class FakeAsyncPluginService:
@@ -87,6 +130,7 @@ class FakeAsyncPluginService:
         self.initial_connection_host_info: Optional[HostInfo] = None
         self.replacements: List[Any] = []
         self.connect_hosts: List[HostInfo] = []
+        self.connect_props: List[Properties] = []
         self.connect_error: Optional[Exception] = None
         self.driver_dialect = FakeDriverDialect()
         self.preserve_previous = False
@@ -105,6 +149,7 @@ class FakeAsyncPluginService:
 
     async def connect(self, host_info: HostInfo, props: Properties, plugin_to_skip: Any) -> Any:
         self.connect_hosts.append(host_info)
+        self.connect_props.append(props)
         if self.connect_error is not None:
             raise self.connect_error
         return self.replacements.pop(0)
@@ -120,12 +165,16 @@ class FakeAsyncPluginService:
             raise self.install_error
 
 
-def make_plugin(plugin_service, clock, action: str = "reconnect") -> AsyncConnectionLifetimePlugin:
-    props = Properties({
+def make_props(action: str = "reconnect") -> Properties:
+    return Properties({
         "connection_lifetime_ms": str(LIFETIME_MS),
         "connection_lifetime_action": action,
     })
-    return AsyncConnectionLifetimePlugin(plugin_service, props, clock_ns=clock)
+
+
+def make_plugin(
+        plugin_service, clock, action: str = "reconnect", props: Optional[Properties] = None) -> AsyncConnectionLifetimePlugin:
+    return AsyncConnectionLifetimePlugin(plugin_service, props if props is not None else make_props(action), clock_ns=clock)
 
 
 async def open_connection(plugin, plugin_service, connection) -> None:
@@ -144,6 +193,28 @@ async def execute(plugin, result: str = "rows") -> Any:
     return await plugin.execute(None, EXECUTE, execute_func)
 
 
+def test_subscribed_methods_are_network_bound_methods_and_connect_hooks():
+    plugin = make_plugin(FakeAsyncPluginService(), FakeClock())
+
+    assert plugin.subscribed_methods == {
+        EXECUTE,
+        DbApiMethod.CONNECTION_CLOSE.method_name,
+        DbApiMethod.CONNECT.method_name,
+        DbApiMethod.FORCE_CONNECT.method_name,
+        DbApiMethod.NOTIFY_CONNECTION_CHANGED.method_name,
+    }
+
+
+def test_plugin_has_the_lowest_weight():
+    # Relative-weight entries are a sentinel placed after the prior plugin, not a position.
+    weights = {
+        factory: weight for factory, weight in PLUGIN_FACTORY_WEIGHTS.items()
+        if weight != WEIGHT_RELATIVE_TO_PRIOR_PLUGIN}
+    lifetime_weight = weights.pop(_ConnectionLifetimeFactory)
+
+    assert all(lifetime_weight < weight for weight in weights.values())
+
+
 def test_connection_before_lifetime_is_used():
     async def _body() -> None:
         plugin_service, clock = FakeAsyncPluginService(), FakeClock()
@@ -155,6 +226,64 @@ def test_connection_before_lifetime_is_used():
 
         assert await execute(plugin) == "rows"
         assert not connection.closed
+
+    asyncio.run(_body())
+
+
+def test_lifetime_boundary_is_inclusive():
+    async def _body() -> None:
+        plugin_service, clock = FakeAsyncPluginService(), FakeClock()
+        plugin = make_plugin(plugin_service, clock, "close")
+        await open_connection(plugin, plugin_service, PsycopgLikeConnection())
+
+        clock.advance_ms(LIFETIME_MS)
+
+        with pytest.raises(ConnectionLifetimeExpiredError):
+            await execute(plugin)
+
+    asyncio.run(_body())
+
+
+def test_non_network_bound_method_is_not_checked():
+    async def _body() -> None:
+        plugin_service, clock = FakeAsyncPluginService(), FakeClock()
+        plugin = make_plugin(plugin_service, clock, "close")
+        connection = PsycopgLikeConnection()
+        await open_connection(plugin, plugin_service, connection)
+        clock.advance_ms(LIFETIME_MS)
+
+        async def local() -> str:
+            return "local"
+
+        assert await plugin.execute(None, DbApiMethod.CONNECTION_COMMIT.method_name, local) == "local"
+        assert not connection.closed
+
+    asyncio.run(_body())
+
+
+@pytest.mark.parametrize("action", ["close", "reconnect"])
+@pytest.mark.parametrize("method_name", sorted(LIFECYCLE_METHODS))
+def test_teardown_methods_never_trigger_action_on_expired_connection(action, method_name):
+    async def _body() -> None:
+        plugin_service, clock = FakeAsyncPluginService(), FakeClock()
+        plugin_service.network_bound_methods = {EXECUTE, *LIFECYCLE_METHODS}
+        plugin = make_plugin(plugin_service, clock, action)
+        connection = PsycopgLikeConnection()
+        await open_connection(plugin, plugin_service, connection)
+        clock.advance_ms(LIFETIME_MS)
+
+        async def teardown() -> str:
+            return "teardown"
+
+        assert await plugin.execute(None, method_name, teardown) == "teardown"
+
+        assert not connection.closed
+        assert plugin_service.connect_hosts == []
+        assert plugin_service.evicted == []
+        # The connection is still expired, so the next network-bound call runs the action.
+        plugin_service.replacements.append(PsycopgLikeConnection())
+        with pytest.raises(ConnectionLifetimeError):
+            await execute(plugin)
 
     asyncio.run(_body())
 
@@ -232,7 +361,6 @@ def test_close_action_on_mock_connection_calls_close():
     # must not mistake that for aiomysql's coroutine.
     async def _body() -> None:
         plugin_service, clock = FakeAsyncPluginService(), FakeClock()
-        plugin_service.driver_dialect = MagicMock()
         plugin = make_plugin(plugin_service, clock, "close")
         connection = MagicMock()
         await open_connection(plugin, plugin_service, connection)
@@ -307,6 +435,95 @@ def test_reconnect_action_replaces_connection_on_original_host():
     asyncio.run(_body())
 
 
+def test_reconnect_action_waits_for_open_transaction():
+    async def _body() -> None:
+        plugin_service, clock = FakeAsyncPluginService(), FakeClock()
+        plugin = make_plugin(plugin_service, clock)
+        first = PsycopgLikeConnection()
+        replacement = PsycopgLikeConnection()
+        plugin_service.replacements.append(replacement)
+        await open_connection(plugin, plugin_service, first)
+        clock.advance_ms(LIFETIME_MS)
+
+        plugin_service.is_in_transaction = True
+        assert await execute(plugin) == "rows"
+        assert plugin_service.connect_hosts == []
+        assert plugin_service.current_connection is first
+
+        plugin_service.is_in_transaction = False
+        with pytest.raises(ConnectionLifetimeSuccessError):
+            await execute(plugin)
+        assert plugin_service.current_connection is replacement
+
+    asyncio.run(_body())
+
+
+def test_reconnect_passes_the_plugin_properties():
+    async def _body() -> None:
+        plugin_service, clock = FakeAsyncPluginService(), FakeClock()
+        props = make_props()
+        plugin = make_plugin(plugin_service, clock, props=props)
+        plugin_service.replacements.append(PsycopgLikeConnection())
+        await open_connection(plugin, plugin_service, PsycopgLikeConnection())
+        clock.advance_ms(LIFETIME_MS)
+
+        with pytest.raises(ConnectionLifetimeSuccessError):
+            await execute(plugin)
+
+        assert len(plugin_service.connect_props) == 1
+        assert plugin_service.connect_props[0] is props
+        assert plugin_service.connect_props[0] == {
+            "connection_lifetime_ms": str(LIFETIME_MS),
+            "connection_lifetime_action": "reconnect",
+        }
+
+    asyncio.run(_body())
+
+
+def test_reconnect_returning_the_current_connection_keeps_it():
+    async def _body() -> None:
+        plugin_service, clock = FakeAsyncPluginService(), FakeClock()
+        plugin = make_plugin(plugin_service, clock)
+        first = PsycopgLikeConnection()
+        plugin_service.replacements.append(first)
+        await open_connection(plugin, plugin_service, first)
+        clock.advance_ms(LIFETIME_MS)
+
+        with pytest.raises(ConnectionLifetimeSuccessError):
+            await execute(plugin)
+
+        assert plugin_service.current_connection is first
+        assert plugin_service.evicted == []
+        assert not first.closed
+        # The timer restarts from the reconnect.
+        clock.advance_ms(LIFETIME_MS - 1)
+        assert await execute(plugin) == "rows"
+
+    asyncio.run(_body())
+
+
+def test_failed_install_of_the_current_connection_leaves_it_open():
+    async def _body() -> None:
+        plugin_service, clock = FakeAsyncPluginService(), FakeClock()
+        plugin = make_plugin(plugin_service, clock)
+        first = PsycopgLikeConnection()
+        install_error = RuntimeError("session state could not be applied")
+        plugin_service.replacements.append(first)
+        plugin_service.install_error = install_error
+        await open_connection(plugin, plugin_service, first)
+        clock.advance_ms(LIFETIME_MS)
+
+        with pytest.raises(ConnectionLifetimeFailedError) as raised:
+            await execute(plugin)
+
+        assert raised.value.__cause__ is install_error
+        assert plugin_service.current_connection is first
+        assert plugin_service.evicted == []
+        assert not first.closed
+
+    asyncio.run(_body())
+
+
 def test_reconnect_evicts_superseded_connection_before_closing():
     async def _body() -> None:
         plugin_service, clock = FakeAsyncPluginService(), FakeClock()
@@ -368,6 +585,61 @@ def test_terminal_reconnect_failure_evicts_only_previous_connection():
     asyncio.run(_body())
 
 
+def test_failed_close_of_both_connections_keeps_reconnect_failure_as_cause():
+    # ensure_closed() and the close() fallback both fail on each connection.
+    async def _body() -> None:
+        plugin_service, clock = FakeAsyncPluginService(), FakeClock()
+        plugin = make_plugin(plugin_service, clock)
+        first = FailingAiomysqlLikeConnection("first")
+        replacement = FailingAiomysqlLikeConnection("replacement")
+        install_error = RuntimeError("session state could not be applied")
+        plugin_service.replacements.append(replacement)
+        # The plugin service keeps the previous connection, so only the plugin's cleanup closes it.
+        plugin_service.preserve_previous = True
+        plugin_service.install_error = install_error
+        await open_connection(plugin, plugin_service, first)
+        clock.advance_ms(LIFETIME_MS)
+
+        with pytest.raises(ConnectionLifetimeFailedError) as raised:
+            await execute(plugin)
+
+        assert raised.value.__cause__ is install_error
+        for connection in (first, replacement):
+            assert connection.ensure_closed_calls == 1
+            assert connection.close_calls == 1
+        with pytest.raises(ConnectionLifetimeExpiredError):
+            await execute(plugin)
+
+    asyncio.run(_body())
+
+
+def test_failed_close_of_unattached_replacement_keeps_reconnect_failure_as_cause():
+    async def _body() -> None:
+        plugin_service, clock = FakeAsyncPluginService(), FakeClock()
+        plugin = make_plugin(plugin_service, clock)
+        first = PsycopgLikeConnection()
+        replacement = FailingPsycopgLikeConnection()
+        install_error = RuntimeError("replacement rejected before install")
+        plugin_service.replacements.append(replacement)
+
+        async def reject(connection: Any, host_info: HostInfo) -> None:
+            raise install_error
+
+        plugin_service.set_current_connection = reject  # type: ignore[method-assign]
+        await open_connection(plugin, plugin_service, first)
+        clock.advance_ms(LIFETIME_MS)
+
+        with pytest.raises(ConnectionLifetimeFailedError) as raised:
+            await execute(plugin)
+
+        assert raised.value.__cause__ is install_error
+        assert replacement.close_calls == 1
+        assert plugin_service.current_connection is first
+        assert not first.closed
+
+    asyncio.run(_body())
+
+
 def test_failed_reconnect_keeps_previous_connection():
     async def _body() -> None:
         plugin_service, clock = FakeAsyncPluginService(), FakeClock()
@@ -385,5 +657,55 @@ def test_failed_reconnect_keeps_previous_connection():
         assert plugin_service.current_connection is first
         assert not first.closed
         assert plugin_service.evicted == []
+
+    asyncio.run(_body())
+
+
+def test_failed_reconnect_is_retried_on_next_call():
+    async def _body() -> None:
+        plugin_service, clock = FakeAsyncPluginService(), FakeClock()
+        plugin = make_plugin(plugin_service, clock)
+        replacement = PsycopgLikeConnection()
+        plugin_service.connect_error = RuntimeError("host unreachable")
+        await open_connection(plugin, plugin_service, PsycopgLikeConnection())
+        clock.advance_ms(LIFETIME_MS)
+        with pytest.raises(ConnectionLifetimeFailedError):
+            await execute(plugin)
+
+        plugin_service.connect_error = None
+        plugin_service.replacements.append(replacement)
+        with pytest.raises(ConnectionLifetimeSuccessError):
+            await execute(plugin)
+
+        assert plugin_service.connect_hosts == [HOST, HOST]
+        assert plugin_service.current_connection is replacement
+
+    asyncio.run(_body())
+
+
+def test_reconnect_closes_unattached_aiomysql_replacement_with_ensure_closed():
+    async def _body() -> None:
+        plugin_service, clock = FakeAsyncPluginService(), FakeClock()
+        plugin = make_plugin(plugin_service, clock)
+        first = AiomysqlLikeConnection()
+        replacement = AiomysqlLikeConnection()
+        install_error = RuntimeError("replacement rejected before install")
+        plugin_service.replacements.append(replacement)
+
+        async def reject(connection: Any, host_info: HostInfo) -> None:
+            raise install_error
+
+        plugin_service.set_current_connection = reject  # type: ignore[method-assign]
+        await open_connection(plugin, plugin_service, first)
+        clock.advance_ms(LIFETIME_MS)
+
+        with pytest.raises(ConnectionLifetimeFailedError) as raised:
+            await execute(plugin)
+
+        assert raised.value.__cause__ is install_error
+        assert replacement.ensure_closed_calls == 1
+        assert replacement.closed
+        assert first.ensure_closed_calls == 0
+        assert not first.closed
 
     asyncio.run(_body())

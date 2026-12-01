@@ -24,8 +24,6 @@ configuration value means.
 
 from __future__ import annotations
 
-import asyncio
-import inspect
 from time import monotonic_ns
 from typing import TYPE_CHECKING, Any, Callable, Optional, Set
 
@@ -293,23 +291,5 @@ class AsyncConnectionLifetimePlugin(AsyncPlugin):
         except Exception as e:
             logger.warning("ConnectionLifetimePlugin.ReplacementCloseFailed", e)
 
-    @staticmethod
-    async def _close(connection: Any) -> None:
-        # aiomysql's close() is synchronous and drops the socket without
-        # telling the server; its ensure_closed() coroutine sends COM_QUIT
-        # first. The class is checked rather than the instance so a mock,
-        # which answers every attribute, still takes the close() path.
-        if inspect.iscoroutinefunction(getattr(type(connection), "ensure_closed", None)):
-            try:
-                await connection.ensure_closed()
-            except Exception:
-                # ensure_closed() only closes the socket once COM_QUIT has
-                # been sent, so close it here or the transport stays open.
-                connection.close()
-                raise
-            return
-
-        # psycopg's AsyncConnection.close() is a coroutine.
-        result = connection.close()
-        if asyncio.iscoroutine(result):
-            await result
+    async def _close(self, connection: Any) -> None:
+        await self._plugin_service.driver_dialect.close_connection(connection)

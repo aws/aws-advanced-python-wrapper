@@ -587,3 +587,44 @@ def test_evict_connection_rejects_connections_it_cannot_evict():
         assert not provider.evict_connection(MagicMock())
 
     asyncio.run(inner())
+
+
+def test_evicting_a_connection_leaves_other_connections_and_pools_untouched():
+    async def inner():
+        _reset_class_state()
+        provider = AsyncPooledConnectionProvider()
+        host = _make_host_info()
+        evicted_raw, same_pool_raw, other_pool_raw = AsyncMock(), AsyncMock(), AsyncMock()
+        target = AsyncMock(side_effect=[evicted_raw, same_pool_raw, other_pool_raw])
+        driver_dialect = MagicMock()
+        driver_dialect.prepare_connect_info = MagicMock(side_effect=lambda h, p: p)
+        database_dialect = MagicMock()
+
+        async def connect(user: str):
+            return await provider.connect(target, driver_dialect, database_dialect, host, _make_props(user=user))
+
+        evicted = await connect("user1")
+        same_pool = await connect("user1")
+        other_pool = await connect("user2")
+        assert provider.num_pools == 2
+
+        assert provider.evict_connection(evicted)
+        for proxy in (evicted, same_pool, other_pool):
+            await proxy.close()
+
+        evicted_raw.close.assert_awaited_once()
+        same_pool_raw.close.assert_not_awaited()
+        other_pool_raw.close.assert_not_awaited()
+
+        # Both pools still hand out their kept connections; only the evicted one is replaced.
+        reused_same = await connect("user1")
+        reused_other = await connect("user2")
+        assert reused_same.driver_connection is same_pool_raw
+        assert reused_other.driver_connection is other_pool_raw
+        assert target.await_count == 3
+        assert provider.num_pools == 2
+        await reused_same.close()
+        await reused_other.close()
+        await provider.release_resources()
+
+    asyncio.run(inner())

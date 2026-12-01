@@ -307,3 +307,46 @@ def test_evict_connection_rejects_connections_it_cannot_evict(sqlite_pool_connec
 
     assert not provider.evict_connection(conn)
     assert not provider.evict_connection(mock_conn)
+
+
+def test_evicting_a_connection_leaves_other_connections_and_pools_untouched(host_info, mock_dialects):
+    provider = SqlAlchemyPooledConnectionProvider(pool_configurator=lambda _, __: {"pool_size": 2, "max_overflow": 0})
+    driver_dialect, database_dialect = mock_dialects
+    physical_connections: list = []
+
+    def target_connect(**kwargs):
+        physical_connections.append(sqlite3.connect(":memory:"))
+        return physical_connections[-1]
+
+    def connect(user: str):
+        props = Properties({WrapperProperties.USER.name: user})
+        return provider.connect(target_connect, driver_dialect, database_dialect, host_info, props)
+
+    try:
+        evicted, same_pool, other_pool = connect("user1"), connect("user1"), connect("user2")
+        evicted_raw, same_pool_raw, other_pool_raw = physical_connections
+        assert provider.num_pools == 2
+
+        assert provider.evict_connection(evicted)
+        assert same_pool.cursor().execute("SELECT 1").fetchone() == (1,)
+        assert other_pool.cursor().execute("SELECT 1").fetchone() == (1,)
+        for conn in (evicted, same_pool, other_pool):
+            conn.close()
+
+        assert not is_open(evicted_raw)
+        assert is_open(same_pool_raw)
+        assert is_open(other_pool_raw)
+
+        # Both pools still hand out their kept connections; only the evicted one is replaced.
+        user1_connections = [connect("user1"), connect("user1")]
+        reused_other = connect("user2")
+        user1_raws = [conn.driver_connection for conn in user1_connections]
+        assert same_pool_raw in user1_raws
+        assert evicted_raw not in user1_raws
+        assert reused_other.driver_connection is other_pool_raw
+        assert len(physical_connections) == 4
+        assert provider.num_pools == 2
+        for conn in (*user1_connections, reused_other):
+            conn.close()
+    finally:
+        provider.release_resources()
