@@ -1,0 +1,120 @@
+name: Blue/Green Integration Tests (CodeBuild)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  id-token: write   # This is required for requesting the JWT
+  contents: read    # This is required for actions/checkout
+
+env:
+  # CodeBuild runners share outbound addresses, and Docker Hub limits anonymous pulls per address.
+  TEST_CONTAINER_REGISTRY: ecr
+  # The Docker daemon runs in the runner's own container, so the published ports are on localhost.
+  TESTCONTAINERS_HOST_OVERRIDE: localhost
+  # Each job authorizes its address and one job revokes them all, so the harness must not revoke
+  # a rule that other jobs on the same address still use.
+  SKIP_IP_AUTHORIZATION: true
+
+jobs:
+  blue-green-integration-tests:
+    name: Run Blue/Green Integration Tests
+    runs-on: codebuild-pythonWrapper-${{ github.run_id }}-${{ github.run_attempt }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        task: [ "mysql-aurora-sync", "mysql-aurora-async", "pg-aurora-sync", "pg-aurora-async" ]
+
+    steps:
+      - name: 'Clone repository'
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6
+
+      - name: 'Set up JDK 8'
+        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654  # v5
+        with:
+          distribution: 'corretto'
+          java-version: 8
+
+      - name: 'Configure AWS Credentials'
+        uses: aws-actions/configure-aws-credentials@d979d5b3a71173a29b74b5b88418bfda9437d885  # v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ secrets.AWS_DEPLOY_ROLE }}
+          role-session-name: python_bg_integration_tests
+          role-duration-seconds: 21600
+          aws-region: ${{ secrets.AWS_DEFAULT_REGION }}
+
+      - name: 'Authorize the runner IP address'
+        id: ip
+        uses: ./.github/actions/codebuild-authorize-runner-ip
+        with:
+          id: bgd-${{ matrix.task }}
+
+      - name: 'Record the runner IP address'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: runner-ip-bgd-${{ matrix.task }}
+          path: ${{ steps.ip.outputs.ip-file }}
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: 'Set a random database password'
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          echo "DB_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: 'Run Blue/Green Integration Tests'
+        run: |
+          ./gradlew --no-parallel --no-daemon test-bgd-${{ matrix.task }} --info
+        env:
+          RDS_DB_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+          MYSQL_VERSION: default
+          PG_VERSION: default
+          SWEEP_DRY_RUN: ${{ github.ref_name != 'main' }}
+
+      - name: 'Archive Blue/Green results'
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: pytest-integration-report-bgd-${{ matrix.task }}
+          path: ./tests/integration/container/reports
+          retention-days: 5
+
+  revoke-runner-ip:
+    name: 'Revoke runner IP'
+    runs-on: codebuild-pythonWrapper-${{ github.run_id }}-${{ github.run_attempt }}
+    timeout-minutes: 30
+    needs: blue-green-integration-tests
+    if: always()
+
+    steps:
+      - name: 'Clone repository'
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6
+        with:
+          fetch-depth: 1
+
+      - name: 'Configure AWS Credentials'
+        uses: aws-actions/configure-aws-credentials@d979d5b3a71173a29b74b5b88418bfda9437d885  # v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ secrets.AWS_DEPLOY_ROLE }}
+          role-session-name: python_bg_integration_tests
+          role-duration-seconds: 21600
+          aws-region: ${{ secrets.AWS_DEFAULT_REGION }}
+
+      - name: 'Download the recorded runner IP addresses'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: runner-ip-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/runner-ips
+
+      - name: 'Revoke the recorded runner IP addresses'
+        uses: ./.github/actions/codebuild-revoke-runner-ips
+        with:
+          ip-dir: ${{ runner.temp }}/runner-ips
