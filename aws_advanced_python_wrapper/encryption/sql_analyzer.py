@@ -190,6 +190,20 @@ class StatementAnalysis:
     #: told. ``None`` altogether when unknown (``*``, set operations,
     #: ``VALUES``, ``PREPARE``, several statements, no result).
     result_columns: Optional[Tuple[Optional[ColumnRef], ...]] = None
+    #: Output names for name matching to look up first, each with the table
+    #: column it comes from (``None`` when unknown): every item beside a ``*``
+    #: in the select list, and each item of a derived table or CTE that a
+    #: result column reads, through a ``*`` that reads that source or as a
+    #: select list column of that name. Empty when there are none or the
+    #: result is unknown.
+    named_columns: Tuple[Tuple[str, Optional[ColumnRef]], ...] = ()
+    #: The names in :attr:`named_columns` that an unqualified ``*`` or column
+    #: takes from a derived table or CTE while another source of the query's
+    #: FROM or JOIN has columns the analysis can't list: a table, a set
+    #: operation, or a derived table or CTE with a ``*``, a column list over a
+    #: ``*`` or an item with no name. A ``USING`` or ``NATURAL`` join can give
+    #: the result that source's column instead.
+    shared_names: Tuple[str, ...] = ()
     #: Why the analysis is incomplete: for a statement that writes, why its
     #: written columns could not all be established; for any statement, a
     #: placeholder or parse problem that makes its parameters untrustworthy.
@@ -222,6 +236,11 @@ class StatementAnalysis:
 #: only make the cache large.
 CACHEABLE_SQL_LENGTH = 4096
 CACHEABLE_PERCENT_SIGNS = 64
+
+
+def _is_star(item: exp.Expression) -> bool:
+    inner = item.this if isinstance(item, exp.Alias) else item
+    return isinstance(inner, exp.Star) or (isinstance(inner, exp.Column) and isinstance(inner.this, exp.Star))
 
 
 def analyze(sql: str, dialect: Type[EncryptionDriverDialect], params: Any = None) -> StatementAnalysis:
@@ -634,6 +653,7 @@ class _Walker:
                          for a in annotations)
         if self._prepared:
             self._note(AnalysisGap.PREPARED_PARAMETERS)
+        named, shared = self._named_columns(trees[0]) if len(trees) == 1 and not self._prepared else ((), ())
         return build(
             kind=self._kind or StatementKind.OTHER,
             writes=self._writes,
@@ -644,6 +664,8 @@ class _Walker:
             annotations=resolved,
             unbound_writes=tuple(self._unbound),
             result_columns=self._result_columns(trees[0]) if len(trees) == 1 and not self._prepared else None,
+            named_columns=named,
+            shared_names=shared,
             gap=self._gap if self._writes else None,
             cte_names=frozenset(self._cte_names))
 
@@ -1392,20 +1414,121 @@ class _Walker:
             items = returning.expressions
         result: List[Optional[ColumnRef]] = []
         for item in items:
-            inner = item.this if isinstance(item, exp.Alias) else item
-            if isinstance(inner, exp.Star) or (isinstance(inner, exp.Column) and isinstance(inner.this, exp.Star)):
+            if _is_star(item):
                 return None
-            ref = self._column_ref(inner, inner) if isinstance(inner, exp.Column) else None
-            if (ref is None or ref.table is None) and isinstance(tree, exp.Select):
-                # Read through a derived table or CTE: follow it to its table.
-                ref = self._trace(inner, tree, 0)
-            result.append(ref if ref is not None and ref.table is not None else None)
+            result.append(self._source_column(item, tree))
         return tuple(result)
+
+    def _named_columns(self, tree: exp.Expression) -> Tuple[Tuple[Tuple[str, Optional[ColumnRef]], ...], Tuple[str, ...]]:
+        """The :attr:`StatementAnalysis.named_columns` and
+        :attr:`StatementAnalysis.shared_names` of ``tree``. An item of a
+        derived table or CTE counts only for a result column that reads it: a
+        ``*`` that reads that source (``*`` or ``<its name>.*``), or a select
+        list column of that name, unqualified or qualified by the source's
+        name, with or without an alias. A literal or an expression never takes
+        a derived item's source, and neither does a column that a ``*`` reads
+        from another source. A derived table or CTE lists its columns only when
+        every item of its select list has a name; a table, a set operation, a
+        ``*`` or an item with no name leaves them unlisted. A name read from a
+        derived table or CTE is shared when another source of the FROM or JOIN
+        leaves its columns unlisted."""
+        if not isinstance(tree, exp.Select):
+            return (), ()
+        named: List[Tuple[str, Optional[ColumnRef]]] = []
+        shared: List[str] = []
+        outer = self._output_items(tree.expressions, ()) or []
+        stars = [item.this if isinstance(item, exp.Alias) else item for item in tree.expressions if _is_star(item)]
+        every_source = any(star.args.get("table") is None for star in stars)
+        star_sources = {self._key(star.args.get("table")) for star in stars if star.args.get("table") is not None}
+        if stars:
+            for name, item in outer:
+                if name is not None:
+                    named.append((name, self._source_column(item, tree)))
+        derived: List[Tuple[Optional[str], exp.Expression, List[Tuple[Optional[str], exp.Expression]], bool]] = []
+        for qualifier in self._source_names(tree):
+            found = self._derived_query(qualifier, tree)
+            if found is not None and isinstance(found[0], exp.Select):
+                items = self._output_items(found[0].expressions, found[1]) or []
+                listed = bool(items) and all(name is not None for name, _ in items)
+                derived.append((qualifier, found[0], items, listed))
+        from_ = tree.args.get("from_")
+        # A source whose columns aren't all listed, such as a table, may give a result column of the same name.
+        unlisted = (from_ is not None) + len(tree.args.get("joins") or []) - sum(listed for *_, listed in derived)
+        for qualifier, inner, items, listed in derived:
+            # A source's own unlisted columns can't merge into its own items, so only the other sources count.
+            merges = unlisted - (0 if listed else 1) > 0
+            if every_source or qualifier in star_sources:
+                for name, item in items:
+                    if name is not None:
+                        named.append((name, self._source_column(item, inner)))
+                        if every_source and merges:
+                            shared.append(name)
+            for out, outer_item in outer:
+                column = outer_item.this if isinstance(outer_item, exp.Alias) else outer_item
+                read = self._identifier(column) if isinstance(column, exp.Column) else None
+                table = column.args.get("table")
+                if out is None or read is None or (table is not None and self._key(table) != qualifier):
+                    continue
+                for name, item in items:
+                    if name is not None and self._dialect.metadata_key(name) == self._dialect.metadata_key(read):
+                        named.append((out, self._source_column(item, inner)))
+                        if table is None and merges:
+                            shared.append(out)
+        return tuple(named), tuple(shared)
+
+    def _source_column(self, item: exp.Expression, query: exp.Expression) -> Optional[ColumnRef]:
+        """The table column a select list item of ``query`` comes from, or
+        ``None`` for an expression or a column whose table can't be told."""
+        inner = item.this if isinstance(item, exp.Alias) else item
+        ref = self._column_ref(inner, inner) if isinstance(inner, exp.Column) else None
+        if (ref is None or ref.table is None) and isinstance(query, exp.Select):
+            # Read through a derived table or CTE: follow it to its table.
+            ref = self._trace(inner, query, 0)
+        return ref if ref is not None and ref.table is not None else None
+
+    def _source_names(self, query: exp.Expression) -> List[Optional[str]]:
+        """The name ``query`` reads each of its sources by, in the form
+        :meth:`_derived_query` takes; ``None`` for an unnamed only source."""
+        nodes: List[exp.Expression] = []
+        from_ = query.args.get("from_")
+        if from_ is not None:
+            nodes.append(from_.this)
+        nodes.extend(j.this for j in query.args.get("joins") or [])
+        names: List[Optional[str]] = []
+        for node in nodes:
+            alias = node.args.get("alias")
+            alias_name = self._fold(alias.this) if isinstance(alias, exp.TableAlias) else None
+            if alias_name is not None:
+                names.append(self._dialect.metadata_key(alias_name))
+            elif isinstance(node, exp.Table) and isinstance(node.this, exp.Identifier):
+                names.append(self._key(node.this))
+            elif len(nodes) == 1:
+                names.append(None)
+        return names
+
+    def _output_items(self, items: List[exp.Expression],
+                      listed: Tuple[str, ...]) -> Optional[List[Tuple[Optional[str], exp.Expression]]]:
+        """Each select list item with the name a reader sees it by: a listed
+        name by position, and past the list, its alias or column name. With a
+        list, ``None`` when the list is longer than the items or the items
+        hold a ``*``, because the positions can't be told then."""
+        if listed and (len(listed) > len(items) or any(_is_star(item) for item in items)):
+            return None
+        named: List[Tuple[Optional[str], exp.Expression]] = []
+        for position, item in enumerate(items):
+            if position < len(listed):
+                named.append((listed[position], item))
+            elif isinstance(item, exp.Alias):
+                # The alias is folded from its Identifier, so quoting counts.
+                named.append((self._fold(item.args.get("alias")), item))
+            else:
+                named.append((self._identifier(item), item))
+        return named
 
     def _trace(self, node: exp.Expression, query: exp.Expression, depth: int) -> Optional[ColumnRef]:
         """The table column a result column of ``query`` comes from, followed
-        through derived tables and CTEs; ``None`` past a set operation, ``*``,
-        an expression or :data:`_MAX_DEPTH` levels."""
+        through derived tables and CTEs, a column list by position; ``None``
+        past a set operation, ``*``, an expression or :data:`_MAX_DEPTH` levels."""
         if depth > _MAX_DEPTH or not isinstance(node, exp.Column):
             return None
         ref = self._column_ref(node, node)
@@ -1415,25 +1538,25 @@ class _Walker:
         if name is None:
             return None
         qualifier = self._fold(node.args.get("table"))
-        inner = self._derived_query(None if qualifier is None else self._dialect.metadata_key(qualifier), query)
-        if not isinstance(inner, exp.Select):
+        found = self._derived_query(None if qualifier is None else self._dialect.metadata_key(qualifier), query)
+        if found is None or not isinstance(found[0], exp.Select):
             return None
+        inner, listed = found
         key = self._dialect.metadata_key(name)
-        for item in inner.expressions:
-            # The alias is folded from its Identifier, so quoting counts.
-            out = self._fold(item.args.get("alias")) if isinstance(item, exp.Alias) else self._identifier(item)
+        for out, item in self._output_items(inner.expressions, listed) or ():
             if out is not None and self._dialect.metadata_key(out) == key:
                 return self._trace(item.this if isinstance(item, exp.Alias) else item, inner, depth + 1)
         return None
 
-    def _derived_query(self, qualifier: Optional[str], query: exp.Expression) -> Optional[exp.Expression]:
+    def _derived_query(self, qualifier: Optional[str],
+                       query: exp.Expression) -> Optional[Tuple[exp.Expression, Tuple[str, ...]]]:
         """The query behind the derived table or CTE that ``query`` reads as
-        ``qualifier``, or behind its only source when there is no qualifier.
-        A source whose alias lists column names is not followed: the list
-        renames the columns by position. A CTE sees only the CTEs written
-        before it, as the engines resolve a non-recursive ``WITH``. In a
-        ``RECURSIVE`` list, a source name no earlier CTE defines leaves the
-        column unknown."""
+        ``qualifier``, or behind its only source when there is no qualifier,
+        with the column names its alias or CTE lists (empty when none). A CTE
+        that lists names and is read under an alias that lists names too is
+        not followed. A CTE sees only the CTEs written before it, as the
+        engines resolve a non-recursive ``WITH``. In a ``RECURSIVE`` list, a
+        source name no earlier CTE defines leaves the column unknown."""
         nodes: List[exp.Expression] = []
         from_ = query.args.get("from_")
         if from_ is not None:
@@ -1444,16 +1567,16 @@ class _Walker:
         for node in nodes:
             alias = node.args.get("alias")
             alias_name = self._fold(alias.this) if isinstance(alias, exp.TableAlias) else None
-            renamed = isinstance(alias, exp.TableAlias) and bool(alias.args.get("columns"))
+            renamed = self._column_list(alias)
             if isinstance(node, exp.Subquery):
                 if qualifier is None or (alias_name is not None and self._dialect.metadata_key(alias_name) == qualifier):
-                    return None if renamed else node.this
+                    return None if renamed is None else (node.this, renamed)
             elif isinstance(node, exp.Table) and isinstance(node.this, exp.Identifier):
                 key = self._key(node.this)
                 seen = key if alias_name is None else self._dialect.metadata_key(alias_name)
                 if qualifier is not None and seen != qualifier:
                     continue
-                if renamed:
+                if renamed is None:
                     return None
                 outer: Optional[exp.Expression] = query
                 inside: Any = None
@@ -1469,11 +1592,26 @@ class _Walker:
                             break
                         cte_alias = cte.args.get("alias")
                         if isinstance(cte_alias, exp.TableAlias) and self._key(cte_alias.this) == key:
-                            return None if cte_alias.args.get("columns") else cte.this
+                            listed = self._column_list(cte_alias)
+                            if listed is None or (listed and renamed):
+                                return None
+                            return cte.this, renamed or listed
                     inside = outer.parent
                     outer = self._nearest_query(outer)
                 return None
         return None
+
+    def _column_list(self, alias: Any) -> Optional[Tuple[str, ...]]:
+        """The column names a table alias or CTE lists, folded: empty when
+        it lists none, ``None`` when one of them isn't a plain name."""
+        columns = alias.args.get("columns") if isinstance(alias, exp.TableAlias) else None
+        names: List[str] = []
+        for column in columns or ():
+            name = self._fold(column)
+            if name is None:
+                return None
+            names.append(name)
+        return tuple(names)
 
     def _note(self, gap: AnalysisGap) -> None:
         if self._gap is None:

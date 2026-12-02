@@ -17,9 +17,8 @@ from __future__ import annotations
 import threading
 from contextlib import nullcontext
 from enum import Enum
-from functools import partial
-from typing import (TYPE_CHECKING, Any, Callable, Dict, List, Mapping,
-                    Optional, Sequence, Set, Tuple, Union)
+from typing import (TYPE_CHECKING, Any, Callable, Dict, Iterator, List,
+                    Mapping, Optional, Sequence, Set, Tuple, Union)
 from weakref import WeakKeyDictionary
 
 from aws_advanced_python_wrapper.aws_credentials_manager import \
@@ -67,6 +66,11 @@ _ITER = DbApiMethod.CURSOR_ITER.method_name
 _NEXT = DbApiMethod.CURSOR_NEXT.method_name
 _NEXTSET = DbApiMethod.CURSOR_NEXTSET.method_name
 _COPY = DbApiMethod.CURSOR_COPY.method_name
+_CALLPROC = DbApiMethod.CURSOR_CALLPROC.method_name
+# Driver methods whose rows don't pass through the plugin's fetch, so it can't decrypt them.
+_UNWRAPPED_RESULTS = frozenset(m.method_name for m in (
+    DbApiMethod.CURSOR_STREAM, DbApiMethod.CURSOR_RESULTS, DbApiMethod.CURSOR_SET_RESULT, DbApiMethod.CURSOR_FETCHSETS,
+    DbApiMethod.CURSOR_STORED_RESULTS))
 _EXECUTES = frozenset({_EXECUTE, _EXECUTEMANY})
 _ONE_ROW = frozenset({_FETCHONE, _NEXT})
 # Bounds the warnings recorded on one connection: statement shapes can come from user SQL.
@@ -114,7 +118,8 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
     calls, closes the metadata manager, the cache and the KMS client."""
 
     _SUBSCRIBED_METHODS: Set[str] = {_EXECUTE, _EXECUTEMANY, _FETCHONE, DbApiMethod.CURSOR_FETCHMANY.method_name,
-                                     DbApiMethod.CURSOR_FETCHALL.method_name, _ITER, _NEXT, _NEXTSET, _COPY}
+                                     DbApiMethod.CURSOR_FETCHALL.method_name, _ITER, _NEXT, _NEXTSET, _COPY,
+                                     _CALLPROC, *_UNWRAPPED_RESULTS}
 
     def __init__(self, plugin_service: PluginService, props: Properties):
         self._plugin_service = plugin_service
@@ -160,8 +165,13 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
 
     # Any, not the base's type: target is the driver's cursor, whose attributes the plugin reads.
     def execute(self, target: Any, method_name: str, execute_func: Callable, *args: Any, **kwargs: Any) -> Any:
+        if method_name in _UNWRAPPED_RESULTS:
+            raise MetadataError(Messages.get_formatted("KmsEncryptionPlugin.ResultMethodNotSupported", method_name))
         if method_name == _NEXTSET:
             return self._next_set(target, execute_func)
+        if method_name == _CALLPROC:
+            self._refuse_callproc(target, args, kwargs)
+            return execute_func()
 
         if method_name in _EXECUTES:
             return self._execute(target, method_name, execute_func, args, kwargs)
@@ -173,22 +183,20 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
         # Before the driver call, so a refused row factory reads no row (see _decoder_after_fetch).
         decode = self._decoder(target)
         result = execute_func()
+        if method_name == _ITER:
+            with self._state_lock:
+                started = self._results.get(target)
+            return self._loop(target, result, decode, started)
         if decode is None or result is None:
             return result
         # The description arrives with the rows: at this fetch, or at a loop's first row.
         if decode is _NOT_READY:
-            if method_name == _ITER:
-                # Per row: the loop has received no row yet.
-                return map(partial(self._decode_late, target), result)
             if method_name not in _ONE_ROW and not result:
                 return result
             # Once: this fetch has received the result, and with it the description.
             decode = self._decoder_after_fetch(target)
             if decode is None:
                 return result
-        if method_name == _ITER:
-            # Once per loop: the driver's iterator still fetches the rows, a page at a time.
-            return map(decode, result)
         data_keys = self._call_keys()
         try:
             return decode(result, data_keys) if method_name in _ONE_ROW else [decode(row, data_keys) for row in result]
@@ -241,8 +249,11 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
             if not params:
                 return args, kwargs
         text, codec = self._encryption_dialect.analyzable_sql(sql, target)
-        # Other SQL objects, and bytes the driver dialect rejects, run unanalyzed.
+        # Other SQL objects, and bytes the driver dialect rejects, can't be analyzed, so the plugin can't tell which
+        # values they write or compare.
         if text is None:
+            if self._config.fail_on_unmapped_parameter and self._components().has_encrypted_columns():
+                raise MetadataError(Messages.get_formatted("KmsEncryptionPlugin.NotAnalysedRefused", type(sql).__name__))
             if self._new_warning(type(sql)):
                 logger.warning("KmsEncryptionPlugin.NotAnalysed", type(sql).__name__)
             return args, kwargs
@@ -307,11 +318,13 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
         no annotation can change that. A ``COPY ... FROM`` without a column list on such a table runs with a warning, and
         the database trigger must reject plaintext. Also raise for a CTE that has the name of such a table, and for a
         ``COPY`` with parameters on such a table while ``encryption_fail_on_unmapped_parameter`` is on, because the
-        plugin doesn't encrypt them."""
+        plugin doesn't encrypt them. A ``COPY`` the plugin can't analyze raises while any column is encrypted."""
         self._remember(target, None)
         sql = _argument(args, kwargs, 0 if args else _keyword(kwargs, _COPY_SQL_NAMES))
         text, _ = self._encryption_dialect.analyzable_sql(sql, target)
         if text is None:
+            if self._components().has_encrypted_columns():
+                raise MetadataError(Messages.get_formatted("KmsEncryptionPlugin.CopyNotAnalysed", type(sql).__name__))
             if self._new_warning(type(sql)):
                 logger.warning("KmsEncryptionPlugin.NotAnalysed", type(sql).__name__)
             return
@@ -506,6 +519,19 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
             self._warned.add(key)
             return True
 
+    def _refuse_callproc(self, target: Any, args: Tuple[Any, ...], kwargs: Dict[str, Any]) -> None:
+        """Raise for a ``callproc()`` with arguments while ``encryption_fail_on_unmapped_parameter`` is on and a column is
+        encrypted: the plugin can't tell where the routine writes them, and mysql-connector sends them as SQL text."""
+        self._remember(target, None)
+        # mysql-connector's callproc(procname, args=()); psycopg's cursor has no callproc.
+        params = _argument(args, kwargs, 1 if len(args) > 1 else _keyword(kwargs, ("args",)))
+        if not params or not self._config.fail_on_unmapped_parameter:
+            return
+        scope = nullcontext() if self._config.metadata_cache_enabled else self._source.statement()
+        with scope:
+            if self._components().has_encrypted_columns():
+                raise MetadataError(Messages.get_formatted("KmsEncryptionPlugin.CallprocRefused", _CALLPROC))
+
     def _remember(self, target: Any, state: Optional[_Result]) -> None:
         """Set or clear the state of the driver cursor's last statement."""
         with self._state_lock:
@@ -558,16 +584,9 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
         for i, _ in enumerate(names):
             ref = known[i] if known is not None and i < len(known) and not state.later else None
             if ref is not None:
-                table, column = ref.table or only, key(ref.column)
-                config = None if table is None else next(
-                    (c for c in configs.get(key(table), ()) if key(c.column_name) == column), None)
+                config = _column_config(configs, ref.table or only, ref.column, key)
             else:
-                # Left to name matching in any letter case: a unique encrypted column of that name, named once in the result.
-                found = [c for table_configs in configs.values() for c in table_configs if c.column_name.lower() == lowered[i]]
-                # A later result set may come from any statement of the string.
-                if found and (state.later or len(found) > 1 or lowered.count(lowered[i]) > 1):
-                    raise MetadataError(Messages.get_formatted("KmsEncryptionPlugin.UnplacedColumn", names[i]))
-                config = found[0] if found else None
+                config = self._config_by_name(state, names[i], lowered, i)
             if config is not None:
                 positions[i] = config
         # Checked before any row is built, except through _decoder_after_fetch.
@@ -581,6 +600,32 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
         state.decode = (lambda row, keys=None: self._decode_row(row, positions, by_name, keys)) if positions else None
         return state.decode
 
+    def _config_by_name(self, state: _Result, name: Any, lowered: List[str], i: int) -> Optional[ColumnEncryptionConfig]:
+        """The configuration of result column ``i``, which the analysis couldn't place by position, by its name in
+        any letter case. A name the analysis traced to one table column decides by that column. When that column is
+        plain, the name is in :attr:`StatementAnalysis.shared_names` and an encrypted column has that name, it raises,
+        because a USING or NATURAL join can merge the encrypted column into the result. Otherwise a unique encrypted
+        column of that name, named once in the result, decrypts. A name that can hold an encrypted column that the
+        plugin can't tell apart from another raises."""
+        configs, key = state.configs, self._encryption_dialect.metadata_key
+        found = [c for table_configs in configs.values() for c in table_configs if c.column_name.lower() == lowered[i]]
+        # A later result set may come from any statement of the string.
+        traced = [] if state.later else [ref for out, ref in state.analysis.named_columns if out.lower() == lowered[i]]
+        sources = {ref for ref in traced if ref is not None}
+        encrypted = [c for c in (_column_config(configs, ref.table, ref.column, key) for ref in sources) if c is not None]
+        if (found or encrypted) and lowered.count(lowered[i]) > 1:
+            raise MetadataError(Messages.get_formatted("KmsEncryptionPlugin.UnplacedColumn", name))
+        if len(sources) == 1 and None not in traced:
+            if encrypted:
+                return encrypted[0]
+            # A USING or NATURAL join can merge in another source's column of that name.
+            if found and any(out.lower() == lowered[i] for out in state.analysis.shared_names):
+                raise MetadataError(Messages.get_formatted("KmsEncryptionPlugin.UnplacedColumn", name))
+            return None
+        if encrypted or (found and (state.later or len(found) > 1)):
+            raise MetadataError(Messages.get_formatted("KmsEncryptionPlugin.UnplacedColumn", name))
+        return found[0] if found else None
+
     def _decoder_after_fetch(self, target: Any) -> Optional[Callable[..., Any]]:
         """The row decoder of a result whose rows have arrived but which had no description when the read began:
         psycopg's pipeline mode fills it in when a fetch, or a loop's first row, receives the result. So an unsupported
@@ -591,6 +636,22 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
         if decode is _NOT_READY:
             raise MetadataError(Messages.get("KmsEncryptionPlugin.NoResultDescription"))
         return decode
+
+    def _loop(self, target: Any, rows: Iterator[Any], decode: Union[Callable[..., Any], None, _Pending],
+              started: Optional[_Result]) -> Iterator[Any]:
+        """The rows of a loop over the driver cursor's result, decoded. The driver's iterator reads whatever result the
+        cursor holds, so once the cursor has run another statement, the next row raises instead of returning a row
+        of that statement undecoded."""
+        for row in rows:
+            if self._results.get(target) is not started:
+                raise MetadataError(Messages.get("KmsEncryptionPlugin.LoopOutlivedStatement"))
+            if decode is None:
+                yield row
+            elif decode is _NOT_READY:
+                # The loop began before the result had a description.
+                yield self._decode_late(target, row)
+            else:
+                yield decode(row)
 
     def _decode_late(self, target: Any, row: Any) -> Any:
         """Decode a row of a loop that began before its result had a description (see _decoder_after_fetch)."""
@@ -712,6 +773,17 @@ class KmsEncryptionPlugin(Plugin, CanReleaseResources):
                         self.release_resources()
                         raise MetadataError(Messages.get("KmsEncryptionPlugin.Closed"))
         return self._metadata
+
+
+def _column_config(configs: Dict[str, Sequence[ColumnEncryptionConfig]], table: Optional[str], column: str,
+                   key: Callable[[str], str]) -> Optional[ColumnEncryptionConfig]:
+    """The configuration of ``table.column`` among ``configs``, or None when it isn't encrypted."""
+    if table is None:
+        return None
+    for config in configs.get(key(table), ()):
+        if key(config.column_name) == key(column):
+            return config
+    return None
 
 
 def _keyword(kwargs: Dict[str, Any], names: Tuple[str, ...]) -> Optional[str]:

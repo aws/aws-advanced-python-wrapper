@@ -180,6 +180,45 @@ class EncryptionService:
         return cls._convert_to_target_type(cls.deserialize_value(plaintext, marker), target_type)
 
     @classmethod
+    def verify(cls, encrypted: BytesLike, hmac_key: BytesLike) -> bool:
+        """Check a payload's HMAC tag against ``hmac_key`` in constant time.
+
+        :return: ``True`` when ``encrypted`` is long enough for a payload and its tag verifies.
+        """
+        data = cls._to_bytes(encrypted)
+        if len(data) < cls.MIN_ENCRYPTED_LENGTH:
+            return False
+        actual = hmac.new(cls._hmac_key(hmac_key), data[cls.HMAC_TAG_LENGTH:], hashlib.sha256).digest()
+        return hmac.compare_digest(data[:cls.HMAC_TAG_LENGTH], actual)
+
+    @classmethod
+    def reencrypt(cls, encrypted: BytesLike, data_key: BytesLike, hmac_key: BytesLike, new_data_key: BytesLike,
+                  new_hmac_key: BytesLike, algorithm: str, *, new_key_id: int) -> bytes:
+        """Seal a payload's plaintext again under another data key, with a new IV and the same type marker. The
+        plaintext bytes are never converted to a Python value.
+
+        :param new_key_id: the ``key_storage`` id of ``new_data_key``, recorded in the new payload.
+        :return: the new payload.
+        :raises IntegrityCheckError: if the payload's HMAC doesn't verify with ``hmac_key``.
+        :raises EncryptionError: if a key is unusable or the payload can't be decrypted with ``data_key``.
+        """
+        if not cls.verify(encrypted, hmac_key):
+            raise IntegrityCheckError(Messages.get("EncryptionService.IntegrityCheckFailed"), algorithm=algorithm)
+        cls._validate_key(data_key, algorithm)
+        cls._validate_key(new_data_key, algorithm)
+        cls._validate_hmac_key(new_hmac_key)
+        cls._validate_key_id(new_key_id)
+        payload = cls._to_bytes(encrypted)[cls.HMAC_TAG_LENGTH + cls.KEY_ID_LENGTH:]
+        marker = cls._read_marker(payload)
+        # AESGCM.decrypt returns immutable bytes, which can't be wiped, so plaintext wiping is best effort.
+        plaintext = bytearray(cls._unseal(payload, data_key, algorithm, marker))
+        try:
+            body = struct.pack(">I", new_key_id) + cls._seal(plaintext, marker, new_data_key, algorithm)
+        finally:
+            cls.wipe(plaintext)
+        return hmac.new(cls._hmac_key(new_hmac_key), body, hashlib.sha256).digest() + body
+
+    @classmethod
     def serialize_value(cls, value: Any, marker: Optional[int] = None) -> bytes:
         """Serialize a value to the bytes that get encrypted.
 

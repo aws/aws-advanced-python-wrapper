@@ -28,7 +28,8 @@ It has no async support.
   An administrator creates them once with the SQL in [Create the metadata tables](#create-the-metadata-tables).
   On MySQL that account needs the global `CREATE` privilege, which an application user usually lacks (error 1044).
   Create them exactly as that SQL does.
-  Nothing validates the schema: a missing table or column makes the plugin's metadata reads raise `MetadataError`, and a missing primary key, unique constraint or foreign key goes unnoticed.
+  The plugin doesn't check the schema: a missing table or column makes its metadata reads raise `MetadataError`, and a missing primary key, unique constraint or foreign key goes unnoticed.
+  To check it, call `KeyManagementUtility.validate_schema()` after you create the tables: it returns one message per missing table, column, key or foreign key, or an empty list, and it needs only `SELECT` on the schema.
 - At run time the plugin only reads the metadata schema, so the application's database user needs only `SELECT` on it, besides its privileges on its own tables.
   On MySQL the account that installs the trigger SQL needs `SELECT` there too, and the application user needs no grant for the trigger.
   On PostgreSQL the trigger runs with the rights of the role whose statement fires it, so every role that writes an encrypted column needs `USAGE` on the metadata schema and `SELECT` on `key_storage` and `encryption_metadata`; without them each such write fails with a `permission denied` error.
@@ -53,7 +54,7 @@ CREATE SCHEMA IF NOT EXISTS encrypt;
 
 CREATE TABLE encrypt.key_storage (
     id SERIAL PRIMARY KEY,
-    key_id VARCHAR(255) NOT NULL,
+    key_id VARCHAR(255) UNIQUE NOT NULL,
     name VARCHAR(255) NOT NULL,
     master_key_arn VARCHAR(512) NOT NULL,
     encrypted_data_key TEXT NOT NULL,
@@ -81,7 +82,7 @@ CREATE SCHEMA IF NOT EXISTS encrypt;
 
 CREATE TABLE encrypt.key_storage (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    key_id VARCHAR(255) NOT NULL,
+    key_id VARCHAR(255) UNIQUE NOT NULL,
     name VARCHAR(255) NOT NULL,
     master_key_arn VARCHAR(512) NOT NULL,
     encrypted_data_key TEXT NOT NULL,
@@ -134,6 +135,8 @@ On MySQL, open the connection with `mysql.connector.connect(...)` instead; the r
   The utility runs its statements in the connection's transaction and never commits.
   psycopg's `with` block commits when it ends without an error, but mysql-connector's closes the connection without committing, so on MySQL the setup is lost without `commit()` and the KMS key it created is left unused.
 - To use an existing KMS key, pass its ARN to `initialize_encryption_for_column` and skip `create_master_key`.
+- The utility sets up and rotates `AES-256-GCM` columns only: any other `algorithm` raises `InvalidAlgorithmError` before any KMS call or write.
+  The plugin still reads and writes an `AES-128-GCM` column that was set up before.
 - Add the master key's ARN to `encryption_allowed_master_key_arns` on the application's connections, or the plugin refuses to read or write the column (`UnauthorizedMasterKeyError`).
 - Run the utility on a DB-API connection.
   From a SQLAlchemy engine, keep the connection `engine.raw_connection()` returns and give the utility its `driver_connection`, or pass `props={"wrapper_driver_dialect": "psycopg"}` (`"mysql-connector-python"` on MySQL; see [driver dialect codes](../DriverDialects.md#list-of-available-driver-codes)).
@@ -159,14 +162,26 @@ SELECT TRIGGER_NAME, ACTION_TIMING, EVENT_MANIPULATION FROM information_schema.T
 ### Rotate a column's data key
 
 ```python
-utility.rotate_data_key("users", "ssn", master_key_arn)
-conn.commit()
+result = utility.rotate_data_key_and_reencrypt("users", "ssn", "id", master_key_arn)
 ```
 
-`rotate_data_key(table_name, column_name, new_master_key_arn=None)` gives the column a new data key, encrypted by `new_master_key_arn`.
-Values written before keep decrypting with the key they were written with, and new writes use the new key.
+`rotate_data_key(table_name, column_name, new_master_key_arn=None)` gives a column that holds no value a new data key, encrypted by `new_master_key_arn`; call `conn.commit()` after it.
+On a column that holds a value it raises `KeyManagementError` before any change, because the values already stored would stay under the data key the rotation means to retire.
+
+For a column with data, `rotate_data_key_and_reencrypt(table_name, column_name, primary_key_column, new_master_key_arn=None, batch_size=1000)` checks that every value is under the column's current key and that the table and both columns exist, stores the new key row, switches the column to it and commits.
+Then it re-encrypts the values in primary key order, `batch_size` rows (1 to 100000) per transaction, and returns a `DataKeyReencryptionResult` with the counts of re-encrypted, already current and unmatched values.
+Run it in a maintenance window on the driver's own connection, with no open transaction: it commits as it goes, refuses an `AwsWrapperConnection`, and sets the connection's autocommit setting back at the end.
+`primary_key_column` names a unique `NOT NULL` column; on PostgreSQL it needs a built-in type or a domain over one.
+Each name must be a plain identifier of at most 64 characters, and the table name can be `schema.table`.
+Reads of the rows that aren't converted yet keep working, because each value names the key row it was written with.
+If a batch fails, the committed batches stay, and the error names the earlier key id.
+Finish with `reencrypt_remaining_rows(table_name, column_name, primary_key_column, old_key_ids, batch_size=1000)`, which needs `encryption_allowed_master_key_arns`, skips the values already under the current key and leaves the values under no listed key as they are.
+Writes from connections whose metadata hasn't refreshed yet fail at the trigger until the refresh (see below), so run `reencrypt_remaining_rows` again after `encryption_metadata_cache_refresh_interval_sec`.
+The earlier key row and its KMS key are never deleted.
 Leaving out `new_master_key_arn` keeps the column's current master key, which needs `encryption_allowed_master_key_arns` in the utility's configuration.
-To rotate onto another master key, add its ARN to `encryption_allowed_master_key_arns` before the rotation (on the application's connections, and in the utility's configuration if it has the parameter), and keep the old ARN listed while values written under it remain.
+To rotate onto another master key, add its ARN to `encryption_allowed_master_key_arns` before the rotation (on the application's connections, and in the utility's configuration if it has the parameter); the utility refuses an unlisted master key before any change.
+Keep the old ARN listed, and keep the application's `kms:Decrypt` permission on that key, while any row or backup holds data under it.
+If the old ARN leaves `encryption_allowed_master_key_arns` too early, a read of such a value raises `UnauthorizedMasterKeyError` before any KMS call; without `kms:Decrypt`, the read raises `KeyManagementError` with the error code `AccessDeniedException` and the HTTP status once the old data key has left the data-key cache.
 
 To rotate a master key itself, use KMS automatic or on-demand key rotation: the key keeps its ARN, and KMS still decrypts the data keys encrypted before the rotation.
 When `key_storage.master_key_arn` holds an alias and the alias is moved to another key, KMS refuses to decrypt the data keys encrypted under the earlier key, and the columns that use them can be neither read nor written until the alias points back.
@@ -227,8 +242,8 @@ finally:
 
 | Parameter | Value | Required | Description | Default Value |
 |---|---|---|---|---|
-| `encryption_kms_region` | String | Yes, unless `AWS_REGION` or `AWS_DEFAULT_REGION` is set | AWS region of the KMS calls. When it isn't set, the plugin uses the `AWS_REGION`, then the `AWS_DEFAULT_REGION` environment variable. A region set only in the AWS config file, for the default profile or the one `aws_profile` names, isn't read: connecting raises `EncryptionConfigError` ("[EncryptionConfig] No KMS region configured: set encryption_kms_region, or the AWS_REGION or AWS_DEFAULT_REGION environment variable."), so set `encryption_kms_region` as well. | `None` |
-| `encryption_kms_endpoint` | String | No | KMS endpoint URL override. | `None` |
+| `encryption_kms_region` | String | Yes, unless every KMS key or alias ARN in `encryption_allowed_master_key_arns` names one region | AWS region of the KMS calls. When it isn't set, the plugin takes the region of the key and alias ARNs in `encryption_allowed_master_key_arns` (alias names such as `alias/app-key` and bare key ids name no region). With no ARN region, or ARNs in more than one region, connecting raises `EncryptionConfigError`. The `AWS_REGION` and `AWS_DEFAULT_REGION` environment variables and the AWS config file aren't read. When it is set and the allow-list holds a key or alias ARN in another region, the plugin logs a warning once, because KMS calls with that key fail. | `None` |
+| `encryption_kms_endpoint` | String | No | KMS endpoint URL override. It must name a KMS endpoint you trust, over HTTPS, because every data key comes back through it. | `None` |
 | `encryption_allowed_master_key_arns` | String or list | Yes | The master key ARNs the plugin may use, as a comma-separated string or a list. Each must equal a `key_storage.master_key_arn` value exactly; a data key encrypted by any other master key is refused before KMS is called. | `None` |
 | `encryption_metadata_schema` | String | No | Schema (database, on MySQL) of the `encryption_metadata` and `key_storage` tables: a letter or `_`, then letters, digits and `_`. | `encrypt` |
 | `encryption_metadata_cache_enabled` | Boolean | No | Keep the metadata in memory. When off, each statement that names a table reads the tables on one new connection, which closes before the statement returns. | `True` |
@@ -241,7 +256,7 @@ finally:
 | `encryption_key_management_retry_backoff_base_sec` | Float | No | Base delay of the exponential backoff between KMS retries, in seconds. | `0.1` |
 | `encryption_audit_logging_enabled` | Boolean | No | Accepted. When `True`, each connection logs one warning that no audit records are written: "[KmsEncryptionPlugin] encryption_audit_logging_enabled is True, but this release writes no audit records." | `False` |
 | `encryption_return_unverified_data` | Boolean | No | **Not for production.** See [Reading data written before encryption](#reading-data-written-before-encryption). | `False` |
-| `encryption_fail_on_unmapped_parameter` | Boolean | No | Refuse a statement with parameters on a table with encrypted columns when the plugin can't pair each parameter with its column (see **Refused by default** in [What the plugin encrypts and decrypts](#what-the-plugin-encrypts-and-decrypts)). `False` runs such a statement unchanged, with a warning when it writes, except a psycopg `cursor.copy()` that the plugin can't parse and that can write the table, which it still refuses. A string other than `"true"` in any case, or a non-string value that Python treats as false, such as `False`, `0` or `None`, turns the refusal off. | `True` |
+| `encryption_fail_on_unmapped_parameter` | Boolean | No | Refuse a statement with parameters on a table with encrypted columns when the plugin can't pair each parameter with its column, and refuse SQL passed to `execute` or `executemany` that the plugin can't analyze at all while any column is encrypted (see **Refused by default** in [What the plugin encrypts and decrypts](#what-the-plugin-encrypts-and-decrypts)). `False` runs such a statement unchanged, with a warning when it writes or can't be analyzed, except a psycopg `cursor.copy()` that the plugin can't parse and that can write the table, which it still refuses. A string other than `"true"` in any case, or a non-string value that Python treats as false, such as `False`, `0` or `None`, turns the refusal off. | `True` |
 
 Boolean parameters are on for the string `"true"` in any case and for any non-string value that Python treats as true, such as `True` or a non-zero number.
 The settings are read when the connection is created, and a missing or invalid value raises `EncryptionConfigError`, whose message names the parameter.
@@ -284,8 +299,11 @@ A `datetime.time` reads back as ISO text, and a `str` subclass, such as a `(str,
 An `IntEnum` or `IntFlag` member reads back as a plain `int`, and an `int` outside the signed 64-bit range or a `Decimal` NaN or infinity raises `EncryptionFailedError`.
 
 **SQL types.** SQL passed as `bytes` and psycopg `sql` objects are analyzed like `str` SQL.
-A `bytes` statement that the connection's encoding doesn't decode exactly passes through with the same warning as other SQL the plugin can't analyze: with PostgreSQL's `SHIFT_JIS_2004`, whose Python codec reads the bytes of `\` and `~` as a yen sign and an overline, every `bytes` statement does.
-On MySQL only `bytes` SQL that is all ASCII is analyzed, and other `bytes` SQL passes through with that warning.
+The plugin can't analyze a `bytes` statement that the connection's encoding doesn't decode exactly: with PostgreSQL's `SHIFT_JIS_2004`, whose Python codec reads the bytes of `\` and `~` as a yen sign and an overline, that is every `bytes` statement.
+On MySQL only `bytes` SQL that is all ASCII is analyzed.
+While `encryption_fail_on_unmapped_parameter` is on and the metadata has an encrypted column, SQL the plugin can't analyze raises `MetadataError` at `execute` and `executemany` before anything is sent, with a message that names the SQL's type and doesn't quote it.
+A psycopg `cursor.copy()` of such SQL raises `MetadataError` whenever the metadata has an encrypted column, whatever the parameter says.
+With the parameter off, or with no encrypted column, such SQL runs unchanged, and the plugin logs a warning once per connection for each SQL type.
 Send such SQL as `str`, which is analyzed.
 
 **Refused.** These raise before anything is sent, on every cursor kind, psycopg `RawCursor` and prepared cursors included:
@@ -304,6 +322,7 @@ Send such SQL as `str`, which is analyzed.
 
 **Refused by default.** A statement with parameters on a table with encrypted columns raises `MetadataError` before anything is sent when the plugin can't pair each parameter with its column.
 That covers an `INSERT` without a column list, an `INSERT ... SELECT` (its compared values included), a multi-statement string that holds such a write, on MySQL an `UPDATE` of several tables whose `SET` names any column without its table (qualify every column it sets, as in `SET u.ssn = %s`, and the plugin encrypts the encrypted ones), and a read or write the plugin can't parse.
+SQL the plugin can't analyze at all, such as `bytes` it can't decode (see **SQL types**), is refused at `execute`, `executemany` and psycopg `cursor.copy()` with or without parameters while any column is encrypted.
 A psycopg `cursor.copy()` with parameters on such a table is refused the same way, because the plugin doesn't encrypt a COPY's parameters.
 The message names the tables and what the plugin couldn't analyze.
 It doesn't quote the statement or its values.
@@ -312,7 +331,7 @@ It doesn't quote the statement or its values.
 A psycopg `cursor.copy()` that the plugin can't parse and that can write such a table raises `MetadataError` instead, with or without parameters and whatever `encryption_fail_on_unmapped_parameter` is (see [What the plugin does not see](#what-the-plugin-does-not-see)).
 With `False`, a read that **Refused by default** covers runs unchanged with no warning.
 A multi-statement string that holds such a write is sent whole, the other statements' values included.
-SQL objects that aren't `str`, `bytes` or a psycopg `sql` object, such as `bytearray`, `memoryview` and Python 3.14 template strings, pass through in the same way; what the driver then does with them is the driver's.
+SQL objects that aren't `str`, `bytes` or a psycopg `sql` object, such as `bytearray`, `memoryview` and Python 3.14 template strings, can't be analyzed either, so they are refused or run unchanged as **SQL types** describes; what the driver then does with one that runs is the driver's.
 The warning is logged once per connection for each statement shape, from a bounded set, and says what the plugin couldn't analyze, as in "(the statement does not name the columns it writes)".
 The trigger rejects any plaintext such a statement writes.
 A value it compares with an encrypted column reaches the database's statement log, unless the comparison is one the plugin refuses (see **Comparisons**).
@@ -320,10 +339,11 @@ On mysql-connector, the first 40 characters of the statement as sent, values inc
 
 **Reads.** `fetchone`, `fetchmany`, `fetchall`, `next(cursor)`, `for row in cursor` and psycopg's `cur.execute(query).fetchone()` return decrypted values.
 `cursor.description` is the driver's, unchanged: an encrypted column reports its storage type (on PostgreSQL `bytea`, type code 17; on MySQL the binary column's type, 253 for `VARBINARY`) while the row holds the decrypted value, so don't infer a value's type from `type_code`.
-Result columns are matched to their source column, so aliases, joins, `RETURNING`, derived tables and CTEs decrypt; an expression, a set operation's column and a select list with `*` are matched by name only (see [What the plugin does not see](#what-the-plugin-does-not-see)).
+Result columns are matched to their source column, so aliases, joins, `RETURNING`, derived tables and CTEs decrypt, also under a column list that renames a derived table's or a CTE's columns by position (`SELECT x FROM (SELECT ssn FROM users) AS t(x)`); an expression, a set operation's column and the columns a `*` reads are matched by name only (see [What the plugin does not see](#what-the-plugin-does-not-see)).
+Two result columns with the same name, which a `*` reads from two derived tables or CTEs, one of them from an encrypted column, raise `MetadataError` at the fetch (`SELECT * FROM (SELECT ssn AS x FROM users) a JOIN (SELECT name AS x FROM people) b ON TRUE`).
 psycopg row factories other than the default, `dict_row` and `namedtuple_row` raise `MetadataError` on a result with an encrypted column.
 A `for` loop over a cursor decrypts its rows for the statement that was current when the loop started, so finish the loop before you call `nextset()` or run another statement on the same cursor.
-If you don't, the loop's later rows can come back still encrypted or raise `IntegrityCheckError`.
+Once the cursor has run another statement, and either statement names a table with an encrypted column, the loop's next row raises `MetadataError`; after `nextset()`, the loop's later rows can come back still encrypted or raise `IntegrityCheckError`.
 In psycopg's pipeline mode (`with conn.pipeline():`), the plugin reads a result's columns when its rows arrive, so the row-factory check and a loop's decoding happen then.
 
 ### Errors
@@ -332,9 +352,11 @@ Import the error classes from `aws_advanced_python_wrapper.errors`; `EncryptionP
 Django doesn't translate them into `django.db` errors.
 SQLAlchemy wraps them in its own classes instead: `IntegrityCheckError` arrives as `sqlalchemy.exc.IntegrityError`, and `MetadataError`, `EncryptionFailedError` and `KeyManagementError` as `sqlalchemy.exc.OperationalError`, with the plugin's error as `orig`; the connection stays usable.
 A column whose key row is missing or unusable raises `InvalidKeyMetadataError` on write and on read (a value written under an earlier key still decrypts with that key), and a column whose `encryption_metadata` row names an algorithm other than exactly `AES-256-GCM` or `AES-128-GCM` raises `InvalidAlgorithmError`, naming the column and the algorithm, before KMS is called; a master key outside the allow-list raises `UnauthorizedMasterKeyError`, a `KeyManagementError`, before KMS is called; and KMS failing after the retries raises `KeyManagementError`.
-Its message quotes KMS's error with the ARNs in it masked; so do the `DEBUG` record logged before each retry and the warning that `create_master_key` logs when it can't create an alias.
-The AWS SDK's own error, kept as its `__cause__`, quotes KMS in full.
-That can include the master key's ARN (a disabled key, a key pending deletion, a key policy that denies the call) and, for an access denial, the ARN of the role session the application runs as, and a traceback that prints the cause shows them.
+KMS's own error text can name the master key's ARN (a disabled key, a key pending deletion, a key policy that denies the call) and, for an access denial, the ARN of the role session the application runs as, so the message leaves that text out.
+It names the operation, the AWS SDK error's class, the KMS error code (`unknown` when there is none) and the HTTP status, as in `KMS DECRYPT_DATA_KEY failed after 1 attempt(s): ClientError, error code AccessDeniedException, HTTP status 400`.
+For an error that doesn't come from KMS, such as an endpoint that can't be reached, the message keeps that error's text, with ARNs, the user info of a URL and the value of each `name=value` pair whose name contains `password`, `passwd`, `pwd`, `secret`, `token` or `credential`, or ends in `key` (a quoted value to its closing quote, any other value to the next whitespace), masked, control characters replaced by `?`, and the text cut to 200 characters.
+The `DEBUG` record logged before each retry and the warning that `create_master_key` logs when it can't create an alias give the same summary.
+The AWS SDK's error isn't chained to the `KeyManagementError`, as `__cause__` or as `__context__`, so a traceback shows nothing that the message doesn't.
 With the metadata cache on, if the metadata tables can't be read at a connection's first statement, that statement and every later one, including a `SELECT 1`, raise `MetadataError` until the tables can be read.
 If they can't be read after the cached copy expires (`encryption_metadata_cache_expiration_sec`), or at any lookup with the metadata cache off, every statement that names a table raises `MetadataError` instead of passing through, even if the table has no encrypted columns; until the cached copy expires, it keeps answering.
 In each of these cases the plugin raises the `MetadataError` itself, before the statement reaches a failover plugin, so it doesn't start failover.
@@ -352,7 +374,8 @@ When a stored value can't be read, the errors for a missing or unusable key row,
 A value that is too short, fails its HMAC check or doesn't decrypt raises `IntegrityCheckError` or `DecryptionError` without naming the column.
 
 On mysql-connector's default cursor, a read error can leave the rest of the result unread.
-Until it is read, the driver raises its own `InternalError` ("Unread result found") when that cursor closes and when the connection opens its next cursor (under the default plugins, as `AwsWrapperError`), so leaving a `with conn.cursor()` block raises the driver's error instead of the plugin's.
+A `MetadataError` that the plugin raises at a fetch comes before the driver reads a row, so it leaves the whole result unread, on the C extension and with `use_pure=True`.
+Until it is read, the driver raises its own `InternalError` ("Unread result found") when that cursor closes and when the connection opens its next cursor (under the default plugins, as `AwsWrapperError`), so leaving a `with conn.cursor()` block raises the driver's error, with the plugin's error as its `__context__`.
 Connect with `consume_results=True`, or open such cursors with `buffered=True`, to get the plugin's error and keep using the connection; `conn.rollback()` also discards the unread rows.
 The driver behaves the same after any fetch that stops before the end of a result.
 
@@ -377,23 +400,31 @@ Encrypted values read through them come back as stored bytes.
   A `COPY ... FROM` that names an encrypted column raises `MetadataError` before anything is sent, and so does a `COPY` the plugin can't parse that can write a table with encrypted columns: a `COPY ... FROM`, or a `COPY (...) TO` whose query is an `INSERT`, `UPDATE` or `MERGE`.
   Write those rows with `execute` or `executemany`.
   One without a column list on such a table runs with the pass-through warning, so only the trigger stops plaintext.
-- psycopg `cursor.stream()` (to stream large results, use a named cursor with `fetchmany`), `cursor.results()` and `cursor.set_result()`.
-  Read each set from the cursor that `results()` yields or `set_result()` returns, which returns stored bytes.
-  A fetch from the cursor you called them on decodes each set it reads after its first with the columns of that first set, so a value can come back as stored bytes, and the fetch can raise `IntegrityCheckError`, `IndexError` or `KeyError`.
+- psycopg `cursor.stream()`, `cursor.results()` and `cursor.set_result()`, and mysql-connector `cursor.fetchsets()` and `cursor.stored_results()`.
+  Their rows don't pass through the plugin, so while the plugin is on, each of them raises `MetadataError` before the driver runs it.
+  To read a large result in pages, use a named cursor with `fetchmany`; to read the sets of several statements, run one statement per `execute()`.
+  Called on `cursor.target_cursor`, they run as the driver's methods and return stored bytes.
 - After `nextset()` moves to a later result set of a multi-statement string, a fetch raises `MetadataError` when a column of that set has the name of an encrypted column of a table the string names, because the plugin can't tell which statement produced the set.
   The sets of an `executemany` are matched again for each set.
   psycopg's `executemany(..., returning=True)` sets all come from one statement and decrypt like the first.
   The first result set of a multi-statement string is matched by name only, as a select list with `*` is (see below), and so is each later set when mysql-connector's `executemany` runs such a string with one parameter set.
   An encrypted column in such a set decrypts when no other table the string names has an encrypted column of that name (`a.users` and `b.users` count as one table, see below) and no other column of the set has that name; otherwise the fetch raises `MetadataError`.
   Run one `SELECT` per `execute()` when it reads encrypted columns.
-- `callproc()`, mysql-connector `stored_results()` and `fetchsets()`; SQL `PREPARE` and `EXECUTE` (on PostgreSQL, a `PREPARE` of a write gets the pass-through warning); `LOAD DATA`; stored routines and triggers.
+- `callproc()`, SQL `CALL`, `DO`, `PREPARE` and `EXECUTE` (on PostgreSQL, a `PREPARE` of a write gets the pass-through warning), `LOAD DATA`, stored routines and triggers.
+  A `callproc()` with arguments raises `MetadataError` before the driver call while `encryption_fail_on_unmapped_parameter` is on and the metadata has an encrypted column.
+  With the parameter off, its arguments reach the routine unchanged (mysql-connector sends them as SQL text, as in `SET @_sp_arg1=...`), and only the trigger keeps plaintext out of a column.
+  Its OUT and INOUT values aren't decrypted, so read an encrypted column with a query on its table.
+  On mysql-connector, a procedure's result sets can be read only through `cursor.target_cursor.stored_results()`, as stored bytes.
 - psycopg `RawCursor` (`$1`) and `?` placeholders on mysql-connector prepared cursors are not supported for encrypted columns: a write that names an encrypted column is refused, and a write whose columns the plugin can't list goes to the trigger.
   mysql-connector prepared cursors with `%s` placeholders are encrypted and decrypted like default cursors.
 - Connections taken from `target_connection`, the driver's cursor that `cursor.target_cursor` returns, reads through a view, and connections whose `plugins` list doesn't include `kms_encryption`.
+- SQL sent through the driver connection's own methods, such as mysql-connector's `cmd_query()` and psycopg's `conn.pgconn`.
 - A column renamed by a set operation (`SELECT ssn AS x FROM users UNION ALL ...`) and an expression over an encrypted column, also behind a derived table, unless the expression keeps the column's name.
   The columns of a `SELECT` or `RETURNING` whose list has `*` or `t.*` are matched by name in any letter case: an encrypted column there decrypts under its own name, and the fetch raises `MetadataError` when another result column has that name or another table the statement reads has an encrypted column of that name.
   So a fetch raises for a `*` over a join whose tables share the name, and for a `*` beside another column of that name (`SELECT *, ssn FROM users`, `SELECT *, upper(name) AS SSN FROM users`).
-  The column comes back as stored bytes under an alias or a derived table's new name (`SELECT *, ssn AS x FROM users`, `SELECT * FROM (SELECT ssn AS x FROM users) s`), and when the `*` is in a derived table or CTE whose column the outer query renames (`SELECT s.ssn AS social FROM (SELECT * FROM users) s`).
+  An alias beside the `*`, and a derived table's new name that the `*` reads, decrypt by the column they come from (`SELECT *, ssn AS x FROM users`, `SELECT * FROM (SELECT ssn AS x FROM users) s`), and a plain column under such a name comes back as it is.
+  When a `*` or an unqualified column of the select list reads a plain column of a derived table or CTE under the name of an encrypted column, and the query also reads a table, or a derived table or CTE whose select list has a `*` or an expression with no alias, the fetch raises `MetadataError` with any join, because a `USING` or `NATURAL` join can merge the other source's column into it (`SELECT * FROM users u LEFT JOIN (SELECT id, photo AS ssn FROM people) d USING (ssn)`, where `photo` is a plain binary column).
+  The column comes back as stored bytes when the `*` is in a derived table or CTE whose column the outer query renames (`SELECT s.ssn AS social FROM (SELECT * FROM users) s`).
   The metadata names a table without its schema, so `a.users` and `b.users` count as one table (on MySQL, so do `users` and `USERS`), and `ssn` decrypts in `SELECT * FROM a.users WHERE id IN (SELECT id FROM b.users)`.
   The name-matching rule doesn't check which table a column comes from, so a plain column that meets it is decoded as the encrypted column of its name: with a plain `archive.ssn`, reading `SELECT a.* FROM archive a JOIN users u ON u.id = a.user_id` raises `IntegrityCheckError`, which can name `users.ssn`; with `encryption_return_unverified_data=True`, the read returns the value as is.
   List the columns instead of `*`.
@@ -560,6 +591,7 @@ The first three steps cover them, and the fourth covers what none of them stops.
     "Resource": "arn:aws:kms:us-east-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab"}]}
   ```
 
+- The plugin's KMS calls carry no encryption context, so a key policy or grant can't limit a role to one column's data keys.
 - **Metadata schema.** A role that can write `key_storage` can replace a column's HMAC key and forge values the trigger accepts, or delete or swap a column's key rows and make its values unreadable; the allow-list stops only a switch to an unlisted master key.
   Grant the application's database role only `SELECT` on the metadata schema (PostgreSQL: `GRANT USAGE ON SCHEMA encrypt TO app_role; GRANT SELECT ON ALL TABLES IN SCHEMA encrypt TO app_role;`, MySQL: `GRANT SELECT ON encrypt.* TO 'app_user'@'%';`).
   Grant `INSERT`, `UPDATE` and `DELETE` there only to the administrative role that runs `KeyManagementUtility`.
@@ -581,6 +613,8 @@ The first three steps cover them, and the fourth covers what none of them stops.
   At `DEBUG`, botocore logs every AWS request with its access key id, session token and signature, and, with a profile that assumes a role, the temporary credentials it fetches.
   Once the plugin has created its KMS client, or a script has built a `KeyManagementUtility` or called `KeyManager.create_kms_client`, the wrapper drops from then on, for every KMS client in the process (the application's included), the botocore records of KMS calls that would carry a data key or these credentials, and for every AWS service botocore's separate record of each request's signature and its record of any response body that contains the quoted word `"Plaintext"`.
   It drops no other records.
+  At `DEBUG`, botocore's `botocore.endpoint` record of each KMS request names the master key ARN.
+  When KMS refuses a call, botocore's `botocore.parsers` record of the error response can name the caller's ARN (for an assumed role, its role and session names) and the master key ARN.
 - SQLAlchemy's error messages include bound values unless the engine is created with `hide_parameters=True`: set it, and leave `echo` off.
   Keep Django's `django.db.backends` logger above `DEBUG`.
 - Error reporters that record local variables (Sentry's default) capture plaintext values from the wrapper's frames, the plugin's included: a statement's values when it raises (a refused write, or the driver's own error such as a duplicate key), and, when a read fails, the values already decrypted from that row.
@@ -620,4 +654,4 @@ Django (MySQL only): `DEBUG=True` works.
 On MySQL, connections that write encrypted columns should use the default `utf8mb4` or a single-byte client character set whose MySQL name Python accepts as a codec name, such as `latin1`.
 With `sjis`, `cp932`, `big5` or `gbk`, use mysql-connector's C extension, not `use_pure=True`, and don't use `gb18030` on either build: there the driver changes some of the encrypted values it sends, so the trigger refuses those writes (without the trigger they are stored, and reading them raises `IntegrityCheckError`), and other writes fail with the driver's own error.
 Set the character set with mysql-connector's `charset` connection argument, not with `SET NAMES` sent as SQL: after such a statement, mysql-connector keeps reporting the one it negotiated, and in a session switched that way to `swe7`, a value bound for an encrypted table or column whose name holds É, Ä, Ö, Å, Ü or their lowercase forms can be sent unencrypted with no warning.
-Given as the `charset` argument, a character set whose MySQL name isn't a Python codec name, such as `koi8r` (Python calls it `koi8_r`) or `swe7` (Python has no codec for it), makes the first statement raise `MetadataError` ("[MetadataManager] Failed to read the kms_encryption metadata: unknown encoding: koi8r").
+Given as the `charset` argument, a character set whose MySQL name isn't a Python codec name, such as `koi8r` (Python calls it `koi8_r`) or `swe7` (Python has no codec for it), makes the first statement raise `MetadataError` ("[MetadataManager] Failed to read the kms_encryption metadata: ..."), whose message names the class of the error the driver raised but not its text.

@@ -13,6 +13,7 @@
 #  limitations under the License.
 
 import gc
+import logging
 import threading
 import weakref
 from contextlib import contextmanager
@@ -254,9 +255,69 @@ def test_failed_refresh_keeps_previous_snapshot(clock):
     mm = MetadataManager(db, PG, PG, config())
     mm.start()
     db.error = RuntimeError("db down")
-    with pytest.raises(MetadataError, match="db down"):
+    with pytest.raises(MetadataError, match="RuntimeError"):
         mm.refresh()
     assert mm.is_column_encrypted("users", "ssn")
+
+
+class DriverError(Exception):
+    sqlstate = "22021"
+
+
+def _chained_errors(error: BaseException) -> List[BaseException]:
+    errors: List[BaseException] = []
+    pending: List[Optional[BaseException]] = [error]
+    while pending:
+        current = pending.pop()
+        if current is None or any(current is seen for seen in errors):
+            continue
+        errors.append(current)
+        pending.extend((current.__cause__, current.__context__))
+    return errors
+
+
+def test_load_failure_chains_no_driver_error(caplog):
+    db = FakeDb()
+    db.error = DriverError("invalid byte sequence near 'SECRET-ROW-BYTES'")
+    mm = MetadataManager(db, PG, PG, config())
+    with pytest.raises(MetadataError) as err:
+        mm.start()
+    summary = "[MetadataManager] Failed to read the kms_encryption metadata: DriverError, sqlstate 22021"
+    assert str(err.value) == summary
+    assert err.value.args == (summary,)
+    assert _chained_errors(err.value) == [err.value]
+    assert "SECRET" not in repr(err.value)
+
+    stop = threading.Event()
+    original = mm.refresh
+
+    def refresh_once():
+        stop.set()
+        return original()
+
+    mm.refresh = refresh_once  # type: ignore[method-assign]
+    with caplog.at_level(logging.WARNING, logger=module.__name__):
+        MetadataManager._refresh_loop(weakref.ref(mm), stop, 0)
+    warnings = [r.getMessage() for r in caplog.records if r.name == module.__name__ and r.levelno == logging.WARNING]
+    assert warnings == [f"[MetadataManager] Failed to refresh the kms_encryption metadata cache: {summary}"]
+
+
+@pytest.mark.parametrize("cache_enabled", [True, False], ids=["cache-on", "cache-off"])
+def test_has_encrypted_columns(clock, cache_enabled):
+    db = FakeDb()
+    mm = MetadataManager(db, PG, PG, config(metadata_cache_enabled=cache_enabled))
+    mm.start()
+    assert mm.has_encrypted_columns() is False
+    db.rows = [row("users", "ssn")]
+    # A fresh snapshot answers until it expires; without the cache, every call reads the tables.
+    assert mm.has_encrypted_columns() is (not cache_enabled)
+    clock.now += 61
+    assert mm.has_encrypted_columns() is True
+
+
+def test_has_encrypted_columns_unstarted_manager_reads_tables():
+    db = FakeDb([row("users", "ssn")])
+    assert MetadataManager(db, PG, PG, config()).has_encrypted_columns() is True
 
 
 def test_initial_load_failure_raises_metadata_error():

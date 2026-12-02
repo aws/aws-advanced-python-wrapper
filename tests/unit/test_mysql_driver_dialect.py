@@ -251,3 +251,9 @@ def test_insert_returning_id_times_out_with_socket_timeout(mocker):
     (None, False), ({}, False), ([], False), ((), False), ({"a": 1}, True), ([1], True)])
 def test_binds_parameters_non_empty_dict_list_or_tuple(params, binds):
     assert MySQLDriverDialect.binds_parameters(params) is binds
+
+
+def test_reencrypt_sql_members():
+    assert MySQLDriverDialect.greater_than_operator == ">"
+    assert MySQLDriverDialect.quote_identifier("users") == "`users`"
+    assert MySQLDriverDialect.key_column_type_sql is None

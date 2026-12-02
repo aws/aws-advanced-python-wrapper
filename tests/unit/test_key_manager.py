@@ -19,11 +19,13 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
 from typing import Any, List, Optional, Tuple
+from unittest.mock import MagicMock
 
 import boto3
 import pytest
 from botocore.awsrequest import AWSResponse
-from botocore.exceptions import ClientError, EndpointConnectionError
+from botocore.exceptions import (ClientError, CredentialRetrievalError,
+                                 EndpointConnectionError)
 from botocore.stub import Stubber
 
 from aws_advanced_python_wrapper.encryption import key_manager as km_module
@@ -96,6 +98,11 @@ class FakeDb:
     @contextmanager
     def connection(self):
         yield self
+
+
+class DriverError(Exception):
+    sqlstate = "42P01"
+    errno = 1146
 
 
 def config(**overrides) -> EncryptionConfig:
@@ -290,46 +297,105 @@ def _key_manager_messages(caplog, level: int) -> List[str]:
     return [r.getMessage() for r in caplog.records if r.name == km_module.__name__ and r.levelno == level]
 
 
+def _chained_errors(error: BaseException) -> List[BaseException]:
+    errors: List[BaseException] = []
+    pending: List[Optional[BaseException]] = [error]
+    while pending:
+        current = pending.pop()
+        if current is None or any(current is seen for seen in errors):
+            continue
+        errors.append(current)
+        pending.extend((current.__cause__, current.__context__))
+    return errors
+
+
+def _wrapper_frame_locals(error: BaseException) -> List[Any]:
+    values: List[Any] = []
+    tb = error.__traceback__
+    while tb is not None:
+        if "aws_advanced_python_wrapper" in tb.tb_frame.f_code.co_filename:
+            values.extend(tb.tb_frame.f_locals.values())
+        tb = tb.tb_next
+    return values
+
+
+def _client_error(response: Any) -> ClientError:
+    return ClientError(response, "Decrypt")
+
+
+def _failing_client(error: Exception) -> MagicMock:
+    client = MagicMock()
+    client.decrypt.side_effect = error
+    return client
+
+
+# AWS KMS's own texts: they name the master key, and an access denial names
+# the caller's role session.
+KMS_TEXTS = [
+    pytest.param("DisabledException", f"{ARN} is disabled.", id="disabled"),
+    pytest.param("KMSInvalidStateException", f"{ARN} is pending deletion.", id="pending-deletion"),
+    pytest.param("AccessDeniedException",
+                 f"User: {ROLE_SESSION_ARN} is not authorized to perform: kms:Decrypt on resource: {ARN} "
+                 "with an explicit deny in a resource-based policy", id="explicit-deny"),
+    pytest.param("AccessDeniedException",
+                 f"User: {ROLE_SESSION_ARN} is not authorized to perform: kms:Decrypt on the resource "
+                 "associated with this ciphertext because the resource does not exist in this Region, no "
+                 "resource-based policies allow access, or a resource-based policy explicitly denies access",
+                 id="wrong-region"),
+]
+
+
 class TestQuotedKmsErrorsAreMasked:
-    # AWS KMS's own texts: they name the master key, and an access denial
-    # names the caller's role session.
-    @pytest.mark.parametrize("code, text", [
-        pytest.param("DisabledException", f"{ARN} is disabled.", id="disabled"),
-        pytest.param("KMSInvalidStateException", f"{ARN} is pending deletion.", id="pending-deletion"),
-        pytest.param("AccessDeniedException",
-                     f"User: {ROLE_SESSION_ARN} is not authorized to perform: kms:Decrypt on resource: {ARN} "
-                     "with an explicit deny in a resource-based policy", id="explicit-deny"),
-        pytest.param("AccessDeniedException",
-                     f"User: {ROLE_SESSION_ARN} is not authorized to perform: kms:Decrypt on the resource "
-                     "associated with this ciphertext because the resource does not exist in this Region, no "
-                     "resource-based policies allow access, or a resource-based policy explicitly denies access",
-                     id="wrong-region"),
-    ])
-    def test_decrypt_failure_masks_quoted_arns(self, kms, db, code, text):
+    @pytest.mark.parametrize("code, text", KMS_TEXTS)
+    def test_kms_failure_chains_no_sdk_error(self, kms, db, code, text):
         client, stubber = kms
         stubber.add_client_error("decrypt", code, service_message=text, http_status_code=400)
         with pytest.raises(KeyManagementError) as err:
             manager(client, db).decrypt_data_key(EDK, ARN)
-        message = str(err.value)
-        assert message.startswith("[KeyManager] KMS DECRYPT_DATA_KEY failed after 1 attempt(s): ")
-        assert f"An error occurred ({code}) when calling the Decrypt operation: " in message
-        assert (mask_arn(ARN) in message) == (ARN in text)
-        assert (MASKED_ROLE_SESSION_ARN in message) == (ROLE_SESSION_ARN in text)
-        _assert_names_no_identifier(message)
-        # The SDK's error keeps KMS's full text, with its code and response.
-        assert isinstance(err.value.__cause__, ClientError)
-        assert text in str(err.value.__cause__)
+        chain = _chained_errors(err.value)
+        assert chain == [err.value]
+        for error in chain:
+            for shown in (str(error), repr(error)):
+                _assert_names_no_identifier(shown)
+                assert text not in shown
+        assert not any(isinstance(value, BaseException) for value in _wrapper_frame_locals(err.value))
 
-    def test_decrypt_failure_without_arn_quotes_kms_unchanged(self, kms, db):
-        client, stubber = kms
-        stubber.add_client_error("decrypt", "NotFoundException", service_message="Invalid arn us-east-1",
-                                 http_status_code=400)
+    def test_kms_failure_masks_secret_pairs(self, db, caplog):
+        secret = "MARK-5e7c"
+        client = MagicMock()
+        client.decrypt.side_effect = [
+            EndpointConnectionError(endpoint_url=f"https://kms.example.com/?token={secret}"),
+            CredentialRetrievalError(provider="custom-process",
+                                     error_msg=f"aws_secret_access_key={secret} password={secret} "
+                                               f"api_key='{secret}' user=postgres")]
+        with caplog.at_level(logging.DEBUG, logger=km_module.__name__):
+            with pytest.raises(KeyManagementError) as err:
+                manager(client, db).decrypt_data_key(EDK, ARN)
+        retries = [m for m in _key_manager_messages(caplog, logging.DEBUG) if "retrying in" in m]
+        assert len(retries) == 1
+        assert "?token=***" in retries[0]
+        for shown in (str(err.value), repr(err.value), *map(str, err.value.args), *retries):
+            assert secret not in shown
+        assert "user=postgres" in str(err.value)
+
+    @pytest.mark.parametrize("error, summary", [
+        pytest.param(_client_error({"Error": {"Code": "AccessDeniedException", "Message": f"{ARN} denied"},
+                                    "ResponseMetadata": {"HTTPStatusCode": 400}}),
+                     "ClientError, error code AccessDeniedException, HTTP status 400", id="client-error"),
+        pytest.param(_client_error({"Error": {"Message": f"{ARN} denied"}, "ResponseMetadata": {"HTTPStatusCode": 403}}),
+                     "ClientError, error code unknown, HTTP status 403", id="no-code"),
+        pytest.param(_client_error({"Error": {"Code": "Access\nDenied"}}),
+                     "ClientError, error code Access?Denied, HTTP status unknown", id="no-status"),
+        pytest.param(ValueError("x" * 500), "ValueError: " + "x" * 197 + "...", id="other-error"),
+        pytest.param(ValueError(), "ValueError", id="no-text"),
+    ])
+    def test_kms_failure_message_names_code_and_status(self, db, error, summary):
         with pytest.raises(KeyManagementError) as err:
-            manager(client, db).decrypt_data_key(EDK, ARN)
-        assert isinstance(err.value.__cause__, ClientError)
-        assert str(err.value) == ("[KeyManager] KMS DECRYPT_DATA_KEY failed after 1 attempt(s): "
-                                  f"{err.value.__cause__}")
-        assert str(err.value).endswith(": Invalid arn us-east-1")
+            manager(_failing_client(error), db).decrypt_data_key(EDK, ARN)
+        assert str(err.value) == f"[KeyManager] KMS DECRYPT_DATA_KEY failed after 1 attempt(s): {summary}"
+        assert err.value.operation == "DECRYPT_DATA_KEY"
+        assert err.value.__cause__ is None
+        assert err.value.__context__ is None
 
     # KeyUnavailableException's text names the key as DisabledException's does.
     # Throttling's text names none today; this one does, so the test doesn't
@@ -338,7 +404,7 @@ class TestQuotedKmsErrorsAreMasked:
         pytest.param("ThrottlingException", f"Rate exceeded for {ARN}.", 400, id="throttling"),
         pytest.param("KeyUnavailableException", f"{ARN} is unavailable.", 500, id="key-unavailable"),
     ])
-    def test_retry_record_masks_quoted_arns(self, kms, db, caplog, code, text, status):
+    def test_retry_record_names_code_and_status(self, kms, db, caplog, code, text, status):
         client, stubber = kms
         stubber.add_client_error("decrypt", code, service_message=text, http_status_code=status)
         stubber.add_response("decrypt", {"Plaintext": DATA_KEY}, {"CiphertextBlob": BLOB, "KeyId": ARN})
@@ -346,11 +412,11 @@ class TestQuotedKmsErrorsAreMasked:
             assert manager(client, db).decrypt_data_key(EDK, ARN) == DATA_KEY
         retries = [m for m in _key_manager_messages(caplog, logging.DEBUG) if "retrying in" in m]
         assert len(retries) == 1
-        assert f"({code})" in retries[0]
-        assert mask_arn(ARN) in retries[0]
+        assert retries[0].endswith(f", error code {code}, HTTP status {status}")
+        assert text not in retries[0]
         _assert_names_no_identifier(retries[0])
 
-    def test_validation_warning_masks_quoted_arns(self, kms, db, caplog):
+    def test_master_key_validation_warning_quotes_no_kms_text(self, kms, db, caplog):
         client, stubber = kms
         text = (f"User: {ROLE_SESSION_ARN} is not authorized to perform: kms:DescribeKey on resource: {ARN} "
                 "because no identity-based policy allows the kms:DescribeKey action")
@@ -358,11 +424,9 @@ class TestQuotedKmsErrorsAreMasked:
         with caplog.at_level(logging.WARNING, logger=km_module.__name__):
             assert manager(client, db).is_master_key_valid(ARN) is False
         warnings = _key_manager_messages(caplog, logging.WARNING)
-        assert len(warnings) == 1
-        assert "(AccessDeniedException)" in warnings[0]
-        assert MASKED_ROLE_SESSION_ARN in warnings[0]
-        assert mask_arn(ARN) in warnings[0]
-        _assert_names_no_identifier(warnings[0])
+        assert warnings == [f"[KeyManager] Could not validate master key {mask_arn(ARN)}: [KeyManager] KMS "
+                            "DESCRIBE_MASTER_KEY failed after 1 attempt(s): ClientError, error code "
+                            "AccessDeniedException, HTTP status 400"]
 
 
 class TestGenerateAndCreate:
@@ -579,7 +643,7 @@ class TestKeyStorage:
         # The plugin passes ids read from stored values, which may be four
         # bytes of legacy plaintext, so the message leaves the id out.
         db.error = RuntimeError("boom")
-        with pytest.raises(KeyManagementError, match="boom") as err:
+        with pytest.raises(KeyManagementError, match="RuntimeError") as err:
             manager(kms[0], db).key_metadata_by_id(1802201963)
         assert "1802201963" not in str(err.value)
 
@@ -587,6 +651,22 @@ class TestKeyStorage:
         db.error = RuntimeError("boom")
         manager(kms[0], db).touch_key("u")
         assert "last_used_at = CURRENT_TIMESTAMP" in db.executed[0][0]
+
+    def test_touch_key_failure_record_masks_key_id(self, kms, db, caplog):
+        db.error = DriverError("UPDATE ... WHERE key_id = '1234abcd-12ab-34cd-56ef-1234567890ab'")
+        with caplog.at_level(logging.DEBUG, logger=km_module.__name__):
+            manager(kms[0], db).touch_key("1234abcd-12ab-34cd-56ef-1234567890ab")
+        assert _key_manager_messages(caplog, logging.DEBUG) == [
+            "[KeyManager] Failed to update last_used_at for key 1234***90ab: DriverError, sqlstate 42P01, errno 1146"]
+
+    def test_read_key_metadata_failure_chains_no_driver_error(self, kms, db):
+        db.error = DriverError("row bytes 'SECRET-ROW-BYTES'")
+        with pytest.raises(KeyManagementError) as err:
+            manager(kms[0], db).key_metadata_by_id(3)
+        assert str(err.value) == "[KeyManager] Failed to read a key_storage row: DriverError, sqlstate 42P01, errno 1146"
+        assert _chained_errors(err.value) == [err.value]
+        assert "SECRET" not in repr(err.value)
+        assert not any(isinstance(value, BaseException) for value in _wrapper_frame_locals(err.value))
 
 
 B64_KEY = base64.b64encode(DATA_KEY).decode()

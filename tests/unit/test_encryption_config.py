@@ -12,6 +12,8 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
+import logging
+
 import pytest
 
 from aws_advanced_python_wrapper.encryption.algorithm import \
@@ -19,9 +21,10 @@ from aws_advanced_python_wrapper.encryption.algorithm import \
 from aws_advanced_python_wrapper.encryption.config import (
     EncryptionConfig, validate_schema_name)
 from aws_advanced_python_wrapper.encryption.models import (
-    ColumnEncryptionConfig, KeyMetadata, mask_arn, mask_arns_in_text)
+    ColumnEncryptionConfig, KeyMetadata, mask_arn, mask_error_text)
 from aws_advanced_python_wrapper.errors import (EncryptionConfigError,
                                                 InterfaceError)
+from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.properties import Properties
 
 ARN = "arn:aws:kms:us-east-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
@@ -69,11 +72,41 @@ class TestFromProps:
         assert config.data_key_cache_max_size == 5
         assert config.key_management_retry_backoff_base_sec == 0.25
 
-    def test_region_falls_back_to_aws_region_then_default_region(self, monkeypatch):
-        monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-west-1")
-        assert EncryptionConfig.from_props(props(encryption_kms_region=None)).kms_region == "eu-west-1"
-        monkeypatch.setenv("AWS_REGION", "ap-south-1")
-        assert EncryptionConfig.from_props(props(encryption_kms_region=None)).kms_region == "ap-south-1"
+    @pytest.mark.parametrize("arns, region", [
+        (ARN, "us-east-1"),
+        (f"alias/app-key,{ARN.replace('us-east-1', 'eu-west-1')}", "eu-west-1"),
+        ("arn:aws:kms:ap-south-1:123456789012:alias/app-key", "ap-south-1"),
+    ], ids=["key-arn", "alias-name-skipped", "alias-arn"])
+    def test_region_from_single_allowed_arn_region(self, arns, region):
+        config = EncryptionConfig.from_props(props(encryption_kms_region=" ", encryption_allowed_master_key_arns=arns))
+        assert config.kms_region == region
+
+    @pytest.mark.parametrize("env", ["AWS_REGION", "AWS_DEFAULT_REGION"])
+    def test_environment_region_alone_refused(self, monkeypatch, env):
+        monkeypatch.setenv(env, "eu-west-1")
+        with pytest.raises(EncryptionConfigError) as info:
+            EncryptionConfig.from_props(props(encryption_kms_region=None, encryption_allowed_master_key_arns="alias/app"))
+        assert str(info.value) == Messages.get_formatted(
+            "EncryptionConfig.MissingRegion", "encryption_kms_region", "encryption_allowed_master_key_arns")
+
+    def test_several_arn_regions_refused(self):
+        arns = f"{ARN},{ARN.replace('us-east-1', 'us-west-2')}"
+        with pytest.raises(EncryptionConfigError) as info:
+            EncryptionConfig.from_props(props(encryption_kms_region=None, encryption_allowed_master_key_arns=arns))
+        assert str(info.value) == Messages.get_formatted(
+            "EncryptionConfig.AmbiguousRegion", "encryption_allowed_master_key_arns", "encryption_kms_region")
+
+    def test_region_mismatch_warns_once(self, caplog):
+        mismatched = props(encryption_kms_region="ap-northeast-3")
+        with caplog.at_level(logging.WARNING):
+            for _ in range(2):
+                assert EncryptionConfig.from_props(mismatched).kms_region == "ap-northeast-3"
+            EncryptionConfig.from_props(props())
+        warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+        assert warnings == [Messages.get_formatted(
+            "EncryptionConfig.RegionMismatch", "encryption_kms_region", "ap-northeast-3",
+            "encryption_allowed_master_key_arns", "us-east-1", "ap-northeast-3")]
+        assert "123456789012" not in warnings[0]
 
     @pytest.mark.parametrize("env", ["AWS_REGION", "AWS_DEFAULT_REGION"])
     def test_region_property_beats_environment(self, monkeypatch, env):
@@ -81,10 +114,6 @@ class TestFromProps:
         # encryption_kms_region must still win.
         monkeypatch.setenv(env, "eu-west-1")
         assert EncryptionConfig.from_props(props()).kms_region == "us-east-1"
-
-    def test_blank_region_falls_back_to_environment(self, monkeypatch):
-        monkeypatch.setenv("AWS_REGION", "eu-west-1")
-        assert EncryptionConfig.from_props(props(encryption_kms_region="   ")).kms_region == "eu-west-1"
 
     @pytest.mark.parametrize("name", [
         "encryption_metadata_cache_expiration_sec",
@@ -98,17 +127,12 @@ class TestFromProps:
         with pytest.raises(EncryptionConfigError, match=name):
             EncryptionConfig.from_props(props(**{name: "inf"}))
 
-    def test_blank_aws_region_falls_back_to_aws_default_region(self, monkeypatch):
-        monkeypatch.setenv("AWS_REGION", "  ")
-        monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-west-1")
-        assert EncryptionConfig.from_props(props(encryption_kms_region=None)).kms_region == "eu-west-1"
-
     def test_region_is_stripped(self):
         assert EncryptionConfig.from_props(props(encryption_kms_region=" us-east-1 ")).kms_region == "us-east-1"
 
     def test_missing_region_is_rejected(self):
         with pytest.raises(EncryptionConfigError, match="region"):
-            EncryptionConfig.from_props(props(encryption_kms_region=None))
+            EncryptionConfig.from_props(props(encryption_kms_region=None, encryption_allowed_master_key_arns="alias/app"))
 
     def test_allow_list_is_required_by_default(self):
         with pytest.raises(EncryptionConfigError, match="encryption_allowed_master_key_arns"):
@@ -171,7 +195,7 @@ class TestFromProps:
 
     def test_config_error_is_interface_error(self):
         with pytest.raises(InterfaceError):
-            EncryptionConfig.from_props(props(encryption_kms_region=None))
+            EncryptionConfig.from_props(props(encryption_kms_region=None, encryption_allowed_master_key_arns="alias/app"))
 
 
 class TestAllowList:
@@ -233,12 +257,12 @@ class TestModels:
         assert mask_arn(None) is None
 
     @pytest.mark.parametrize("partition", ["aws", "aws-cn", "aws-us-gov", "aws-iso", "aws-iso-b", "aws-iso-f"])
-    def test_mask_arns_in_text_covers_every_partition(self, partition):
+    def test_mask_error_text_masks_arns_in_every_partition(self, partition):
         key = f"arn:{partition}:kms:us-east-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
         session = f"arn:{partition}:sts::123456789012:assumed-role/app-role/app-session"
         text = f"User: {session} is not authorized to perform: kms:Decrypt on resource: {key}"
-        assert mask_arns_in_text(text) == (f"User: arn:{partition}:sts:***:***:*** is not authorized to perform: "
-                                           "kms:Decrypt on resource: arn:aws:kms:***:***:key/1234***90ab")
+        assert mask_error_text(text) == (f"User: arn:{partition}:sts:***:***:*** is not authorized to perform: "
+                                         "kms:Decrypt on resource: arn:aws:kms:***:***:key/1234***90ab")
 
     @pytest.mark.parametrize("text, expected", [
         pytest.param("arn:aws:kms:us-east-1:123456789012:alias/app-key is not found.",
@@ -263,8 +287,8 @@ class TestModels:
         pytest.param("arn:aws:kms:***:***:key/1234***90ab is disabled.",
                      "arn:aws:kms:***:***:key/1234***90ab is disabled.", id="already-masked"),
     ])
-    def test_mask_arns_in_text(self, text, expected):
-        assert mask_arns_in_text(text) == expected
+    def test_mask_error_text_masks_arns(self, text, expected):
+        assert mask_error_text(text) == expected
 
     def test_usability(self):
         good = KeyMetadata(master_key_arn=ARN, encrypted_data_key="e", hmac_key=b"h")

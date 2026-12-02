@@ -45,6 +45,19 @@ class EncryptionDriverDialect(ABC):
     upsert_values_function: ClassVar[bool] = False
     # The character that quotes an identifier.
     identifier_quote: ClassVar[str] = '"'
+    # The greater-than operator the key management utility pages a table with.
+    greater_than_operator: ClassVar[str] = ">"
+    # A query for the type of a table's column, with the table and the column as parameters, which returns its type
+    # name and whether that type is built in; None when the engine needs no check.
+    key_column_type_sql: ClassVar[Optional[str]] = None
+    # The catalog queries of KeyManagementUtility.validate_schema, each with the schema and the table in lower case as
+    # parameters: a row when the table exists; its column names (column_name); its primary key and unique constraint
+    # columns (constraint_name, constraint_type as PRIMARY KEY or UNIQUE, column_name); and its foreign key columns
+    # into a table of the same schema (column_name, referenced_table, referenced_column).
+    schema_table_sql: ClassVar[str]
+    schema_columns_sql: ClassVar[str]
+    schema_key_constraints_sql: ClassVar[str]
+    schema_foreign_keys_sql: ClassVar[str]
     # The modifiers that can follow a statement keyword and change how the statement runs, not what it writes.
     statement_modifiers: ClassVar[Mapping[str, FrozenSet[str]]] = {}
     # The character sets whose introducer (_binary) can come directly before a placeholder.
@@ -94,6 +107,17 @@ class EncryptionDriverDialect(ABC):
         :return: the key the name is compared by.
         """
         return name
+
+    @classmethod
+    def quote_identifier(cls, name: str) -> str:
+        """
+        Returns ``name`` quoted with :attr:`identifier_quote`, a quote character in it doubled.
+
+        :param name: the identifier.
+        :return: the quoted identifier.
+        """
+        quote = cls.identifier_quote
+        return quote + name.replace(quote, quote * 2) + quote
 
     @abstractmethod
     def upsert_clause(

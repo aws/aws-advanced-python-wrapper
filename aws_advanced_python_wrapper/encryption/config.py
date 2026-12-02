@@ -15,13 +15,14 @@
 from __future__ import annotations
 
 import math
-import os
 import re
 from dataclasses import dataclass
-from typing import (TYPE_CHECKING, Any, FrozenSet, Iterable, Optional, Type,
-                    TypeVar)
+from typing import (TYPE_CHECKING, Any, FrozenSet, Iterable, Optional, Set,
+                    Type, TypeVar)
 
 from aws_advanced_python_wrapper.errors import EncryptionConfigError
+from aws_advanced_python_wrapper.utils.concurrent import ConcurrentSet
+from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.properties import (WrapperProperties,
                                                           WrapperProperty)
@@ -34,6 +35,17 @@ if TYPE_CHECKING:
 # which rules out quoting, whitespace, comments, and statement separators.
 _SCHEMA_NAME_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
+# The region of a KMS key or alias ARN. An alias name (alias/...) or a bare key id names no region.
+_KMS_ARN_REGION = re.compile(r"arn:[^:]+:kms:([^:]+):")
+
+logger = Logger(__name__)
+
+# The configuration is built for every connection, so each region mismatch is warned about once.
+_warned_region_mismatches: ConcurrentSet[str] = ConcurrentSet()
+
+# The longest name the key management utility puts in its re-encryption SQL; MySQL's limit for most identifiers.
+_MAX_IDENTIFIER_LENGTH = 64
+
 T = TypeVar("T", int, float)
 
 
@@ -44,6 +56,10 @@ def validate_schema_name(name: Any) -> str:
         raise EncryptionConfigError(
             Messages.get_formatted("EncryptionConfig.InvalidSchemaName", repr(name)))
     return name
+
+
+def is_valid_identifier(name: Any) -> bool:
+    return isinstance(name, str) and len(name) <= _MAX_IDENTIFIER_LENGTH and bool(_SCHEMA_NAME_PATTERN.fullmatch(name))
 
 
 def _normalize_arns(value: Any) -> FrozenSet[str]:
@@ -77,7 +93,9 @@ class EncryptionConfig:
 
     def __post_init__(self) -> None:
         if not self.kms_region or not self.kms_region.strip():
-            raise EncryptionConfigError(Messages.get("EncryptionConfig.MissingRegion"))
+            raise EncryptionConfigError(Messages.get_formatted(
+                "EncryptionConfig.MissingRegion", WrapperProperties.ENCRYPTION_KMS_REGION.name,
+                WrapperProperties.ENCRYPTION_ALLOWED_MASTER_KEY_ARNS.name))
         # Normalize here too, so a directly constructed config gets the same
         # exact-match semantics as one built from properties.
         object.__setattr__(self, "allowed_master_key_arns", _normalize_arns(self.allowed_master_key_arns))
@@ -111,16 +129,13 @@ class EncryptionConfig:
         :raises EncryptionConfigError: if a value is missing or out of range.
         """
         wp = WrapperProperties
-        # A blank value at one level falls through to the next.
-        region = (_stripped(wp.ENCRYPTION_KMS_REGION.get(props))
-                  or _stripped(os.environ.get("AWS_REGION"))
-                  or _stripped(os.environ.get("AWS_DEFAULT_REGION")))
+        # Read directly: the value may be a list, which WrapperProperty.get
+        # (typed Optional[str]) does not model.
+        allowed_master_key_arns = _normalize_arns(props.get(wp.ENCRYPTION_ALLOWED_MASTER_KEY_ARNS.name))
         config = cls(
-            kms_region=region,
+            kms_region=_kms_region(_stripped(wp.ENCRYPTION_KMS_REGION.get(props)), allowed_master_key_arns),
             kms_endpoint=wp.ENCRYPTION_KMS_ENDPOINT.get(props),
-            # Read directly: the value may be a list, which WrapperProperty.get
-            # (typed Optional[str]) does not model.
-            allowed_master_key_arns=_normalize_arns(props.get(wp.ENCRYPTION_ALLOWED_MASTER_KEY_ARNS.name)),
+            allowed_master_key_arns=allowed_master_key_arns,
             metadata_schema=wp.ENCRYPTION_METADATA_SCHEMA.get(props) or "",
             metadata_cache_enabled=wp.ENCRYPTION_METADATA_CACHE_ENABLED.get_bool(props),
             metadata_cache_expiration_sec=_number(wp.ENCRYPTION_METADATA_CACHE_EXPIRATION_SEC, props, float),
@@ -162,6 +177,29 @@ class EncryptionConfig:
     def _require(condition: bool, prop: WrapperProperty, requirement: str) -> None:
         if not condition:
             raise EncryptionConfigError(Messages.get_formatted("EncryptionConfig.OutOfRange", prop.name, requirement))
+
+
+def _kms_region(region: str, allowed_master_key_arns: FrozenSet[str]) -> str:
+    """``region`` when it is set, else the one region of the KMS key and alias ARNs in the allow-list."""
+    arn_regions: Set[str] = set()
+    for arn in allowed_master_key_arns:
+        match = _KMS_ARN_REGION.match(arn)
+        if match is not None:
+            arn_regions.add(match[1])
+    wp = WrapperProperties
+    if region:
+        others = ", ".join(sorted(arn_regions - {region}))
+        # Reported, not refused: an unused leftover, or a multi-region key's replica listed for a deployment in
+        # another region, doesn't stop this one from working.
+        if others and f"{region} {others}" not in _warned_region_mismatches:
+            _warned_region_mismatches.add(f"{region} {others}")
+            logger.warning("EncryptionConfig.RegionMismatch", wp.ENCRYPTION_KMS_REGION.name, region,
+                           wp.ENCRYPTION_ALLOWED_MASTER_KEY_ARNS.name, others, region)
+        return region
+    if len(arn_regions) > 1:
+        raise EncryptionConfigError(Messages.get_formatted(
+            "EncryptionConfig.AmbiguousRegion", wp.ENCRYPTION_ALLOWED_MASTER_KEY_ARNS.name, wp.ENCRYPTION_KMS_REGION.name))
+    return next(iter(arn_regions), "")
 
 
 def _stripped(value: Optional[str]) -> str:

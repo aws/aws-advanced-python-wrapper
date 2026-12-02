@@ -228,6 +228,34 @@ def test_datetime_tz_normalization_matches_millis_contract():
     assert millis == int(datetime(2023, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
 
 
+class TestReencryptPayload:
+    NEW_KEY = bytes(range(64, 96))
+    NEW_HMAC = bytes(range(96, 128))
+
+    @pytest.mark.parametrize("value", ["123-45-6789", Decimal("12.50"), date(2024, 1, 31), b"\x00\xff"])
+    def test_marker_and_plaintext_bytes_kept(self, value):
+        old = EncryptionService.encrypt(value, DATA_KEY, HMAC_KEY, key_id=4)
+        new = EncryptionService.reencrypt(old, DATA_KEY, HMAC_KEY, self.NEW_KEY, self.NEW_HMAC,
+                                          EncryptionAlgorithm.AES_256_GCM, new_key_id=11)
+        assert EncryptionService.key_id_from_payload(new) == 11
+        assert new[36] == old[36]
+        assert new[37:49] != old[37:49]
+        assert len(new) == len(old)
+        assert EncryptionService.verify(new, self.NEW_HMAC) is True
+        assert EncryptionService.verify(new, HMAC_KEY) is False
+        assert EncryptionService.decrypt(new, self.NEW_KEY, self.NEW_HMAC) == value
+
+    def test_tampered_payload_refused(self):
+        old = bytearray(EncryptionService.encrypt("v", DATA_KEY, HMAC_KEY, key_id=4))
+        old[-1] ^= 1
+        with pytest.raises(IntegrityCheckError):
+            EncryptionService.reencrypt(bytes(old), DATA_KEY, HMAC_KEY, self.NEW_KEY, self.NEW_HMAC,
+                                        EncryptionAlgorithm.AES_256_GCM, new_key_id=11)
+
+    def test_short_value_does_not_verify(self):
+        assert EncryptionService.verify(b"\x00" * 10, HMAC_KEY) is False
+
+
 class TestMarkerCoverage:
     def test_generic_falls_back_to_str(self):
         class Thing:

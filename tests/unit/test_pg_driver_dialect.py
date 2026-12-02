@@ -12,6 +12,8 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
+import re
+
 import psycopg
 import pytest
 from mysql.connector import MySQLConnection
@@ -264,3 +266,22 @@ def test_insert_returning_id_times_out_with_socket_timeout(mocker, timeout_diale
     (None, False), ({}, True), ([], True), ((), True), ({"a": 1}, True), ([1], True)])
 def test_binds_parameters_any_parameters(params, binds):
     assert PgDriverDialect.binds_parameters(params) is binds
+
+
+def test_reencrypt_sql_pins_pg_catalog_operators():
+    assert PgDriverDialect.greater_than_operator == "OPERATOR(pg_catalog.>)"
+    assert PgDriverDialect.quote_identifier("users") == '"users"'
+    sql = PgDriverDialect.key_column_type_sql
+    assert sql is not None
+    assert re.findall(r"(?<!OPERATOR\(pg_catalog\.)[=<>]", sql.replace("OPERATOR(pg_catalog.=)", "")) == []
+    assert "OPERATOR(pg_catalog.=)" in sql
+
+
+@pytest.mark.parametrize("name", ["schema_table_sql", "schema_columns_sql", "schema_key_constraints_sql",
+                                  "schema_foreign_keys_sql"])
+def test_schema_check_sql_pins_pg_catalog(name):
+    sql = getattr(PgDriverDialect, name)
+    pinned = sql.replace("OPERATOR(pg_catalog.=)", "")
+    assert re.findall(r"[=<>]", pinned) == []
+    assert re.findall(r"(?<![.\w])(lower|unnest)\(", sql) == []
+    assert sql.count("%s") == 2

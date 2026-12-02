@@ -327,6 +327,15 @@ def test_cursor_loop_old_connection_cursor_raises():
             pass
 
 
+def test_cursor_callproc_passes_name_and_args():
+    driver_cursor = MagicMock()
+    driver_cursor.callproc.return_value = (1, 2)
+    cursor = _cursor_with_plugins(driver_cursor, [])
+
+    assert cursor.callproc("sp", (1, 2)) == (1, 2)
+    driver_cursor.callproc.assert_called_once_with("sp", (1, 2))
+
+
 def test_cursor_execute_driver_returns_own_cursor_returns_wrapper():
     # psycopg's Cursor.execute returns the cursor, so a fetch chained onto it must go through the plugins too.
     calls: List[str] = []

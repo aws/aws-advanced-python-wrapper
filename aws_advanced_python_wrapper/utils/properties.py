@@ -1005,18 +1005,21 @@ class PropertiesUtils:
 
         return f"\n{props}"
 
-    _SECRET_NAME_MARKERS = ("password", "passwd")
+    _SECRET_NAME_MARKERS = ("password", "passwd", "pwd", "secret", "token", "credential")
 
     @staticmethod
-    def _is_secret_property(key: str) -> bool:
+    def is_secret_property(key: str) -> bool:
         lowered = key.lower()
+        # The allowed key ARNs name the AWS account.
+        if lowered in ("key", WrapperProperties.ENCRYPTION_ALLOWED_MASTER_KEY_ARNS.name):
+            return True
         return any(marker in lowered for marker in PropertiesUtils._SECRET_NAME_MARKERS)
 
     @staticmethod
     def mask_properties(props: Properties) -> Properties:
         masked_properties = Properties(props.copy())
         for key in masked_properties:
-            if PropertiesUtils._is_secret_property(key):
+            if PropertiesUtils.is_secret_property(key):
                 masked_properties[key] = "***"
 
         return masked_properties

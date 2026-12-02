@@ -23,7 +23,8 @@ from typing import (TYPE_CHECKING, Any, Dict, List, Mapping, NamedTuple,
 
 from aws_advanced_python_wrapper.encryption.algorithm import \
     EncryptionAlgorithm
-from aws_advanced_python_wrapper.encryption.connection_source import fetch_rows
+from aws_advanced_python_wrapper.encryption.connection_source import (
+    describe_failure, fetch_rows)
 from aws_advanced_python_wrapper.encryption.models import (
     ColumnEncryptionConfig, KeyMetadata)
 from aws_advanced_python_wrapper.errors import MetadataError
@@ -188,6 +189,14 @@ class MetadataManager:
                            (table_name,), table_name=table_name)
         return tuple(self._to_column_config(row) for row in rows)
 
+    def has_encrypted_columns(self) -> bool:
+        """``True`` when any column is encrypted. The cached snapshot answers
+        while it is usable; otherwise the metadata tables are read."""
+        snapshot = self._usable_snapshot()
+        if snapshot is not None:
+            return bool(snapshot.columns)
+        return bool(self._load_all())
+
     @property
     def cache_size(self) -> int:
         snapshot = self._snapshot
@@ -254,8 +263,11 @@ class MetadataManager:
             with self._connections.connection() as conn:
                 return fetch_rows(self._driver_dialect, conn, sql, params)
         except Exception as e:
-            raise MetadataError(Messages.get_formatted("MetadataManager.LoadFailed", e),
-                                table_name=table_name, column_name=column_name) from e
+            # A driver error can quote the row's bytes. Keep only its type and
+            # codes, and raise outside this block so it isn't chained.
+            failure = describe_failure(e)
+        raise MetadataError(Messages.get_formatted("MetadataManager.LoadFailed", failure),
+                            table_name=table_name, column_name=column_name)
 
     def _joined_sql(self) -> str:
         # A LEFT join, so a column whose key_storage row is missing still reads

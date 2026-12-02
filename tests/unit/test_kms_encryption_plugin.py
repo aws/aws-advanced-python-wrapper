@@ -164,6 +164,9 @@ class FakeMetadata:
         key = None if table is None else self._sql.metadata_key(table)
         return [c for (t, _), c in self._configs.items() if t == key]
 
+    def has_encrypted_columns(self) -> bool:
+        return bool(self._configs)
+
 
 class FakeDriverCursor:
     """Records what the driver received and returns the rows it is given. ``sets`` holds the later result sets, each
@@ -188,6 +191,26 @@ class FakeDriverCursor:
     def copy(self, *args: Any, **kwargs: Any) -> Any:
         self.calls.append(("copy", args, kwargs))
         return MagicMock()
+
+    def stream(self, *args: Any, **kwargs: Any) -> Iterator[Any]:
+        self.calls.append(("stream", args, kwargs))
+        return iter(self.rows)
+
+    def results(self) -> Iterator[Any]:
+        self.calls.append(("results", (), {}))
+        return iter([self])
+
+    def set_result(self, index: int) -> FakeDriverCursor:
+        self.calls.append(("set_result", (index,), {}))
+        return self
+
+    def fetchsets(self) -> Iterator[Any]:
+        self.calls.append(("fetchsets", (), {}))
+        return iter([self.rows])
+
+    def stored_results(self) -> Iterator[Any]:
+        self.calls.append(("stored_results", (), {}))
+        return iter([self])
 
     def fetchone(self) -> Any:
         self.fetches += 1
@@ -565,6 +588,35 @@ def test_iteration_and_chained_reads_decrypt(plugin):
     assert cur.execute(SELECT, (1,)).fetchone() == (secret,)
 
 
+@pytest.mark.parametrize("late", [False, True], ids=["described", "late-description"])
+def test_loop_after_new_statement_on_cursor_raises(plugin, late):
+    cur, raw = cursor(plugin)
+    secret = marker()
+    call(cur, "execute", SELECT, (1,))
+    raw.description = None if late else [("ssn",)]
+    raw.rows = [(payload(secret),), (payload(secret),)]
+    loop = iter(cur)
+    raw.description = [("ssn",)]
+    assert next(loop) == (secret,)
+    call(cur, "execute", "SELECT name FROM users")
+    with pytest.raises(MetadataError) as info:
+        next(loop)
+    assert str(info.value) == Messages.get("KmsEncryptionPlugin.LoopOutlivedStatement")
+
+
+def test_plain_loop_after_encrypted_statement_raises(plugin):
+    cur, raw = cursor(plugin)
+    secret = marker()
+    call(cur, "execute", "SELECT name FROM users")
+    raw.description, raw.rows = [("name",)], [("Ann",), (payload(secret),)]
+    loop = iter(cur)
+    assert next(loop) == ("Ann",)
+    call(cur, "execute", SELECT, (1,))
+    with pytest.raises(MetadataError) as info:
+        next(loop)
+    assert str(info.value) == Messages.get("KmsEncryptionPlugin.LoopOutlivedStatement")
+
+
 class OwnIteratorDriverCursor(FakeDriverCursor):
     """As psycopg 3.3's cursor, which is its own iterator, so the wrapper's ``next()`` takes the row from the driver's
     ``next()``. ``FakeDriverCursor`` isn't (mysql-connector's shape, and psycopg's before 3.3), so the wrapper's
@@ -804,7 +856,9 @@ def test_subscribed_methods(plugin):
     assert plugin.subscribed_methods == {m.method_name for m in (
         DbApiMethod.CURSOR_EXECUTE, DbApiMethod.CURSOR_EXECUTEMANY, DbApiMethod.CURSOR_FETCHONE,
         DbApiMethod.CURSOR_FETCHMANY, DbApiMethod.CURSOR_FETCHALL, DbApiMethod.CURSOR_ITER, DbApiMethod.CURSOR_NEXT,
-        DbApiMethod.CURSOR_NEXTSET, DbApiMethod.CURSOR_COPY)}
+        DbApiMethod.CURSOR_NEXTSET, DbApiMethod.CURSOR_COPY, DbApiMethod.CURSOR_STREAM, DbApiMethod.CURSOR_RESULTS,
+        DbApiMethod.CURSOR_SET_RESULT, DbApiMethod.CURSOR_FETCHSETS, DbApiMethod.CURSOR_STORED_RESULTS,
+        DbApiMethod.CURSOR_CALLPROC)}
 
 
 def test_release_resources_closes_metadata_and_cache(mocker, plugin, env):
@@ -1044,9 +1098,10 @@ def test_every_plugin_message_key_is_used_and_exists():
     resource = module.parents[1] / "resources" / "aws_advanced_python_wrapper_messages.properties"
     defined = set(re.findall(r"^(KmsEncryptionPlugin\.\w+)=", resource.read_text(), re.M))
     assert used == defined == {f"KmsEncryptionPlugin.{k}" for k in (
-        "AnnotationNotEncrypted", "ArgumentsChanged", "AuditNotWritten", "Closed", "CopyParameters", "CopyRefused",
-        "CopyUnread", "CteShadowsTable", "ExecutableComment", "HiddenPlaceholder", "MetadataNotLoaded", "NoExactForm",
-        "NoResultDescription", "NotAnalysed", "NotAPayload", "PassedThrough", "ReleaseFailed", "RowFactory",
+        "AnnotationNotEncrypted", "ArgumentsChanged", "AuditNotWritten", "CallprocRefused", "Closed", "CopyNotAnalysed",
+        "CopyParameters", "CopyRefused", "CopyUnread", "CteShadowsTable", "ExecutableComment", "HiddenPlaceholder",
+        "LoopOutlivedStatement", "MetadataNotLoaded", "NoExactForm", "NoResultDescription", "NotAnalysed",
+        "NotAnalysedRefused", "NotAPayload", "PassedThrough", "ReleaseFailed", "ResultMethodNotSupported", "RowFactory",
         "SharedParameter", "UnboundWrite", "UnknownColumnTable", "UnknownKey", "UnmappedParameters", "UnplacedColumn", "UnsafeComparison",
         "UnsupportedAlgorithm", "UnsupportedDriver", "UnusableColumn")}
 
@@ -1305,11 +1360,13 @@ class _MetadataCursor(FakeDriverCursor):
     """Answers the metadata manager's joined query with the rows of SSN and DOB that have the table and column it
     binds: every row for a full load, the table's for ``table_configs``, the column's for ``column_config``."""
 
+    configs: Sequence[ColumnEncryptionConfig] = (SSN, DOB)
+
     def execute(self, *args: Any, **kwargs: Any) -> _MetadataCursor:
         super().execute(*args, **kwargs)
         bound = tuple(args[1])
         self.description = [(name,) for name in _METADATA_COLUMNS]
-        self.rows = [row for row in map(_metadata_row, (SSN, DOB)) if row[:len(bound)] == bound]
+        self.rows = [row for row in map(_metadata_row, self.configs) if row[:len(bound)] == bound]
         return self
 
     def close(self) -> None:
@@ -2019,7 +2076,8 @@ def test_copy_with_cte_named_like_encrypted_table_refused(mocker, env, sql, prop
     _clean(info.value, *params)
 
 
-def test_copy_of_sql_object_not_analyzed_runs_with_one_warning(plugin, caplog):
+def test_copy_of_sql_object_not_analyzed_runs_with_one_warning(env, plugin, caplog):
+    env.configs = []
     cur, raw = cursor(plugin)
     sql = _OpaqueSql("COPY users (ssn) FROM STDIN")
     with caplog.at_level(logging.DEBUG):
@@ -2069,7 +2127,7 @@ def test_hidden_placeholder_on_encrypted_table_refused(mocker, env, dialect, met
 
 @pytest.mark.parametrize("dialect, kind", [("mysql", "gap"), ("pg", "not-analyzed")])
 def test_pass_through_warnings_quote_no_literal(mocker, env, caplog, dialect, kind):
-    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect], encryption_fail_on_unmapped_parameter=False)
     cur, raw = cursor(plugin)
     secret = marker()
     sql: Any = (f"UPDATE users u JOIN accounts a ON a.id = u.id SET ssn = '{secret}'" if kind == "gap"
@@ -2449,7 +2507,7 @@ def test_bytes_sql_analyzed_in_connection_encoding(mocker, env, caplog, dialect,
     ("mysql", SimpleNamespace(python_charset="cp932", charset="cp932"), b"UPDATE users SET name = '\x93\xfa\x96{', ssn = %s"),
 ], ids=["undecodable", "no-connection", "shift-jis-2004", "not-reversible", "mysql-stale-charset", "mysql-latin1",
         "mysql-cp932"])
-def test_bytes_sql_it_cannot_decode_runs_unanalyzed(mocker, env, caplog, dialect, conn, sql):
+def test_bytes_sql_it_cannot_decode_refused_with_encrypted_columns(mocker, env, caplog, dialect, conn, sql):
     # shift_jis_2004 reads 0x7E as an overline, where the server reads "~"; big5 re-encodes 0xA1FE as 0xA241. On MySQL any
     # non-ASCII byte is enough: after SET NAMES sent as SQL the connection still reports the character set it negotiated,
     # and sjis 0xC4 0x815C, read as UTF-8, is U+0101 and a backslash that escapes the closing quote.
@@ -2460,13 +2518,33 @@ def test_bytes_sql_it_cannot_decode_runs_unanalyzed(mocker, env, caplog, dialect
     params = (secret,) if b"%s" in sql else None
     cur, raw = cursor(plugin)
     with caplog.at_level(logging.DEBUG):
-        for _ in range(2):
+        with pytest.raises(MetadataError) as info:
             call(cur, "execute", sql, params)
+        assert str(info.value) == Messages.get_formatted("KmsEncryptionPlugin.NotAnalysedRefused", "bytes")
+        assert raw.calls == []
+        assert plugin_records(caplog) == []
+        _clean(info.value, secret)
+
+
+@pytest.mark.parametrize("configs, props, builds", [
+    pytest.param([], {}, 1, id="no-encrypted-column"),
+    pytest.param([SSN], {"encryption_fail_on_unmapped_parameter": False}, 0, id="refusal-off"),
+])
+def test_bytes_sql_it_cannot_decode_runs_unanalyzed(mocker, env, caplog, configs, props, builds):
+    env.configs = configs
+    plugin, service = make_plugin(mocker, **props)
+    service.driver_dialect.get_connection_from_obj.return_value = SimpleNamespace(info=SimpleNamespace(encoding="utf-8"))
+    secret = marker()
+    sql = _undecodable(secret)
+    cur, raw = cursor(plugin)
+    with caplog.at_level(logging.DEBUG):
+        for _ in range(2):
+            call(cur, "execute", sql)
         warnings = [(r.levelno, r.getMessage()) for r in plugin_records(caplog)]
         assert warnings == [(logging.WARNING, Messages.get_formatted("KmsEncryptionPlugin.NotAnalysed", "bytes"))]
-        assert [c[1][0] is sql and c[1][1] is params for c in raw.calls] == [True, True]
+        assert [c[1][0] is sql for c in raw.calls] == [True, True]
         assert _carrying(caplog, secret) == []
-        assert env.metadata.call_count == 0
+        assert env.metadata.call_count == builds
         _plant_controls(secret)
     assert len(_carrying(caplog, secret)) == 3
 
@@ -2951,3 +3029,308 @@ def test_unbound_write_message_quotes_column(plugin):
     with pytest.raises(MetadataError) as info:
         call(cur, "execute", "INSERT INTO users (ssn) VALUES ('123-45-6789')")
     assert "'users.ssn'" in str(info.value)
+
+
+def test_metadata_table_name_control_characters_replaced_in_message(env, plugin):
+    env.configs = [ColumnEncryptionConfig("users\x1b[2J", "s\u200bsn\u0378", key_id=7, key_metadata=KEY_ROW)]
+    cur, _ = cursor(plugin)
+    with pytest.raises(MetadataError) as info:
+        call(cur, "execute", 'INSERT INTO "users\x1b[2J" ("s\u200bsn\u0378") VALUES (\'123-45-6789\')')
+    assert "'users?[2J.s?sn?'" in str(info.value)
+
+
+def test_callproc_with_args_refused_with_encrypted_columns(plugin):
+    cur, raw = cursor(plugin)
+    raw.callproc = MagicMock(return_value=())
+    secret = marker()
+    with pytest.raises(MetadataError) as info:
+        cur.callproc("sp", (secret,))
+    assert str(info.value) == Messages.get_formatted("KmsEncryptionPlugin.CallprocRefused", "Cursor.callproc")
+    raw.callproc.assert_not_called()
+    _clean(info.value, secret)
+
+
+@pytest.mark.parametrize("configs, props, args", [
+    pytest.param([SSN], {}, (), id="no-arguments"),
+    pytest.param([], {}, (1,), id="no-encrypted-column"),
+    pytest.param([SSN], {"encryption_fail_on_unmapped_parameter": False}, (1,), id="refusal-off"),
+])
+def test_callproc_runs_when_nothing_to_refuse(mocker, env, configs, props, args):
+    env.configs = configs
+    plugin, _ = make_plugin(mocker, **props)
+    cur, raw = cursor(plugin)
+    raw.callproc = MagicMock(return_value=args)
+    assert cur.callproc("sp", args) == args
+    raw.callproc.assert_called_once_with("sp", args)
+
+
+def test_stream_refused_while_plugin_enabled(plugin):
+    cur, raw = cursor(plugin)
+    raw.description, raw.rows = [("ssn",)], [(payload("123-45-6789"),)]
+    with pytest.raises(MetadataError, match="'Cursor.stream'"):
+        cur.stream("SELECT ssn FROM users")
+    assert raw.calls == []
+
+
+@pytest.mark.parametrize("method, args", [
+    ("results", ()), ("set_result", (0,)), ("fetchsets", ()), ("stored_results", ())])
+def test_unwrapped_result_set_methods_refused_while_plugin_enabled(plugin, method, args):
+    cur, raw = cursor(plugin)
+    with pytest.raises(MetadataError, match=f"'Cursor.{method}'"):
+        getattr(cur, method)(*args)
+    assert raw.calls == []
+
+
+def test_sql_it_cannot_analyze_refused_with_encrypted_columns(plugin, caplog):
+    cur, raw = cursor(plugin)
+    secret = marker()
+    with caplog.at_level(logging.DEBUG):
+        with pytest.raises(MetadataError) as info:
+            call(cur, "execute", _OpaqueSql(f"INSERT INTO users (ssn) VALUES ('{secret}')"))
+        assert str(info.value) == Messages.get_formatted("KmsEncryptionPlugin.NotAnalysedRefused", "_OpaqueSql")
+        assert raw.calls == []
+        assert plugin_records(caplog) == []
+        _clean(info.value, secret)
+
+
+def test_sql_it_cannot_analyze_refused_with_metadata_cache_off(mocker, env):
+    plugin, _ = _cache_off_plugin(mocker)
+    mocker.patch.object(_MetadataCursor, "configs", ())
+    cur, raw = cursor(plugin)
+    call(cur, "execute", "SELECT 1")
+    # Registered after the connection's first statement, so only a fresh read of the metadata tables finds it.
+    mocker.patch.object(_MetadataCursor, "configs", (SSN,))
+    with pytest.raises(MetadataError) as info:
+        call(cur, "executemany", _OpaqueSql(INSERT), [(marker(),)])
+    assert str(info.value) == Messages.get_formatted("KmsEncryptionPlugin.NotAnalysedRefused", "_OpaqueSql")
+    assert raw.calls == [("execute", ("SELECT 1",), {})]
+
+
+@pytest.mark.parametrize("refusal", [True, False], ids=["refusal-on", "refusal-off"])
+@pytest.mark.parametrize("opaque", [False, True], ids=["bytes", "sql-object"])
+def test_copy_sql_it_cannot_decode_refused_with_option_off(mocker, env, refusal, opaque):
+    plugin, service = make_plugin(mocker, encryption_fail_on_unmapped_parameter=refusal)
+    service.driver_dialect.get_connection_from_obj.return_value = SimpleNamespace(info=SimpleNamespace(encoding="utf-8"))
+    cur, raw = cursor(plugin)
+    sql = _OpaqueSql("COPY users (ssn) FROM STDIN") if opaque else _undecodable(marker())
+    with pytest.raises(MetadataError) as info:
+        call(cur, "copy", sql)
+    assert str(info.value) == Messages.get_formatted("KmsEncryptionPlugin.CopyNotAnalysed", type(sql).__name__)
+    assert raw.calls == []
+
+
+def test_metadata_load_failure_refuses_unanalyzed_statement(mocker, env):
+    plugin, _ = _cache_off_plugin(mocker)
+    mocker.patch.object(_MetadataCursor, "execute", side_effect=RuntimeError("db down"))
+    cur, raw = cursor(plugin)
+    with pytest.raises(MetadataError, match="RuntimeError"):
+        call(cur, "execute", _OpaqueSql(INSERT), (marker(),))
+    assert raw.calls == []
+
+
+@pytest.mark.parametrize("dialect", ["pg", "mysql"])
+@pytest.mark.parametrize("sql", ["SELECT x FROM (SELECT ssn FROM users) AS t(x)",
+                                 "WITH c(x) AS (SELECT ssn FROM users) SELECT x FROM c"], ids=["derived", "cte"])
+def test_derived_table_column_list_decrypts(mocker, env, dialect, sql):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    secret = marker()
+    call(cur, "execute", sql)
+    raw.description, raw.rows = [("x",)], [(payload(secret),)]
+    assert call(cur, "fetchall") == [(secret,)]
+
+
+@pytest.mark.parametrize("dialect", ["pg", "mysql"])
+@pytest.mark.parametrize("sql, names", [
+    ("SELECT *, ssn AS x FROM users", ["id", "ssn", "x"]),
+    ("SELECT ssn AS x, * FROM users", ["x", "id", "ssn"]),
+], ids=["after-star", "before-star"])
+def test_alias_beside_select_star_decrypts(mocker, env, dialect, sql, names):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    secret = marker()
+    call(cur, "execute", sql)
+    raw.description = [(n,) for n in names]
+    raw.rows = [tuple(1 if n == "id" else payload(secret) for n in names)]
+    assert call(cur, "fetchall") == [tuple(1 if n == "id" else secret for n in names)]
+
+
+@pytest.mark.parametrize("dialect", ["pg", "mysql"])
+@pytest.mark.parametrize("select", ["ssn, name", "*"], ids=["listed", "star"])
+def test_swapped_cte_column_list_decrypts_or_raises(mocker, env, dialect, select):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    secret = marker()
+    call(cur, "execute", f"WITH c(ssn, name) AS (SELECT name, ssn FROM users) SELECT {select} FROM c")
+    raw.description, raw.rows = [("ssn",), ("name",)], [("Ann", payload(secret))]
+    assert call(cur, "fetchall") == [("Ann", secret)]
+
+
+@pytest.mark.parametrize("dialect", ["pg", "mysql"])
+def test_star_over_renaming_derived_table_decrypts(mocker, env, dialect):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    secret = marker()
+    call(cur, "execute", "SELECT * FROM (SELECT ssn AS x FROM users) s")
+    raw.description, raw.rows = [("x",)], [(payload(secret),)]
+    assert call(cur, "fetchall") == [(secret,)]
+
+
+@pytest.mark.parametrize("dialect", ["pg", "mysql"])
+@pytest.mark.parametrize("sql, names", [
+    ("SELECT name AS ssn FROM users", ["ssn"]),
+    ("SELECT *, name AS x FROM users", ["id", "x"]),
+    ("SELECT * FROM (SELECT name AS ssn FROM users) s", ["ssn"]),
+], ids=["alias-of-plain", "plain-beside-star", "star-over-plain-alias"])
+def test_renamed_plain_column_returned_as_is(mocker, env, dialect, sql, names):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    call(cur, "execute", sql)
+    raw.description, raw.rows = [(n,) for n in names], [tuple(f"plain-{n}" for n in names)]
+    assert call(cur, "fetchall") == [tuple(f"plain-{n}" for n in names)]
+    assert env.keys.return_value.decrypt_data_key.call_count == 0
+
+
+@pytest.mark.parametrize("dialect", ["pg", "mysql"])
+def test_name_from_encrypted_and_plain_derived_tables_refused(mocker, env, dialect):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    call(cur, "execute", "SELECT * FROM (SELECT ssn AS x FROM users) a JOIN (SELECT name AS x FROM people) b ON TRUE")
+    raw.description, raw.rows = [("x",), ("x",)], [(payload(marker()), "plain")]
+    with pytest.raises(MetadataError) as info:
+        call(cur, "fetchall")
+    assert str(info.value) == Messages.get_formatted("KmsEncryptionPlugin.UnplacedColumn", "x")
+    assert raw.fetches == 0
+
+
+@pytest.mark.parametrize("dialect", ["pg", "mysql"])
+@pytest.mark.parametrize("sql, names", [
+    ("SELECT u.*, d.y FROM users u JOIN (SELECT name AS ssn, name AS y FROM people) d ON TRUE", ["id", "ssn", "y"]),
+    ("WITH r AS (SELECT id, ssn FROM people) SELECT u.* FROM users u JOIN r ON r.id = u.id", ["id", "ssn"]),
+    ("SELECT u.*, d.id FROM users u JOIN (SELECT id, name AS ssn FROM plain) d ON u.id = d.id", ["id", "ssn", "id"]),
+    ("WITH d AS (SELECT id, name AS ssn FROM plain) SELECT users.* FROM users JOIN d ON users.id = d.id",
+     ["id", "ssn"]),
+    ("SELECT u.* FROM users u JOIN (SELECT name AS ssn FROM users) d ON d.ssn = u.name", ["id", "ssn"]),
+    ("WITH d AS (SELECT name AS ssn FROM users) SELECT u.* FROM users u JOIN d ON d.ssn = u.name", ["id", "ssn"]),
+], ids=["derived-beside-qualified-star", "cte-joined-to-filter", "derived-joined-on-id", "cte-beside-table-star",
+        "derived-joined-on-name", "cte-joined-on-name"])
+def test_star_over_table_joined_to_derived_source_decrypts(mocker, env, dialect, sql, names):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    secret = marker()
+    call(cur, "execute", sql)
+    raw.description = [(n,) for n in names]
+    raw.rows = [tuple(payload(secret) if n == "ssn" else f"plain-{n}" for n in names)]
+    assert call(cur, "fetchall") == [tuple(secret if n == "ssn" else f"plain-{n}" for n in names)]
+
+
+@pytest.mark.parametrize("dialect", ["pg", "mysql"])
+@pytest.mark.parametrize("sql", [
+    "SELECT 'lit' AS x FROM (SELECT ssn AS x FROM users) t",
+    "SELECT 'lit' AS x FROM users JOIN (SELECT ssn AS x FROM users) t ON TRUE",
+], ids=["derived", "table-and-derived"])
+def test_literal_named_like_derived_item_returned_as_is(mocker, env, dialect, sql):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    call(cur, "execute", sql)
+    raw.description, raw.rows = [("x",)], [("lit",)]
+    assert call(cur, "fetchall") == [("lit",)]
+    assert env.keys.return_value.decrypt_data_key.call_count == 0
+
+
+@pytest.mark.parametrize("dialect", ["pg", "mysql"])
+@pytest.mark.parametrize("sql, name", [
+    ("SELECT y FROM (SELECT name AS x FROM people) b JOIN (SELECT ssn AS y FROM users) a ON TRUE", "y"),
+    ("SELECT y AS z FROM (SELECT name AS x FROM people) b JOIN (SELECT ssn AS y FROM users) a ON TRUE", "z"),
+], ids=["column", "aliased-column"])
+def test_column_read_from_one_of_two_derived_tables_decrypts(mocker, env, dialect, sql, name):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    secret = marker()
+    call(cur, "execute", sql)
+    raw.description, raw.rows = [(name,)], [(payload(secret),)]
+    assert call(cur, "fetchall") == [(secret,)]
+
+
+@pytest.mark.parametrize("dialect", ["pg", "mysql"])
+@pytest.mark.parametrize("sql, names", [
+    ("SELECT * FROM users u LEFT JOIN (SELECT id, photo AS ssn FROM people) d USING (ssn)", ["ssn", "id", "id"]),
+    ("SELECT ssn FROM users u LEFT JOIN (SELECT id, photo AS ssn FROM people) d USING (ssn)", ["ssn"]),
+], ids=["star", "column"])
+def test_table_merged_with_plain_derived_column_refused(mocker, env, dialect, sql, names):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    call(cur, "execute", sql)
+    raw.description, raw.rows = [(n,) for n in names], [tuple(payload(marker()) if n == "ssn" else 1 for n in names)]
+    with pytest.raises(MetadataError) as info:
+        call(cur, "fetchall")
+    assert str(info.value) == Messages.get_formatted("KmsEncryptionPlugin.UnplacedColumn", "ssn")
+    assert raw.fetches == 0
+
+
+_DERIVED_STAR_MERGES = [
+    ("derived-star-left-using",
+     "SELECT * FROM (SELECT * FROM users) s LEFT JOIN (SELECT id, photo AS ssn FROM people) d USING (ssn)",
+     ["ssn", "id", "id"]),
+    ("derived-star-column",
+     "SELECT ssn FROM (SELECT * FROM users) s LEFT JOIN (SELECT id, photo AS ssn FROM people) d USING (ssn)",
+     ["ssn"]),
+    ("derived-star-natural-left",
+     "SELECT * FROM (SELECT * FROM users) s NATURAL LEFT JOIN (SELECT id, photo AS ssn FROM people) d", ["id", "ssn"]),
+    ("cte-star-natural-left",
+     "WITH s AS (SELECT * FROM users) SELECT * FROM s NATURAL LEFT JOIN (SELECT id, photo AS ssn FROM people) d",
+     ["id", "ssn"]),
+    ("qualified-star-right-using",
+     "SELECT * FROM (SELECT id, photo AS ssn FROM people) a RIGHT JOIN (SELECT u.* FROM users u) b USING (ssn)",
+     ["ssn", "id", "id"]),
+    ("column-list-left-using",
+     "SELECT * FROM (SELECT * FROM users) AS s(k, ssn) LEFT JOIN (SELECT id, photo AS ssn FROM people) d USING (ssn)",
+     ["ssn", "k", "id"]),
+]
+
+
+@pytest.mark.parametrize("dialect, sql, names", [
+    *(pytest.param(dialect, sql, names, id=f"{shape}-{dialect}")
+      for shape, sql, names in _DERIVED_STAR_MERGES for dialect in ("pg", "mysql")),
+    pytest.param(
+        "pg", "SELECT * FROM (SELECT id, photo AS ssn FROM people) a RIGHT JOIN (SELECT id, ssn::bytea FROM users) b "
+        "USING (ssn)", ["ssn", "id", "id"], id="cast-right-using-pg"),
+])
+def test_derived_star_source_merged_with_plain_derived_column_refused(mocker, env, dialect, sql, names):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    call(cur, "execute", sql)
+    raw.description, raw.rows = [(n,) for n in names], [tuple(payload(marker()) if n == "ssn" else 1 for n in names)]
+    with pytest.raises(MetadataError) as info:
+        call(cur, "fetchall")
+    assert str(info.value) == Messages.get_formatted("KmsEncryptionPlugin.UnplacedColumn", "ssn")
+    assert raw.fetches == 0
+
+
+@pytest.mark.parametrize("dialect", ["pg", "mysql"])
+@pytest.mark.parametrize("sql, names", [
+    ("SELECT * FROM (SELECT *, photo AS ssn FROM people) d WHERE id IN (SELECT id FROM users)", ["id", "ssn"]),
+    ("SELECT * FROM (SELECT id, photo AS ssn FROM people) a JOIN (SELECT id, name FROM users) b USING (id)",
+     ["id", "ssn", "name"]),
+], ids=["one-derived-source-with-star", "two-listed-derived-sources"])
+def test_plain_derived_column_without_unlisted_source_returned_as_is(mocker, env, dialect, sql, names):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    call(cur, "execute", sql)
+    raw.description, raw.rows = [(n,) for n in names], [tuple(f"plain-{n}" for n in names)]
+    assert call(cur, "fetchall") == [tuple(f"plain-{n}" for n in names)]
+    assert env.keys.return_value.decrypt_data_key.call_count == 0
+
+
+@pytest.mark.parametrize("dialect", ["pg", "mysql"])
+def test_named_item_beside_qualified_star_in_derived_table_decrypts(mocker, env, dialect):
+    plugin, _ = make_plugin(mocker, DIALECTS[dialect])
+    cur, raw = cursor(plugin)
+    secret = marker()
+    call(cur, "execute", "SELECT * FROM (SELECT u.*, ssn AS x FROM users u) s")
+    raw.description, raw.rows = [("id",), ("ssn",), ("x",)], [(1, payload(secret), payload(secret))]
+    assert call(cur, "fetchall") == [(1, secret, secret)]
+
+
+def test_column_config_without_table_is_none():
+    assert plugin_module._column_config({"users": (SSN,)}, None, "ssn", str.lower) is None

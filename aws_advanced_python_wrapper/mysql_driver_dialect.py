@@ -73,6 +73,28 @@ class MySQLDriverDialect(DriverDialect, EncryptionDriverDialect):
     qualified_insert_columns: ClassVar[bool] = True
     upsert_values_function: ClassVar[bool] = True
     identifier_quote: ClassVar[str] = "`"
+    schema_table_sql: ClassVar[str] = (
+        "SELECT 1 AS found FROM information_schema.tables WHERE LOWER(table_schema) = %s AND LOWER(table_name) = %s")
+    schema_columns_sql: ClassVar[str] = (
+        "SELECT column_name AS column_name FROM information_schema.columns "
+        "WHERE LOWER(table_schema) = %s AND LOWER(table_name) = %s")
+    schema_key_constraints_sql: ClassVar[str] = (
+        "SELECT tc.constraint_name AS constraint_name, tc.constraint_type AS constraint_type, "
+        "kcu.column_name AS column_name "
+        "FROM information_schema.table_constraints tc "
+        "JOIN information_schema.key_column_usage kcu ON kcu.constraint_schema = tc.constraint_schema "
+        "AND kcu.constraint_name = tc.constraint_name AND kcu.table_schema = tc.table_schema "
+        "AND kcu.table_name = tc.table_name "
+        "WHERE tc.constraint_type IN ('PRIMARY KEY', 'UNIQUE') "
+        "AND LOWER(tc.table_schema) = %s AND LOWER(tc.table_name) = %s "
+        "ORDER BY tc.constraint_name, kcu.ordinal_position")
+    # key_column_usage names the referenced table and column itself, so no join on constraint names is needed: every
+    # primary key is named PRIMARY.
+    schema_foreign_keys_sql: ClassVar[str] = (
+        "SELECT column_name AS column_name, referenced_table_name AS referenced_table, "
+        "referenced_column_name AS referenced_column FROM information_schema.key_column_usage "
+        "WHERE LOWER(table_schema) = %s AND LOWER(table_name) = %s "
+        "AND referenced_table_name IS NOT NULL AND referenced_table_schema = table_schema")
     # The structural parser reads "UPDATE LOW_PRIORITY users" as a table named LOW_PRIORITY aliased users. All are
     # reserved words except QUICK, which can only follow DELETE.
     statement_modifiers: ClassVar[Mapping[str, FrozenSet[str]]] = {

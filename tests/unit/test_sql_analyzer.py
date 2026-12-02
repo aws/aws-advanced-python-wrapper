@@ -942,17 +942,71 @@ class TestReads:
         assert analyze(sql, dialect).result_columns == expected
 
     @BOTH
+    @pytest.mark.parametrize("sql, expected", [
+        ("WITH c(ssn, name) AS (SELECT name, ssn FROM users) SELECT c.ssn, c.name FROM c",
+         (ColumnRef("name", "users"), ColumnRef("ssn", "users"))),
+        ("SELECT x.ssn, x.name FROM (SELECT name, ssn FROM users) AS x(ssn, name)",
+         (ColumnRef("name", "users"), ColumnRef("ssn", "users"))),
+        ("SELECT x FROM (SELECT ssn FROM users) AS t(x)", (ColumnRef("ssn", "users"),)),
+        ("WITH c(x) AS (SELECT ssn FROM users) SELECT x FROM c", (ColumnRef("ssn", "users"),)),
+    ], ids=["cte", "derived", "derived_renamed", "cte_renamed"])
+    def test_derived_table_column_list_traced_by_position(self, dialect, sql, expected):
+        assert analyze(sql, dialect).result_columns == expected
+
+    @BOTH
+    def test_cte_column_list_traced_by_position(self, dialect):
+        a = analyze("WITH c(x, y) AS (SELECT ssn, name FROM users) SELECT y, x FROM c", dialect)
+        assert a.result_columns == (ColumnRef("name", "users"), ColumnRef("ssn", "users"))
+
+    def test_partial_cte_column_list_traced(self):
+        # PostgreSQL renames the first columns only.
+        a = analyze("WITH c(x) AS (SELECT ssn, name FROM users) SELECT x, name FROM c", PG)
+        assert a.result_columns == (ColumnRef("ssn", "users"), ColumnRef("name", "users"))
+
+    def test_items_past_column_list_keep_their_names(self):
+        a = analyze("SELECT x, name FROM (SELECT ssn, name FROM users) AS t(x)", PG)
+        assert a.result_columns == (ColumnRef("ssn", "users"), ColumnRef("name", "users"))
+
+    @BOTH
     @pytest.mark.parametrize("sql", [
-        "WITH c(ssn, name) AS (SELECT name, ssn FROM users) SELECT c.ssn, c.name FROM c",
-        "SELECT x.ssn, x.name FROM (SELECT name, ssn FROM users) AS x(ssn, name)",
-    ], ids=["cte", "derived"])
-    def test_source_with_column_list_stays_unknown(self, dialect, sql):
-        # The list renames the columns by position (here c.ssn is users.name),
-        # which the trace doesn't follow.
-        assert analyze(sql, dialect).result_columns == (None, None)
+        "SELECT x FROM (SELECT ssn FROM users UNION ALL SELECT name FROM people) AS d(x)",
+        "SELECT x FROM (SELECT name FROM people UNION ALL SELECT ssn FROM users) AS d(x)",
+        "WITH RECURSIVE c(x) AS (SELECT ssn FROM users UNION ALL SELECT x FROM c) SELECT x FROM c",
+        "SELECT x FROM (SELECT *, ssn FROM users) AS t(x)",
+        "SELECT y FROM (SELECT ssn FROM users) AS t(x, y)",
+        "SELECT ssn FROM (SELECT ssn, name FROM users) AS t(x)",
+    ], ids=["union", "union_reversed", "recursive_cte", "star", "more_names_than_items", "renamed_away"])
+    def test_column_list_over_untraceable_query_stays_unknown(self, dialect, sql):
+        assert analyze(sql, dialect).result_columns == (None,)
+
+    def test_values_with_column_list_stays_unknown(self):
+        assert analyze("SELECT x FROM (VALUES (1)) AS v(x)", PG).result_columns == (None,)
+
+    @pytest.mark.parametrize("sql", [
+        "SELECT x FROM (SELECT ssn FROM users) AS t(x int)",
+        "WITH c(a) AS (SELECT ssn FROM users) SELECT y FROM c AS x(y)",
+        "WITH c AS (SELECT ssn FROM users) SELECT x FROM c AS t(x int)",
+    ], ids=["typed_list", "cte_and_alias_lists", "typed_list_on_cte"])
+    def test_column_list_that_cannot_be_read_stays_unknown(self, sql):
+        assert analyze(sql, PG).result_columns == (None,)
+
+    @BOTH
+    @pytest.mark.parametrize("sql, expected", [
+        ("SELECT *, ssn AS x FROM users", (("x", ColumnRef("ssn", "users")),)),
+        ("SELECT *, upper(name) AS x FROM users", (("x", None),)),
+        ("SELECT * FROM (SELECT ssn AS x FROM users) s", (("x", ColumnRef("ssn", "users")),)),
+        ("SELECT * FROM (SELECT ssn FROM users) AS t(x)", (("x", ColumnRef("ssn", "users")),)),
+        ("SELECT x FROM (SELECT ssn AS x FROM users) a JOIN (SELECT name AS x FROM people) b ON a.x = b.x",
+         (("x", ColumnRef("ssn", "users")), ("x", ColumnRef("name", "people")))),
+        ("SELECT ssn FROM users", ()),
+        ("SELECT users.* AS x FROM users", (("x", None),)),
+    ], ids=["beside_star", "expression_beside_star", "star_over_derived", "star_over_column_list", "two_derived",
+            "plain", "aliased_star"])
+    def test_named_columns_give_traced_sources(self, dialect, sql, expected):
+        assert analyze(sql, dialect).named_columns == expected
 
     @pytest.mark.parametrize("sql, expected", [
-        ("WITH c AS (SELECT name, ssn FROM users) SELECT x.ssn FROM c AS x(ssn, name)", (None,)),
+        ("WITH c AS (SELECT name, ssn FROM users) SELECT x.ssn FROM c AS x(ssn, name)", (ColumnRef("name", "users"),)),
         ("SELECT d.ssn FROM users AS u(a, b) JOIN (SELECT id, ssn FROM archive) d ON d.id = u.a",
          (ColumnRef("ssn", "archive"),)),
     ], ids=["cte_renamed_where_read", "other_source_renamed"])

@@ -61,6 +61,58 @@ class PgDriverDialect(DriverDialect, EncryptionDriverDialect):
     # An unqualified operator resolves through search_path, where a user-defined "=" with a closer type match would
     # win. Pin the built-in.
     equals_operator: ClassVar[str] = "OPERATOR(pg_catalog.=)"
+    greater_than_operator: ClassVar[str] = "OPERATOR(pg_catalog.>)"
+    # The key management utility compares the primary key with the built-in operators, so it needs a built-in type,
+    # or a domain over one.
+    key_column_type_sql: ClassVar[Optional[str]] = (
+        "SELECT pg_catalog.format_type(a.atttypid, a.atttypmod) AS type_name, "
+        "(CASE WHEN t.typtype OPERATOR(pg_catalog.=) 'd' THEN bt.typnamespace ELSE t.typnamespace END) "
+        "OPERATOR(pg_catalog.=) 'pg_catalog'::pg_catalog.regnamespace::pg_catalog.oid AS built_in "
+        "FROM pg_catalog.pg_attribute a "
+        "JOIN pg_catalog.pg_type t ON t.oid OPERATOR(pg_catalog.=) a.atttypid "
+        "LEFT JOIN pg_catalog.pg_type bt ON bt.oid OPERATOR(pg_catalog.=) t.typbasetype "
+        "WHERE a.attrelid OPERATOR(pg_catalog.=) pg_catalog.to_regclass(%s::pg_catalog.text)::pg_catalog.oid "
+        "AND a.attname OPERATOR(pg_catalog.=) %s::pg_catalog.name AND NOT a.attisdropped")
+    schema_table_sql: ClassVar[str] = (
+        "SELECT 1 AS found FROM information_schema.tables "
+        "WHERE pg_catalog.lower(table_schema) OPERATOR(pg_catalog.=) %s::pg_catalog.text "
+        "AND pg_catalog.lower(table_name) OPERATOR(pg_catalog.=) %s::pg_catalog.text")
+    schema_columns_sql: ClassVar[str] = (
+        "SELECT column_name FROM information_schema.columns "
+        "WHERE pg_catalog.lower(table_schema) OPERATOR(pg_catalog.=) %s::pg_catalog.text "
+        "AND pg_catalog.lower(table_name) OPERATOR(pg_catalog.=) %s::pg_catalog.text")
+    # pg_catalog, not information_schema: its constraint views hide the tables a SELECT-only role can read.
+    schema_key_constraints_sql: ClassVar[str] = (
+        "SELECT c.conname AS constraint_name, "
+        "CASE WHEN c.contype OPERATOR(pg_catalog.=) 'p'::pg_catalog.\"char\" THEN 'PRIMARY KEY' ELSE 'UNIQUE' END "
+        "AS constraint_type, a.attname AS column_name "
+        "FROM pg_catalog.pg_constraint c "
+        "JOIN pg_catalog.pg_class t ON t.oid OPERATOR(pg_catalog.=) c.conrelid "
+        "JOIN pg_catalog.pg_namespace n ON n.oid OPERATOR(pg_catalog.=) t.relnamespace "
+        "CROSS JOIN LATERAL pg_catalog.unnest(c.conkey) WITH ORDINALITY AS k(attnum, ord) "
+        "JOIN pg_catalog.pg_attribute a ON a.attrelid OPERATOR(pg_catalog.=) t.oid "
+        "AND a.attnum OPERATOR(pg_catalog.=) k.attnum "
+        "WHERE (c.contype OPERATOR(pg_catalog.=) 'p'::pg_catalog.\"char\" "
+        "OR c.contype OPERATOR(pg_catalog.=) 'u'::pg_catalog.\"char\") "
+        "AND pg_catalog.lower(n.nspname) OPERATOR(pg_catalog.=) %s::pg_catalog.text "
+        "AND pg_catalog.lower(t.relname) OPERATOR(pg_catalog.=) %s::pg_catalog.text "
+        "ORDER BY c.conname, k.ord")
+    # ROWS FROM zips the two key arrays: the two-argument unnest shorthand works only unqualified.
+    schema_foreign_keys_sql: ClassVar[str] = (
+        "SELECT a.attname AS column_name, rt.relname AS referenced_table, ra.attname AS referenced_column "
+        "FROM pg_catalog.pg_constraint c "
+        "JOIN pg_catalog.pg_class t ON t.oid OPERATOR(pg_catalog.=) c.conrelid "
+        "JOIN pg_catalog.pg_namespace n ON n.oid OPERATOR(pg_catalog.=) t.relnamespace "
+        "JOIN pg_catalog.pg_class rt ON rt.oid OPERATOR(pg_catalog.=) c.confrelid "
+        "CROSS JOIN LATERAL ROWS FROM (pg_catalog.unnest(c.conkey), pg_catalog.unnest(c.confkey)) AS k(attnum, refnum) "
+        "JOIN pg_catalog.pg_attribute a ON a.attrelid OPERATOR(pg_catalog.=) t.oid "
+        "AND a.attnum OPERATOR(pg_catalog.=) k.attnum "
+        "JOIN pg_catalog.pg_attribute ra ON ra.attrelid OPERATOR(pg_catalog.=) rt.oid "
+        "AND ra.attnum OPERATOR(pg_catalog.=) k.refnum "
+        "WHERE c.contype OPERATOR(pg_catalog.=) 'f'::pg_catalog.\"char\" "
+        "AND rt.relnamespace OPERATOR(pg_catalog.=) t.relnamespace "
+        "AND pg_catalog.lower(n.nspname) OPERATOR(pg_catalog.=) %s::pg_catalog.text "
+        "AND pg_catalog.lower(t.relname) OPERATOR(pg_catalog.=) %s::pg_catalog.text")
     analyzed_statements: ClassVar[FrozenSet[str]] = frozenset(
         {"SELECT", "WITH", "INSERT", "UPDATE", "DELETE", "MERGE", "COPY", "VALUES", "PREPARE"})
     sqlglot_dialect: ClassVar[str] = "postgres"

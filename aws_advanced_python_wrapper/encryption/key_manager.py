@@ -35,12 +35,13 @@ from aws_advanced_python_wrapper.encryption.algorithm import \
     EncryptionAlgorithm
 from aws_advanced_python_wrapper.encryption.buffers import wipe
 from aws_advanced_python_wrapper.encryption.connection_source import (
-    fetch_rows, run_statement)
+    describe_failure, fetch_rows, run_statement)
 from aws_advanced_python_wrapper.encryption.models import (DEFAULT_KEY_SPEC,
                                                            KeyMetadata,
                                                            KeyOperation,
                                                            mask_arn,
-                                                           mask_arns_in_text)
+                                                           mask_error_text,
+                                                           mask_key_id)
 from aws_advanced_python_wrapper.errors import (InvalidKeyMetadataError,
                                                 KeyManagementError,
                                                 UnauthorizedMasterKeyError)
@@ -114,6 +115,22 @@ def _install_botocore_filters() -> None:
         logging.getLogger("botocore.endpoint").addFilter(request_filter)
         logging.getLogger("botocore.auth").addFilter(request_filter)
         _filters_installed = True
+
+
+def describe_kms_failure(error: Exception) -> str:
+    """Summarize a failed KMS call for a log record or an error message.
+    KMS's own text can name the master key and the caller's role session, so
+    an AWS error keeps only its class, error code and HTTP status, and any
+    other error keeps its class and its text masked by :func:`mask_error_text`."""
+    name = type(error).__name__
+    if isinstance(error, ClientError):
+        code = error.response.get("Error", {}).get("Code") or "unknown"
+        status = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode") or "unknown"
+        return f"{name}, error code {mask_error_text(str(code))}, HTTP status {status}"
+    text = mask_error_text(str(error))
+    if text:
+        return f"{name}: {text}"
+    return name
 
 
 @dataclass(frozen=True, eq=False)
@@ -217,7 +234,7 @@ class KeyManager:
         :raises InvalidKeyMetadataError: there is no usable encrypted data key.
         :raises KeyManagementError: KMS rejected the request.
         """
-        self._authorize(master_key_arn)
+        self.authorize_master_key(master_key_arn)
         if encrypted_data_key is None or not encrypted_data_key.strip():
             raise InvalidKeyMetadataError(
                 Messages.get("KeyManager.MissingEncryptedDataKey"), operation=KeyOperation.DECRYPT_DATA_KEY.value)
@@ -257,7 +274,7 @@ class KeyManager:
         :raises UnauthorizedMasterKeyError: the master key is not allowed.
         :raises KeyManagementError: KMS rejected the request.
         """
-        self._authorize(master_key_arn)
+        self.authorize_master_key(master_key_arn)
         key_spec = EncryptionAlgorithm.data_key_spec(algorithm)
         response = self._call_kms(
             KeyOperation.GENERATE_DATA_KEY, lambda: self._kms.generate_data_key(KeyId=master_key_arn, KeySpec=key_spec))
@@ -340,7 +357,7 @@ class KeyManager:
             # interpolated statement. Keep only the exception type and the
             # driver's error codes, and raise outside this block so the driver
             # error is not even chained as __context__.
-            failure = self._describe_failure(e)
+            failure = describe_failure(e)
         if failure is not None:
             raise KeyManagementError(
                 Messages.get_formatted("KeyManager.StoreKeyMetadataFailed", failure),
@@ -351,13 +368,18 @@ class KeyManager:
         """Read one ``key_storage`` row by its integer ``id``."""
         sql = ("SELECT id, key_id, name, master_key_arn, encrypted_data_key, hmac_key, key_spec, "
                f"created_at, last_used_at FROM {self._config.metadata_schema}.key_storage WHERE id {self._encryption_dialect.equals_operator} %s")
+        failure: Optional[str] = None
         try:
             with self._connections.connection() as conn:
                 rows = fetch_rows(self._driver_dialect, conn, sql, (key_storage_id,))
         except Exception as e:
+            # A driver error can quote the row's bytes. Keep only its type and
+            # codes, and raise outside this block so it isn't chained.
+            failure = describe_failure(e)
+        if failure is not None:
             raise KeyManagementError(
-                Messages.get_formatted("KeyManager.ReadKeyMetadataFailed", e),
-                operation=KeyOperation.GET_KEY_METADATA.value) from e
+                Messages.get_formatted("KeyManager.ReadKeyMetadataFailed", failure),
+                operation=KeyOperation.GET_KEY_METADATA.value)
         return KeyMetadata.from_row(rows[0]) if rows else None
 
     def touch_key(self, key_uuid: str) -> None:
@@ -368,25 +390,15 @@ class KeyManager:
             with self._connections.connection() as conn:
                 run_statement(self._driver_dialect, conn, sql, (key_uuid,))
         except Exception as e:
-            logger.debug("KeyManager.TouchKeyFailed", key_uuid, e)
+            logger.debug("KeyManager.TouchKeyFailed", mask_key_id(key_uuid), describe_failure(e))
 
-    def _authorize(self, master_key_arn: Optional[str]) -> None:
+    def authorize_master_key(self, master_key_arn: Optional[str]) -> None:
+        """Raise :class:`UnauthorizedMasterKeyError` unless the allow-list allows ``master_key_arn``."""
         if not self._config.is_master_key_allowed(master_key_arn):
             raise UnauthorizedMasterKeyError(
                 Messages.get_formatted("KeyManager.UnauthorizedMasterKey", mask_arn(master_key_arn),
                                        WrapperProperties.ENCRYPTION_ALLOWED_MASTER_KEY_ARNS.name),
                 operation=KeyOperation.AUTHORIZE_MASTER_KEY.value)
-
-    @staticmethod
-    def _describe_failure(error: Exception) -> str:
-        """The exception type plus any SQLSTATE / errno the driver reports.
-        Neither carries statement text, unlike the error message."""
-        details = [type(error).__name__]
-        for attribute in ("sqlstate", "errno"):
-            value = getattr(error, attribute, None)
-            if isinstance(value, (str, int)) and not isinstance(value, bool):
-                details.append(f"{attribute} {value}")
-        return ", ".join(details)
 
     def _call_kms(self, operation: KeyOperation, call: Callable[[], T],
                   retryable: Optional[Callable[[Exception], bool]] = None) -> T:
@@ -400,16 +412,16 @@ class KeyManager:
             try:
                 return call()
             except Exception as e:
-                # KMS's error text can name the master key and the caller's
-                # role session. The error, kept as __cause__, keeps that text.
-                if attempt >= max_retries or not is_retryable(e):
-                    raise KeyManagementError(
-                        Messages.get_formatted("KeyManager.KmsCallFailed", operation.value, attempt + 1,
-                                               mask_arns_in_text(str(e))),
-                        operation=operation.value) from e
-                delay = self._backoff_sec(attempt)
-                logger.debug("KeyManager.Retrying", operation.value, attempt + 1, max_retries + 1, round(delay, 3),
-                             mask_arns_in_text(str(e)))
+                # Keep only the summary, and raise outside this block, so the
+                # SDK's error and its text aren't chained as __context__.
+                failure = describe_kms_failure(e)
+                retry = attempt < max_retries and is_retryable(e)
+            if not retry:
+                raise KeyManagementError(
+                    Messages.get_formatted("KeyManager.KmsCallFailed", operation.value, attempt + 1, failure),
+                    operation=operation.value)
+            delay = self._backoff_sec(attempt)
+            logger.debug("KeyManager.Retrying", operation.value, attempt + 1, max_retries + 1, round(delay, 3), failure)
             self._sleep(delay)
             attempt += 1
 

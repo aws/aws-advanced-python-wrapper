@@ -154,6 +154,22 @@ def _lower(name: Any) -> Any:
     return name.lower() if isinstance(name, str) else name
 
 
+def describe_failure(error: Exception) -> str:
+    """
+    Describes a failed statement by the exception type and any SQLSTATE or errno the driver reports.
+    Neither carries statement text or row values, unlike the driver's error message.
+
+    :param error: the error the statement raised.
+    :return: the type name, followed by the SQLSTATE and errno when the error has them.
+    """
+    details = [type(error).__name__]
+    for attribute in ("sqlstate", "errno"):
+        value = getattr(error, attribute, None)
+        if isinstance(value, (str, int)) and not isinstance(value, bool):
+            details.append(f"{attribute} {value}")
+    return ", ".join(details)
+
+
 def run_statement(dialect: DriverDialect, conn: Connection, sql: str, params: Sequence[Any] = ()) -> int:
     """
     Runs a statement and returns the number of rows it affected.

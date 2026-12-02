@@ -310,6 +310,40 @@ def test_cursor_copy_goes_through_plugins() -> None:
     assert method.method_name == "Cursor.copy"
 
 
+def test_cursor_stream_goes_through_plugins() -> None:
+    target = MagicMock()
+    wrapper = _sync_wrapper(target)
+    wrapper._plugin_manager.execute = MagicMock(  # type: ignore[method-assign]
+        side_effect=lambda obj, method, func, *a, **k: func())
+    target_cursor = target.cursor.return_value
+
+    rows = wrapper.cursor().stream("SELECT %s", ("p",), size=10)
+
+    assert rows is target_cursor.stream.return_value
+    target_cursor.stream.assert_called_once_with("SELECT %s", ("p",), size=10)
+    method = wrapper._plugin_manager.execute.call_args.args[1]
+    assert method.method_name == "Cursor.stream"
+
+
+@pytest.mark.parametrize("name, args, method_name", [
+    ("results", (), "Cursor.results"),
+    ("set_result", (1,), "Cursor.set_result"),
+])
+def test_cursor_results_and_set_result_go_through_plugins(name, args, method_name) -> None:
+    target = MagicMock()
+    wrapper = _sync_wrapper(target)
+    wrapper._plugin_manager.execute = MagicMock(  # type: ignore[method-assign]
+        side_effect=lambda obj, method, func, *a, **k: func())
+    target_method = getattr(target.cursor.return_value, name)
+
+    result = getattr(wrapper.cursor(), name)(*args)
+
+    assert result is target_method.return_value
+    target_method.assert_called_once_with(*args)
+    method = wrapper._plugin_manager.execute.call_args.args[1]
+    assert method.method_name == method_name
+
+
 def test_sync_wrapper_wait_delegates() -> None:
     target = MagicMock()
     wrapper = _sync_wrapper(target)
