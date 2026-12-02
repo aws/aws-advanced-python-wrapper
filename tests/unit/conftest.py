@@ -71,3 +71,9 @@ def timeout_dialect(mocker):
     # The abort ends the cursor call that waits, so no worker is left running.
     mocker.patch.object(dialect, "abort_connection", side_effect=lambda conn: event.set())
     return dialect, event
+
+
+@pytest.fixture
+def release_topology_utils_pool():
+    yield
+    services_container.release_thread_pool("AuroraTopologyUtils", wait=True)

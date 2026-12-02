@@ -49,11 +49,12 @@ import pytest_timeout  # type: ignore[import-untyped]
 from botocore.config import Config
 from pytest_html import extras as html_extras  # type: ignore[import-untyped]
 
+from tests.integration.container.utils.attempt_state import AttemptState
 from .utils import kms_encryption_helper
 from .utils.connection_utils import ConnectionUtils
 from .utils.database_engine_deployment import DatabaseEngineDeployment
 from .utils.proxy_helper import ProxyHelper
-from .utils.rds_test_utility import RdsTestUtility
+from .utils.rds_test_utility import RDS_API_RETRY_CONFIG, RdsTestUtility
 from .utils.test_environment import TestEnvironment
 from .utils.test_environment_features import TestEnvironmentFeatures
 from .utils.test_timings import (CLUSTER_OUTAGE_RERUN_DELAY_SEC,
@@ -122,9 +123,11 @@ def pytest_runtest_setup(item):
     _Attempt.failed_other_than_outage = False
     ProxyHelper.connectivity_disabled = False
     RdsTestUtility.failover_requested = False
+    timeout_settings = _get_attempt_timeout_settings(item)
+    AttemptState.reset(None if timeout_settings is None else timeit.default_timer() + timeout_settings.timeout)
     # pytest-timeout cancels its timer when an attempt fails, so a rerun needs a new one
-    if getattr(item, "execution_count", 1) > 1:
-        _set_timeout_timer(item)
+    if timeout_settings is not None and getattr(item, "execution_count", 1) > 1:
+        item.config.hook.pytest_timeout_set_timer(item=item, settings=timeout_settings)
 
     segment: Optional[Segment] = None
     if TestEnvironmentFeatures.TELEMETRY_TRACES_ENABLED in TestEnvironment.get_current().get_features():
@@ -144,7 +147,7 @@ def pytest_runtest_setup(item):
 
     deployment = request.get_database_engine_deployment()
     if DatabaseEngineDeployment.AURORA == deployment or DatabaseEngineDeployment.RDS_MULTI_AZ_CLUSTER == deployment:
-        rds_utility = RdsTestUtility(info.get_region(), info.get_rds_endpoint())
+        rds_utility = RdsTestUtility(info.get_region(), info.get_rds_endpoint(), RDS_API_RETRY_CONFIG)
         rds_utility.wait_until_cluster_has_desired_status(info.get_db_name(), "available")
 
         # Need to ensure that cluster details through API matches topology fetched through SQL
@@ -283,9 +286,7 @@ class _Attempt:
 
 
 def _phase_failed_on_cluster_outage(error: Optional[BaseException]) -> bool:
-    # A failure the test caused by cutting connectivity is not an outage
-    return not ProxyHelper.connectivity_disabled and RdsTestUtility.is_cluster_outage(
-        error, RdsTestUtility.failover_requested)
+    return RdsTestUtility.is_rerun_cause(error, RdsTestUtility.failover_requested, ProxyHelper.connectivity_disabled)
 
 
 def _rerun_after_cluster_outage(error: Optional[BaseException]) -> bool:
@@ -293,7 +294,7 @@ def _rerun_after_cluster_outage(error: Optional[BaseException]) -> bool:
     return not _Attempt.failed_other_than_outage and _phase_failed_on_cluster_outage(error)
 
 
-def _set_timeout_timer(item):
+def _get_attempt_timeout_settings(item):
     timeout_settings = pytest_timeout.get_env_settings(item.config)
     timeout_marker = item.get_closest_marker("timeout")
     if timeout_marker is not None:
@@ -311,8 +312,8 @@ def _set_timeout_timer(item):
             func_only=timeout_marker.kwargs.get("func_only", timeout_settings.func_only))
     # pytest-timeout sets a function-only timer itself at the call. No timeout, or 0, means none.
     if timeout_settings.func_only or not timeout_settings.timeout:
-        return
-    item.config.hook.pytest_timeout_set_timer(item=item, settings=timeout_settings)
+        return None
+    return timeout_settings
 
 
 # trylast makes this the inner wrapper, so the attempt's failures are recorded before
