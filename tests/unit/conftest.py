@@ -12,6 +12,8 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
+import pytest
+
 from aws_advanced_python_wrapper.aio.aurora_connection_tracker import \
     AsyncOpenedConnectionTracker
 from aws_advanced_python_wrapper.aio.minor_plugins import AsyncDeveloperPlugin
@@ -43,3 +45,9 @@ def pytest_runtest_setup(item):
     DatabaseDialectManager.reset_custom_dialect()
     DriverDialectManager.reset_custom_dialect()
     ExceptionManager.reset_custom_handler()
+
+
+@pytest.fixture
+def release_topology_utils_pool():
+    yield
+    services_container.release_thread_pool("AuroraTopologyUtils", wait=True)

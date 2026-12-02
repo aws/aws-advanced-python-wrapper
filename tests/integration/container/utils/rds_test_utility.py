@@ -20,12 +20,12 @@ from typing import (TYPE_CHECKING, Any, ClassVar, Dict, List, Optional, Tuple,
                     cast)
 
 import botocore.exceptions
+from botocore.config import Config
 
+from tests.integration.container.utils.attempt_state import AttemptState
 from tests.integration.container.utils.proxy_helper import ProxyHelper
 
 if TYPE_CHECKING:
-    from botocore.config import Config
-
     from aws_advanced_python_wrapper.pep249 import Connection
     from .test_database_info import TestDatabaseInfo
 
@@ -34,7 +34,7 @@ import re
 import socket
 import timeit
 from datetime import datetime, timedelta, timezone
-from time import perf_counter_ns, sleep
+from time import sleep
 
 import boto3
 import psycopg
@@ -52,7 +52,8 @@ from tests.integration.container.utils.test_timings import (
     CLUSTER_STATUS_TIMEOUT_SEC, FAILOVER_DEADLINE_SEC, FAILOVER_MAX_REISSUES,
     FAILOVER_REISSUE_MIN_REMAINING_SEC, INITIAL_WRITER_POLL_INTERVAL_SEC,
     INITIAL_WRITER_REVERT_WINDOW_SEC, INSTANCE_STATUS_POLL_INTERVAL_SEC,
-    INSTANCE_UP_TIMEOUT_SEC, WRITER_CHANGE_TIMEOUT_SEC,
+    INSTANCE_UP_TIMEOUT_SEC, RDS_API_CALL_TIMEOUT_SEC, RDS_API_MAX_ATTEMPTS,
+    SLOW_FAILOVER_SEC, WRAPPER_FAILOVER_RESERVE_SEC, WRITER_CHANGE_TIMEOUT_SEC,
     WRITER_CHANGED_PROBE_CONNECT_TIMEOUT_SEC,
     WRITER_CHANGED_PROBE_POLL_INTERVAL_SEC)
 from .database_engine import DatabaseEngine
@@ -67,6 +68,7 @@ from .test_instance_info import TestInstanceInfo
 # reruns a test that fails this way once.
 _HELPER_OUTAGE_PATTERNS = (
     re.compile(r"did not finish within"),
+    re.compile(r"No time left for a failover"),
     re.compile(r"did not accept a connection"),
     re.compile(r"did not become available"),
 )
@@ -82,6 +84,10 @@ _CONNECT_TIMEOUT_ERRORS = (MySQLConnectionTimeoutError, psycopg.OperationalError
 # What a connect timeout is raised from. Anything else in the chain, such as an assertion whose cleanup then
 # failed to connect, or a query the test ran, is the test's own failure.
 _CONNECT_TIMEOUT_CAUSES = (OSError, asyncio.TimeoutError, MySQLConnectionTimeoutError, psycopg.errors.ConnectionTimeout)
+# Not given to the failover helper, so a throttled call there cannot use the wrapper's failover time
+RDS_API_RETRY_CONFIG = Config(
+    connect_timeout=RDS_API_CALL_TIMEOUT_SEC, read_timeout=RDS_API_CALL_TIMEOUT_SEC,
+    retries={"mode": "adaptive", "total_max_attempts": RDS_API_MAX_ATTEMPTS})
 
 
 class RdsTestUtility:
@@ -245,6 +251,20 @@ class RdsTestUtility:
         # Every exception the outermost one was raised from or while handling must be part of a connect timeout
         return all(isinstance(exception, _CONNECT_TIMEOUT_CAUSES) for exception in chain[1:])
 
+    @staticmethod
+    def is_rerun_cause(error: Optional[BaseException], after_failover: bool, connectivity_disabled: bool) -> bool:
+        """Tell whether the conftest reruns a test attempt that failed with this error.
+
+        :param error: the exception the test failed with, or None.
+        :param after_failover: whether the test requested a failover before it failed.
+        :param connectivity_disabled: whether the test had cut its own connectivity through the proxy.
+        :return: True for any failure after a failover that took longer than ``SLOW_FAILOVER_SEC``, since the
+            cluster was then slow. Otherwise True for a cluster outage, unless the test cut its own connectivity.
+        """
+        if AttemptState.slow_failover_sec is not None:
+            return True
+        return not connectivity_disabled and RdsTestUtility.is_cluster_outage(error, after_failover)
+
     def get_db_cluster(self, cluster_id: str) -> Any:
         response: Any = self._client.describe_db_clusters(DBClusterIdentifier=cluster_id)
         clusters = response.get("DBClusters")
@@ -261,8 +281,14 @@ class RdsTestUtility:
         if DatabaseEngineDeployment.RDS_MULTI_AZ_CLUSTER == deployment and target_id is not None:
             raise Exception(Messages.get_formatted("RdsTestUtility.FailoverToTargetNotSupported", target_id, deployment))
 
-        start = perf_counter_ns()
-        deadline = timeit.default_timer() + FAILOVER_DEADLINE_SEC
+        start = timeit.default_timer()
+        deadline = start + FAILOVER_DEADLINE_SEC
+        if AttemptState.deadline is not None:
+            attempt_left_sec = AttemptState.deadline - start
+            if attempt_left_sec <= WRAPPER_FAILOVER_RESERVE_SEC:
+                pytest.fail(f"No time left for a failover: the test's timeout leaves {attempt_left_sec:.0f} s, "
+                            f"less than the {WRAPPER_FAILOVER_RESERVE_SEC:.0f} s the wrapper's failover needs")
+            deadline = min(deadline, AttemptState.deadline - WRAPPER_FAILOVER_RESERVE_SEC)
         self._last_connect_error = None
         if cluster_id is None:
             cluster_id = TestEnvironment.get_current().get_info().get_db_name()
@@ -272,39 +298,52 @@ class RdsTestUtility:
 
         database_info = TestEnvironment.get_current().get_database_info()
         cluster_endpoint = database_info.get_cluster_endpoint()
-        initial_cluster_address = socket.gethostbyname(cluster_endpoint)
+        previous_cluster_address = socket.gethostbyname(cluster_endpoint)
 
         self.failover_cluster(cluster_id, target_id, deadline - timeit.default_timer())
+        previous_writer_id = initial_writer_id
         remaining_reissues = FAILOVER_MAX_REISSUES
         while True:
             remaining_sec = deadline - timeit.default_timer()
             if remaining_sec <= 0:
                 # The conftest reruns a test that fails with this message once
-                pytest.fail(f"Failover from {initial_writer_id} did not finish within {FAILOVER_DEADLINE_SEC} s. "
+                pytest.fail(f"Failover from {initial_writer_id} did not finish within {deadline - start:.0f} s. "
                             f"Last connect error: {self._last_connect_error}")
 
-            if self.writer_changed(initial_writer_id, cluster_id, min(WRITER_CHANGE_TIMEOUT_SEC, remaining_sec)):
-                if not self._initial_writer_kept_writer_role(initial_writer_id, deadline):
+            if self.writer_changed(previous_writer_id, cluster_id, min(WRITER_CHANGE_TIMEOUT_SEC, remaining_sec)):
+                if not self._initial_writer_kept_writer_role(previous_writer_id, deadline):
                     if timeit.default_timer() >= deadline:
                         self.logger.warning(
-                            f"Initial writer {initial_writer_id} did not answer as a reader before the failover deadline")
-                    break
+                            f"Writer {previous_writer_id} did not answer as a reader before the failover deadline")
+                    writer_id = self._writer_instead_of_target(cluster_id, target_id, deadline, deadline - start)
+                    if writer_id is None:
+                        break
+                    if remaining_reissues == 0 or deadline - timeit.default_timer() < FAILOVER_REISSUE_MIN_REMAINING_SEC:
+                        pytest.fail(f"Failover to {target_id} did not finish within {deadline - start:.0f} s: "
+                                    f"{writer_id} is the writer")
+                    self.logger.warning(
+                        f"Failover went to {writer_id} instead of {target_id}; requesting a failover to {target_id} again")
+                    previous_writer_id = writer_id
+                    previous_cluster_address = socket.gethostbyname(cluster_endpoint)
             elif DatabaseEngineDeployment.AURORA == deployment:
                 # No new writer yet. If the initial writer doesn't answer, or stops answering as the writer,
                 # a second failover would not help, and on two instances it hands the writer role back.
                 # Check for a new writer again once the initial writer's window can't complete.
-                if self._query_instance_role(initial_writer_id) != HostRole.WRITER:
+                if self._query_instance_role(previous_writer_id) != HostRole.WRITER:
                     continue
                 window_deadline = min(deadline, timeit.default_timer() + 2 * INITIAL_WRITER_REVERT_WINDOW_SEC)
-                if not self._initial_writer_kept_writer_role(initial_writer_id, window_deadline):
+                if not self._initial_writer_kept_writer_role(previous_writer_id, window_deadline):
                     continue
 
-            # The failover did not take, or the initial writer is the writer again: request it again
-            if remaining_reissues == 0 or deadline - timeit.default_timer() < FAILOVER_REISSUE_MIN_REMAINING_SEC:
+            # Failover did not take, hit a non-target instance, or the initial writer is the writer again: request again
+            if remaining_reissues == 0:
                 raise Exception(Messages.get("RdsTestUtility.FailoverRequestNotSuccessful"))
+            if deadline - timeit.default_timer() < FAILOVER_REISSUE_MIN_REMAINING_SEC:
+                pytest.fail(f"Failover from {initial_writer_id} did not finish within {deadline - start:.0f} s: "
+                            f"{previous_writer_id} kept the writer role")
             self.wait_until_cluster_has_desired_status(cluster_id, "available", deadline - timeit.default_timer())
             if (DatabaseEngineDeployment.AURORA == deployment
-                    and self._query_instance_role(initial_writer_id) != HostRole.WRITER):
+                    and self._query_instance_role(previous_writer_id) != HostRole.WRITER):
                 # A failover that was still running has finished while the cluster was busy
                 continue
             remaining_reissues -= 1
@@ -312,14 +351,36 @@ class RdsTestUtility:
 
         # Failover has finished, wait for DNS to be updated so cluster endpoint resolves to the new writer instance.
         cluster_address = socket.gethostbyname(cluster_endpoint)
-        while cluster_address == initial_cluster_address and timeit.default_timer() < deadline:
+        while cluster_address == previous_cluster_address and timeit.default_timer() < deadline:
             sleep(1)
             cluster_address = socket.gethostbyname(cluster_endpoint)
 
-        # wait until all instances except initial writer instance to be available
-        instances = [x.get_instance_id() for x in TestEnvironment.get_current().get_instances() if x.get_instance_id() != initial_writer_id]
+        # The demoted writer may still be restarting, so only the other instances must be up
+        instances = [x.get_instance_id() for x in TestEnvironment.get_current().get_instances() if x.get_instance_id() != previous_writer_id]
         self.make_sure_instances_up(instances, deadline)
-        self.logger.debug("Testing.FinishedFailover", initial_writer_id, str((perf_counter_ns() - start) / 1_000_000))
+        failover_sec = timeit.default_timer() - start
+        if failover_sec > SLOW_FAILOVER_SEC:
+            if AttemptState.slow_failover_sec is None or failover_sec > AttemptState.slow_failover_sec:
+                AttemptState.slow_failover_sec = failover_sec
+            self.logger.warning(f"Failover from {initial_writer_id} took {failover_sec:.0f} s, more than "
+                                f"{SLOW_FAILOVER_SEC:.0f} s, so a failure of this attempt is rerun")
+        self.logger.debug("Testing.FinishedFailover", initial_writer_id, str(failover_sec * 1000))
+
+    def _writer_instead_of_target(
+            self, cluster_id: str, target_id: Optional[str], deadline: float, budget_sec: float) -> Optional[str]:
+        if target_id is None or DatabaseEngineDeployment.AURORA != TestEnvironment.get_current().get_deployment():
+            return None
+        while True:
+            # Aurora can still move the writer elsewhere, for example while the target restarts as a reader
+            writer_id = self.get_cluster_writer_instance_id(cluster_id)
+            if writer_id != target_id and self._query_instance_role(writer_id) == HostRole.WRITER:
+                return writer_id
+            if self._query_instance_role(target_id) == HostRole.WRITER:
+                return None
+            if timeit.default_timer() >= deadline:
+                pytest.fail(f"Failover to {target_id} did not finish within {budget_sec:.0f} s: "
+                            "it does not answer as the writer")
+            sleep(WRITER_CHANGED_PROBE_POLL_INTERVAL_SEC)
 
     def failover_cluster(
             self,

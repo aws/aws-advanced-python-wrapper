@@ -33,7 +33,8 @@ from django.test.utils import setup_test_environment, teardown_test_environment
 
 from aws_advanced_python_wrapper.errors import FailoverSuccessError
 from aws_advanced_python_wrapper.hostinfo import HostRole
-from tests.integration.container.utils.rds_test_utility import RdsTestUtility
+from tests.integration.container.utils.rds_test_utility import (
+    RDS_API_RETRY_CONFIG, RdsTestUtility)
 from ..utils.conditions import (disable_on_features, enable_on_deployments,
                                 enable_on_engines, enable_on_features,
                                 enable_on_num_instances)
@@ -103,7 +104,7 @@ class TestDjangoPlugins:
         env_info = TestEnvironment.get_current().get_info()
         region = env_info.get_region()
 
-        rds_client = client('rds', region_name=region)
+        rds_client = client('rds', region_name=region, config=RDS_API_RETRY_CONFIG)
         if not self.reuse_existing_endpoint:
             instances = env_info.get_database_info().get_instances()
             self._create_endpoint(rds_client, instances[0:1])

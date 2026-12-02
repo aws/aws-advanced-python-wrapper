@@ -840,10 +840,10 @@ class HostMonitor:
                     try:
                         is_writer = self._monitor._topology_utils.get_writer_id_if_connected(
                             connection, self._monitor._plugin_service.driver_dialect) is not None
-                    except Exception:
+                    except Exception as ex:
+                        logger.debug("HostMonitor.WriterCheckFailed", self._host_info.host, ex)
                         self._monitor._close_connection(connection)
                         connection = None
-                        continue
 
                     if is_writer:
                         try:
