@@ -79,6 +79,8 @@ aiomysql = ">=0.2"
 aiohttp = ">=3"
 boto3-stubs = "^1.43.0"
 types_aws_xray_sdk = "^2.13.0"
+ruff = "^0.17.6"
+import-linter = "~2.15"
 # Non-optional in the dev group so the encryption unit tests run without needing
 # to install the `encryption` extra explicitly.
 cryptography = ">=42.0.0"
@@ -90,7 +92,7 @@ types-boto3 = "^1.42.95"
 coverage = "^7.13.5"
 debugpy = "^1.8.20"
 pydevd-pycharm = "^263.7031.30"
-pytest = ">=7.4.4,<10.0.0"
+pytest = ">=8.2,!=8.2.2,<10.0.0"
 pytest-mock = "^3.15.1"
 pytest-html = "^4.2.0"
 pytest-html-merger = ">=0.1.0,<0.1.1"
@@ -105,11 +107,38 @@ opentelemetry-exporter-otlp-proto-grpc = "^1.43.0"
 opentelemetry-sdk-extension-aws = "^2.1.0"
 pytest-timeout = "^2.4.0"
 pytest-repeat = "^0.9.4"
+pytest-rerunfailures = "^16.7"
 greenlet = ">=3"
 
 [tool.isort]
 sections = "FUTURE,STDLIB,THIRDPARTY,FIRSTPARTY,LOCALFOLDER"
 no_lines_before = "LOCALFOLDER"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 150
+extend-exclude = ["docs/examples"]
+
+[tool.ruff.lint]
+select = ["B", "ASYNC", "RUF006", "TID251"]
+ignore = ["B904", "B007", "B008", "B024", "B027", "ASYNC110"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"psycopg".msg = "Shared code is driver-agnostic; add a DriverDialect method instead."
+"mysql".msg = "Shared code is driver-agnostic; add a DriverDialect method instead."
+"aiomysql".msg = "Shared code is driver-agnostic; add an AsyncDriverDialect method instead."
+
+[tool.ruff.lint.per-file-ignores]
+"aws_advanced_python_wrapper/*driver_dialect*.py" = ["TID251"]
+"aws_advanced_python_wrapper/aio/driver_dialect/*" = ["TID251"]
+"aws_advanced_python_wrapper/psycopg.py" = ["TID251"]
+"aws_advanced_python_wrapper/mysql_connector.py" = ["TID251"]
+"aws_advanced_python_wrapper/aio/psycopg.py" = ["TID251"]
+"aws_advanced_python_wrapper/aio/aiomysql.py" = ["TID251"]
+"aws_advanced_python_wrapper/utils/*exception_handler*.py" = ["TID251"]
+"aws_advanced_python_wrapper/sqlalchemy_dialects/*" = ["TID251"]
+"aws_advanced_python_wrapper/django/*" = ["TID251"]
+"tests/**" = ["TID251"]
 
 [build-system]
 requires = ["poetry-core"]

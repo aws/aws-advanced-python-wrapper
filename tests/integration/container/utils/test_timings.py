@@ -60,6 +60,58 @@ CUSTOM_ENDPOINT_INFO_REFRESH_RATE_MS: int = 2_000
 WRITER_CHANGED_PROBE_CONNECT_TIMEOUT_SEC: int = 5
 WRITER_CHANGED_PROBE_POLL_INTERVAL_SEC: float = 2.0
 
+# ───── Failover helper deadline ────────────────────────────────────────
+# ``RdsTestUtility.failover_cluster_and_wait_until_writer_changed`` waits
+# for a new writer, for the initial writer to restart as a reader, for the
+# cluster endpoint's DNS and for the other instances. Every wait shares one
+# deadline, so a cluster that stops answering for minutes fails one test
+# instead of running past pytest's 600 s ``--timeout``, which ends the
+# whole session. This bounds one call to about 420 s (one RDS status read,
+# and one connect attempt for each instance, can run past it); the setup
+# hook's waits are separate. A normal failover takes 20 to 35 s.
+FAILOVER_DEADLINE_SEC: float = 420
+# How long one failover request gets to produce a new writer before the
+# helper checks whether the initial writer is still the writer.
+WRITER_CHANGE_TIMEOUT_SEC: float = 180
+# Aurora can keep the initial writer as the writer, or make it the writer
+# again. The helper then requests the failover again, at most this many times
+# and only while this much of the deadline is left.
+FAILOVER_MAX_REISSUES: int = 2
+FAILOVER_REISSUE_MIN_REMAINING_SEC: float = 120
+# After the failover the initial writer restarts and answers as a reader.
+# If it keeps answering as the writer for this long without a break, it is
+# still, or again, the writer. Before a normal restart it answers as the
+# writer for well under a minute.
+INITIAL_WRITER_REVERT_WINDOW_SEC: float = 60
+INITIAL_WRITER_POLL_INTERVAL_SEC: float = 1
+# How long ``RdsTestUtility`` waits for the cluster to reach a status when
+# no timeout is passed in.
+CLUSTER_STATUS_TIMEOUT_SEC: float = 600
+# How long ``make_sure_instances_up`` waits in all for the instances to
+# reach the RDS status ``available`` and then accept a connection. An
+# earlier deadline from the caller shortens it.
+INSTANCE_UP_TIMEOUT_SEC: float = 300
+# How often ``make_sure_instances_up`` reads the instances' RDS status.
+INSTANCE_STATUS_POLL_INTERVAL_SEC: float = 2
+
+# ───── RDS events on a failed test ────────────────────────────────────
+# When a test fails on an Aurora or Multi-AZ DB cluster, the conftest logs
+# the cluster's and its instances' RDS events from this far back, to show
+# whether RDS restarted or failed over an instance around the failure. It covers one
+# failover helper call plus the test's own work. Each RDS API call gets a
+# short timeout and one attempt, the lookup stops at the first failed call,
+# and it reads no more sources once its budget is spent, so it adds well
+# under a minute to the failed test.
+RDS_EVENTS_LOOKBACK_SEC: float = 900
+RDS_EVENTS_CALL_TIMEOUT_SEC: float = 5
+RDS_EVENTS_BUDGET_SEC: float = 20
+
+# ───── Rerun after a cluster outage ───────────────────────────────────
+# On Aurora and Multi-AZ DB clusters, a test that failed because the
+# cluster stopped accepting connections is run once more after this delay,
+# so the instances can come back first.
+CLUSTER_OUTAGE_RERUN_DELAY_SEC: float = 60
+
 # ───── Long-running failover-during-transaction test ───────────────────
 # ``test_writer_fail_within_transaction_start_transaction`` exercises a
 # rare-but-realistic pathology: a writer instance failing mid-transaction
@@ -70,3 +122,52 @@ WRITER_CHANGED_PROBE_POLL_INTERVAL_SEC: float = 2.0
 # with extra topology-refresh polling, so 900 s is a sensible ceiling
 # that catches genuine hangs without hiding real timeouts.
 FAILOVER_WITHIN_TRANSACTION_PYTEST_TIMEOUT_SEC: int = 900
+
+# ───── Blue/Green switchover tests ─────────────────────────────────────
+# The plugin holds a call it suspends in IN_PROGRESS for at most
+# ``bg_connect_timeout_ms`` (30 s by default) per pass, so a correct call
+# returns within two of those.
+BG_SUSPENDED_CALL_MAX_SEC: float = 60
+# A suspended call waits on the plugin's status in 50 ms steps, which uses
+# far less of its thread's CPU than this.
+BG_SUSPENDED_CALL_MAX_CPU_SEC: float = 1.0
+# The plugin publishes each phase for at least 1.7 s, so the test's status
+# observer sees every phase at this poll rate.
+BG_PLUGIN_STATUS_POLL_SEC: float = 0.02
+# How long a test thread sleeps between two checks of what it waits for.
+BG_WAIT_STEP_SEC: float = 0.5
+# How long the sync test waits for the plugin to give the blue cluster
+# endpoint its SOURCE role before it chooses the probes' host.
+BG_PROBE_HOST_ROLE_WAIT_SEC: float = 20
+# Connect attempts, and the connect timeout of each, for a probe connection.
+# POST lasts 23 to 26 s.
+BG_PROBE_CONNECT_ATTEMPTS: int = 3
+BG_PROBE_CONNECT_TIMEOUT_SEC: int = 10
+# How long the async test waits for its probe to connect. That connection
+# owns the status provider, so the other threads start after it.
+BG_ASYNC_PROBE_CONNECT_WAIT_SEC: float = 30
+# Ends an async probe execute that never returns, past
+# BG_SUSPENDED_CALL_MAX_SEC, so the probe's loop can stop the status provider.
+BG_ASYNC_EXECUTE_TIMEOUT_SEC: float = 75
+# From thread start: the trigger waits for the other threads to be ready,
+# then 30 s, before it requests the switchover.
+BG_SWITCHOVER_REQUEST_WAIT_SEC: float = 150
+# From the request: the plugin published COMPLETED 41 to 45 s after it.
+BG_SWITCHOVER_WAIT_SEC: float = 240
+# From the request: the RDS API reported SWITCHOVER_COMPLETED 68 to 73 s
+# after it.
+BG_API_STATUS_WAIT_SEC: float = 300
+BG_API_STATUS_POLL_INTERVAL_SEC: float = 5
+# How long the main thread waits for the trigger thread after it stopped
+# waiting for the request.
+BG_TRIGGER_JOIN_SEC: float = 5
+# One deadline for every test thread to stop.
+BG_THREAD_JOIN_SEC: float = 20
+# The switchover tests' marker overrides the harness's 600 s ``--timeout``.
+# pytest-timeout's thread method counts the setup hook as well. Worst case:
+# setup + 30 s (async probe connect; the sync role wait is 20 s) + 150 s
+# (latest request) + 300 s (RDS API wait from the request) + 20 s (thread
+# stop) = setup + 500 s, so a run fits when setup takes under 400 s. Setup
+# takes about a minute on a healthy cluster; its own waits allow up to
+# 1500 s (cluster status 600 s, instances 300 s and 300 s, DNS 300 s).
+BG_SWITCHOVER_PYTEST_TIMEOUT_SEC: int = 900

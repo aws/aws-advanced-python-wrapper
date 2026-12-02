@@ -140,7 +140,7 @@ def test_refresh_returns_the_stored_topology_without_querying():
     returned and the monitor is what keeps it fresh."""
     prov = _aurora()
     conn = MagicMock()
-    prov._topology_utils.query_for_topology = AsyncMock(  # type: ignore[method-assign]
+    prov._topology_utils.query_for_topology = AsyncMock(
         side_effect=AssertionError("must not query when topology is stored"))
 
     async def _run():
@@ -211,7 +211,7 @@ def test_a_loop_that_cannot_be_weak_referenced_still_gets_a_token():
         __slots__ = ()
 
     loop = _NoWeakRef()
-    token = loop_token(loop)  # type: ignore[arg-type]
+    token = loop_token(loop)
     assert token == f"id:{id(loop)}"
 
 

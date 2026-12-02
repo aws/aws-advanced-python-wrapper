@@ -24,6 +24,8 @@ import gc
 import weakref
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
 from aws_advanced_python_wrapper.aio import topology_store
 from aws_advanced_python_wrapper.aio.cluster_topology_monitor import \
     AsyncClusterTopologyMonitor
@@ -69,7 +71,7 @@ def test_stop_on_a_closed_loop_does_not_raise() -> None:
         loop.close()
 
     # A waiter is parked on the stop event, and the loop is gone.
-    assert monitor._stop_event._waiters  # type: ignore[attr-defined]
+    assert monitor._stop_event._waiters
     monitor.stop()  # must not raise
 
 
@@ -91,6 +93,32 @@ def test_the_monitor_does_not_keep_its_event_loop_alive() -> None:
     del loop
     gc.collect()
     assert ref() is None, "the monitor is still holding its event loop"
+
+
+@pytest.mark.parametrize("from_another_thread", [False, True])
+def test_a_scheduled_task_is_kept_until_it_finishes(from_another_thread: bool) -> None:
+    async def _body() -> None:
+        monitor = _monitor()
+        await _start_and_park(monitor)
+        started = asyncio.Event()
+
+        async def scheduled_work() -> None:
+            started.set()
+            await asyncio.get_running_loop().create_future()
+
+        if from_another_thread:
+            assert await asyncio.to_thread(monitor._schedule, scheduled_work()) is True
+        else:
+            assert monitor._schedule(scheduled_work()) is True
+        await started.wait()
+        gc.collect()
+        pending = [task for task in asyncio.all_tasks() if getattr(task.get_coro(), "__name__", None) == "scheduled_work"]
+        assert len(pending) == 1
+        pending[0].cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
+        await monitor.aclose()
+
+    asyncio.run(_body())
 
 
 def test_a_reset_discards_a_publication_that_began_before_it() -> None:

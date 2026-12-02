@@ -138,8 +138,7 @@ class TestBasicConnectivityAsync:
                     connect_params=conn_utils.get_proxy_connect_params(),
                     **dict(props))
 
-                # Should not be here since proxy is blocking db connectivity
-                assert False
+                pytest.fail("Should not be here since proxy is blocking db connectivity")
 
             except Exception:
                 # That is expected exception. Test pass.

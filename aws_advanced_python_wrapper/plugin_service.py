@@ -81,7 +81,7 @@ from aws_advanced_python_wrapper.gdb_read_write_splitting_plugin import \
 from aws_advanced_python_wrapper.host_availability import HostAvailability
 from aws_advanced_python_wrapper.host_list_provider import (
     ConnectionStringHostListProvider, HostListProvider,
-    HostListProviderService, StaticHostListProvider)
+    HostListProviderService)
 from aws_advanced_python_wrapper.host_monitoring_plugin import \
     HostMonitoringPluginFactory
 from aws_advanced_python_wrapper.host_monitoring_v2_plugin import \
@@ -775,9 +775,6 @@ class PluginServiceImpl(PluginService, HostListProviderService, CanReleaseResour
             raise e
         except Exception as e:
             raise AwsWrapperError(Messages.get("PluginServiceImpl.ErrorIdentifyConnection")) from e
-
-    def is_static_host_list_provider(self) -> bool:
-        return self._host_list_provider is StaticHostListProvider
 
     def is_network_exception(self, error: Optional[Exception] = None, sql_state: Optional[str] = None) -> bool:
         return self._exception_manager.is_network_exception(

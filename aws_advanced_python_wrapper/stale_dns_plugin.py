@@ -141,7 +141,7 @@ class StaleDnsHelper:
             return
 
         writer_changes = changes.get(self._writer_host_info.url, None)
-        if writer_changes is not None and HostEvent.CONVERTED_TO_READER in writer_changes:
+        if writer_changes is not None and (HostEvent.CONVERTED_TO_READER in writer_changes or HostEvent.HOST_DELETED in writer_changes):
             logger.debug("StaleDnsHelper.Reset")
             self._writer_host_info = None
             self._writer_host_address = None
@@ -197,9 +197,6 @@ class StaleDnsPlugin(Plugin):
         self._host_list_provider_service = host_list_provider_service
 
         init_host_provider_func()
-
-        if self._host_list_provider_service.is_static_host_list_provider():
-            raise Exception(Messages.get_formatted("StaleDnsPlugin.RequireDynamicProvider"))
 
     def notify_host_list_changed(self, changes: Dict[str, Set[HostEvent]]):
         self._stale_dns_helper.notify_host_list_changed(changes)

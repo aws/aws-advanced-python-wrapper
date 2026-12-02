@@ -197,7 +197,7 @@ def test_connect_expired_token_in_cache(mocker, mock_plugin_service, mock_sessio
 
     mock_func.side_effect = Exception("generic exception")
     target_plugin: IamAuthPlugin = IamAuthPlugin(mock_plugin_service)
-    with pytest.raises(Exception):
+    with pytest.raises(Exception, match="generic exception"):
         target_plugin.connect(
             target_driver_func=mocker.MagicMock(),
             driver_dialect=mock_dialect,

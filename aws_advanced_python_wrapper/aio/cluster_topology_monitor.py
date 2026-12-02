@@ -48,7 +48,7 @@ import time
 import weakref
 from time import perf_counter_ns
 from typing import (TYPE_CHECKING, Any, Awaitable, Callable, Dict, Optional,
-                    Set, Tuple)
+                    Set, Tuple, Union)
 
 from aws_advanced_python_wrapper.aio import topology_store
 from aws_advanced_python_wrapper.hostinfo import HostRole
@@ -56,6 +56,8 @@ from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
 
 if TYPE_CHECKING:
+    from concurrent.futures import Future
+
     from aws_advanced_python_wrapper.aio.plugin_service import \
         AsyncPluginService
     from aws_advanced_python_wrapper.aio.topology_store import TopologyKey
@@ -127,6 +129,7 @@ class AsyncClusterTopologyMonitor:
         self._probe_host = probe_host
 
         self._task: Optional[asyncio.Task[None]] = None
+        self._scheduled: Set[Union[asyncio.Task[None], Future[None]]] = set()
         self._stop_event = asyncio.Event()
         self._last_known_writer: Optional[str] = None
         self._high_refresh_until_ns: int = 0
@@ -809,16 +812,20 @@ class AsyncClusterTopologyMonitor:
             return False
         try:
             if loop is asyncio.get_running_loop():
-                loop.create_task(coro)  # type: ignore[arg-type]
+                self._keep_until_done(loop.create_task(coro))  # type: ignore[arg-type]
                 return True
         except RuntimeError:
             pass
         try:
-            asyncio.run_coroutine_threadsafe(coro, loop)  # type: ignore[arg-type]
+            self._keep_until_done(asyncio.run_coroutine_threadsafe(coro, loop))  # type: ignore[arg-type]
             return True
         except RuntimeError:
             coro.close()  # type: ignore[attr-defined]
             return False
+
+    def _keep_until_done(self, work: Union[asyncio.Task[None], Future[None]]) -> None:
+        self._scheduled.add(work)
+        work.add_done_callback(self._scheduled.discard)
 
     async def _reset(self) -> None:
         """Drop everything tied to the pre-switchover cluster.

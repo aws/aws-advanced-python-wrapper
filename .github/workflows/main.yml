@@ -66,5 +66,9 @@ jobs:
         run: poetry run flake8 .
       - name: Run isort - dependency import sorting check
         run: poetry run isort --check-only .
+      - name: Run ruff - bug patterns
+        run: poetry run ruff check .
+      - name: Run import-linter - layer contracts
+        run: poetry run lint-imports
       - name: Run unit tests
         run: poetry run pytest ./tests/unit -Werror

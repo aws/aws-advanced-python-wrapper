@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta
-from time import sleep
 from typing import TYPE_CHECKING, List
 
 import pytest
@@ -154,7 +153,7 @@ class TestAutoScalingAsync:
 
                 stop_time = datetime.now() + timedelta(minutes=5)
                 while datetime.now() <= stop_time and len(rds_utils.get_instance_ids()) != original_cluster_size:
-                    sleep(5)
+                    await asyncio.sleep(5)
 
                 if len(rds_utils.get_instance_ids()) != original_cluster_size:
                     pytest.fail("The deleted instance is still in the cluster topology")

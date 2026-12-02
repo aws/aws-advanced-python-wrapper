@@ -511,7 +511,7 @@ def test_secrets_manager_wraps_botocore_fetch_errors():
             {"Error": {"Code": "ResourceNotFoundException", "Message": "nope"}},
             "GetSecretValue")
 
-    plugin._fetch_secret_blocking = _boom  # type: ignore[assignment]
+    plugin._fetch_secret_blocking = _boom
 
     host = HostInfo(host="h", port=5432)
     with pytest.raises(AwsWrapperError):

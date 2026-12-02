@@ -123,7 +123,7 @@ def test_cache_get_returns_copy_not_reference() -> None:
     hosts = [HostInfo("r1", 5432, role=HostRole.WRITER)]
     AsyncLimitlessRouterCache.put("c", hosts)
     result = AsyncLimitlessRouterCache.get("c")
-    result.append(HostInfo("r2", 5432))  # type: ignore[arg-type]
+    result.append(HostInfo("r2", 5432))
     # Mutating the result must not affect the cached copy.
     assert len(AsyncLimitlessRouterCache.get("c")) == 1
 
@@ -353,7 +353,7 @@ def test_monitor_probe_props_strip_prefix_and_force_no_wait() -> None:
     assert "limitless-router-monitor-connect_timeout" not in m._properties
     # ...and WAIT_FOR_ROUTER_INFO is forced False so the probe never
     # re-triggers router discovery.
-    assert WrapperProperties.WAIT_FOR_ROUTER_INFO.get(m._properties) is False
+    assert m._properties.get(WrapperProperties.WAIT_FOR_ROUTER_INFO.name) is False
 
 
 def test_monitor_refresh_swallows_probe_failures() -> None:

@@ -381,7 +381,7 @@ def sort_factories_by_weight(
             last_weight = w
 
     return [f for _, f in sorted(
-        zip(effective, factories), key=lambda pair: pair[0])]
+        zip(effective, factories, strict=False), key=lambda pair: pair[0])]
 
 
 def build_async_plugins(

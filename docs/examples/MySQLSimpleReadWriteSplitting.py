@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple, Union
 if TYPE_CHECKING:
     from aws_advanced_python_wrapper.pep249 import Connection
 
-import mysql.connector  # type: ignore
+import mysql.connector
 
 from aws_advanced_python_wrapper import AwsWrapperConnection, release_resources
 from aws_advanced_python_wrapper.errors import (

@@ -292,7 +292,7 @@ class TestPerformanceAsync:
 
         if conn is None:
             pytest.fail(f"Unable to connect to {connect_params}")
-        return conn  # type: ignore[return-value]
+        return conn
 
     def _stop_network_thread(self, test_environment: TestEnvironment, sleep_delay_seconds: int,
                              downtime: AtomicInt) -> None:

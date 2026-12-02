@@ -162,7 +162,7 @@ class AwsWrapperMySQLAiomysqlAsyncDialect(
         return bool(getattr(wrapper, "read_only", False))
 
     @classmethod
-    def import_dbapi(cls) -> Any:  # type: ignore[override]
+    def import_dbapi(cls) -> Any:
         # Parent's return type hint is SA's AsyncAdapt_aiomysql_dbapi class
         # specifically; ours is a shim-compatible duck-type. Use Any to
         # avoid variance grief with mypy.
