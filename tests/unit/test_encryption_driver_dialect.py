@@ -41,7 +41,7 @@ def dialect():
 
 def test_encryption_driver_dialect_is_abstract():
     with pytest.raises(TypeError, match="abstract"):
-        EncryptionDriverDialect()  # type: ignore[abstract]
+        EncryptionDriverDialect()
 
 
 def test_analyzable_sql_bytes_runs_unanalyzed(dialect, mocker):

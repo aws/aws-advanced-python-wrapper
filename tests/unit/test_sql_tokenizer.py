@@ -265,7 +265,7 @@ class TestLexing:
 
     def test_type_error_for_non_str(self):
         with pytest.raises(TypeError):
-            tokenize(b"SELECT 1", PG, NONE)  # type: ignore[arg-type]
+            tokenize(b"SELECT 1", PG, NONE)
 
     @pytest.mark.parametrize("dialect, sql, names", [
         (PG, 'UPDATE "My""T" SET a = %s -- t2', [("UPDATE", False), ("SET", False), ("a", False), ('My"T', True)]),

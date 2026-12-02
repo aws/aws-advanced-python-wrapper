@@ -245,7 +245,7 @@ def test_finalizer_stop_fails_keys_still_wiped(clock):
             raise RuntimeError("cannot stop")
 
     with pytest.raises(RuntimeError):
-        DataKeyCache._release(cache._entries, cache._lock, BrokenStop(), [None])  # type: ignore[arg-type]
+        DataKeyCache._release(cache._entries, cache._lock, BrokenStop(), [None])
     assert stored == bytearray(4)
 
 
@@ -294,7 +294,7 @@ def test_finalizer_holds_cleanup_thread():
     try:
         assert cache._cleanup_thread is not None
         assert cache._thread_holder == [cache._cleanup_thread]
-        assert any(arg is cache._thread_holder for arg in cache._finalizer.peek()[2])  # type: ignore[index]
+        assert any(arg is cache._thread_holder for arg in cache._finalizer.peek()[2])
     finally:
         cache.close()
 

@@ -15,7 +15,7 @@
 from __future__ import annotations
 
 from typing import (TYPE_CHECKING, Any, Callable, Iterator, List, Optional,
-                    Type, TypeVar, Union)
+                    Type, TypeVar, Union, cast)
 
 from aws_advanced_python_wrapper.plugin_service import (
     PluginManager, PluginServiceImpl, PluginServiceManagerContainer)
@@ -486,7 +486,7 @@ class AwsWrapperCursor(Cursor):
         # other driver cursor gives it with fetchone.
         target = self.target_cursor
         rows = iter(target)
-        if rows is not target:
+        if cast("object", rows) is not target:
             row = self._plugin_manager.execute(target, DbApiMethod.CURSOR_NEXT, lambda: target.fetchone())
             if row is None:
                 raise StopIteration

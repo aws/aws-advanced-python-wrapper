@@ -218,7 +218,7 @@ class TestAllowList:
 
     def test_direct_construction_normalizes_too(self):
         config = EncryptionConfig(
-            kms_region="us-east-1", allowed_master_key_arns=f"{ARN}, ",  # type: ignore[arg-type]
+            kms_region="us-east-1", allowed_master_key_arns=f"{ARN}, ",
             kms_endpoint=None, metadata_schema="encrypt", metadata_cache_enabled=True,
             metadata_cache_expiration_sec=3600.0, metadata_cache_refresh_interval_sec=300.0, data_key_cache_enabled=True,
             data_key_cache_max_size=1000, data_key_cache_expiration_sec=300.0, key_management_max_retries=3,

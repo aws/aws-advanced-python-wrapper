@@ -1222,7 +1222,7 @@ class TestApi:
         a = analyze("SELECT * FROM t WHERE a = %s", PG, P)
         assert analyze("SELECT * FROM t WHERE a = %s", PG, [2]) is a
         with pytest.raises(AttributeError):
-            a.writes = True  # type: ignore[misc]
+            a.writes = True
 
     def test_cache_is_per_dialect_and_style(self):
         sql = "SELECT * FROM t WHERE a = %s"
@@ -1248,11 +1248,11 @@ class TestApi:
     def test_nested_results_are_frozen(self):
         a = analyze("INSERT INTO users (ssn) VALUES (%s)", PG, P)
         with pytest.raises(dataclasses.FrozenInstanceError):
-            a.assignments[0].column = ColumnRef("x")  # type: ignore[misc]
+            a.assignments[0].column = ColumnRef("x")
         with pytest.raises(dataclasses.FrozenInstanceError):
-            a.assignments[0].column.table = "x"  # type: ignore[misc]
+            a.assignments[0].column.table = "x"
         with pytest.raises(dataclasses.FrozenInstanceError):
-            a.placeholders[0].key = 5  # type: ignore[misc]
+            a.placeholders[0].key = 5
 
     def test_recursion_error_is_not_cached(self, monkeypatch):
         # How deep sqlglot can recurse depends on the caller's stack, so a
@@ -1288,7 +1288,7 @@ class TestApi:
 
     def test_type_error_for_non_str(self):
         with pytest.raises(TypeError):
-            analyze(b"SELECT 1", PG)  # type: ignore[arg-type]
+            analyze(b"SELECT 1", PG)
 
     @pytest.mark.parametrize("dialect, sql, params", [
         (MYSQL, "CALL p(%s)", P),

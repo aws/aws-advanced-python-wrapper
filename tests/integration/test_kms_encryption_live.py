@@ -480,7 +480,7 @@ class _Verifier:
     def check(self, name: str, expected: List[Any]) -> None:
         stored = self.stored(name)
         assert len(stored) == len(expected)
-        for value, want in zip(stored, expected):
+        for value, want in zip(stored, expected, strict=False):
             if want is None:
                 assert value is None
                 continue

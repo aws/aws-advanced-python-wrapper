@@ -146,7 +146,7 @@ def fetch_rows(dialect: DriverDialect, conn: Connection, sql: str, params: Seque
             return []
         names = [_lower(d[0]) for d in cursor.description]
         rows = cast("List[Any]", dialect.execute(DbApiMethod.CURSOR_FETCHALL.method_name, lambda: cursor.fetchall(), conn=conn))
-    return [{_lower(k): v for k, v in row.items()} if isinstance(row, Mapping) else dict(zip(names, row))
+    return [{_lower(k): v for k, v in row.items()} if isinstance(row, Mapping) else dict(zip(names, row, strict=False))
             for row in rows]
 
 

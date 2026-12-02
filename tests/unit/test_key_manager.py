@@ -145,7 +145,7 @@ def no_filters(mocker):
         lg.filters = [f for f in lg.filters if not isinstance(f, OUR_FILTERS)]
     mocker.patch.object(km_module, "_filters_installed", False)
     yield
-    for lg, filters in zip(loggers, saved):
+    for lg, filters in zip(loggers, saved, strict=False):
         lg.filters = filters
 
 
@@ -499,7 +499,7 @@ class TestGenerateAndCreate:
                 raise EndpointConnectionError(endpoint_url="https://kms")
             return {"KeyMetadata": {"KeyId": "k", "Arn": ARN}}
 
-        client.create_key = create_key  # type: ignore[method-assign]
+        client.create_key = create_key
         assert km.create_master_key("d") == ARN
         assert len(calls) == 2
 
@@ -517,7 +517,7 @@ class TestGenerateAndCreate:
                 raise ConnectTimeoutError(endpoint_url="https://kms")
             return {"KeyMetadata": {"KeyId": "k", "Arn": ARN}}
 
-        client.create_key = create_key  # type: ignore[method-assign]
+        client.create_key = create_key
         assert km.create_master_key("d") == ARN
         assert len(calls) == 2
 
@@ -619,7 +619,7 @@ class TestKeyStorage:
             def fetchone(self):
                 return {"id": 42}
 
-        db.cursor = lambda: DictCursor(db)  # type: ignore[method-assign]
+        db.cursor = lambda: DictCursor(db)
         db.result = (["id"], [])
         assert manager(kms[0], db).store_key_metadata(self._key()).id == 42
 
@@ -886,7 +886,7 @@ class TestBotocoreLogFilters:
             KeyManager.create_kms_client(_session(), config(kms_endpoint=UNREACHABLE))
             after = {name: _state(name) for name in LOGGERS}
         finally:
-            for lg, (level, propagate) in zip(loggers, saved):
+            for lg, (level, propagate) in zip(loggers, saved, strict=False):
                 lg.setLevel(level)
                 lg.propagate = propagate
         added = {}

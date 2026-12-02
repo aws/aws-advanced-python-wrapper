@@ -482,7 +482,7 @@ def _without_insert_column_qualifiers(text: str) -> Optional[str]:
 def _may_write(tokens: TokenizedSql) -> bool:
     # Keywords only: what a statement that could not be read may be doing.
     words = tokens.keywords
-    for leading, copies_query in zip(tokens.leading_words, tokens.copy_queries):
+    for leading, copies_query in zip(tokens.leading_words, tokens.copy_queries, strict=False):
         if leading in _WRITE_LEADING:
             return True
         if leading in ("WITH", "EXPLAIN", "PREPARE", "COPY") and words & _WRITE_WORDS:
@@ -779,7 +779,7 @@ class _Walker:
             if row_alias.columns:
                 # AS new(c1, c2) renames the inserted columns by position.
                 renamed = {}
-                for alias_column, column in zip(row_alias.columns, columns or ()):
+                for alias_column, column in zip(row_alias.columns, columns or (), strict=False):
                     if column is not None:
                         renamed[self._key(alias_column)] = self._dialect.metadata_key(column)
             same_row[self._key(row_alias.this)] = renamed
@@ -866,7 +866,7 @@ class _Walker:
                         continue
                     self._unbound.append(ColumnRef(name, table_of(self._fold(column.args.get("table")))))
                 return
-            pairs = list(zip(target.expressions, values))
+            pairs = list(zip(target.expressions, values, strict=False))
         else:
             pairs = [(target, value)]
         for column, v in pairs:

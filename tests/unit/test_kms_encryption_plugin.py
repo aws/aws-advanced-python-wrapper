@@ -537,7 +537,7 @@ def test_chain_order_payloads_after_plaintext_before(env, recorders):
     assert many == snapshot
     sent = [args for _, args, _ in raw.calls]
     assert [args for _, args, _ in after.seen] == sent
-    assert all(a[1] is b[1] for (_, a, _), b in zip(after.seen, sent))
+    assert all(a[1] is b[1] for (_, a, _), b in zip(after.seen, sent, strict=False))
     assert type(sent[0][1]) is tuple
     assert sent[0][1] is not one
     assert [EncryptionService.decrypt(sent[0][1][0], DATA_KEY, HMAC_KEY)] == list(one)
@@ -721,7 +721,7 @@ def test_plain_columns_known_only_at_fetch_are_returned_as_given(plugin, env, re
     raw.arriving = ([("name",)], list(rows))
     read_back = _read_rows(cur, read, 2)
     assert read_back == rows
-    assert all(got is given for got, given in zip(read_back, rows))
+    assert all(got is given for got, given in zip(read_back, rows, strict=False))
     assert env.keys.return_value.decrypt_data_key.call_count == 0
 
 
@@ -2216,7 +2216,7 @@ def test_unsafe_comparison_refused(mocker, env, dialect, sql, as_list):
     if as_list:
         params: Any = (secrets,)
     elif names:
-        params = dict(zip(names, secrets))
+        params = dict(zip(names, secrets, strict=False))
     else:
         params = tuple(secrets)
     _refused_as_unsafe(mocker, env, dialect, sql, params, secrets)
@@ -2584,7 +2584,7 @@ def test_mysql_binary_prefix_goes_before_encrypted_placeholders(mocker, env, met
     sent_sql, sent = args if form == "positional" else (kwargs["operation"], kwargs[slot])
     assert sent_sql == "INSERT INTO users (name, ssn, dob) VALUES (%s, _binary %s, _binary %s)"
     assert sets == snapshot
-    for row, sent_row in zip(sets, sent if method == "executemany" else [sent]):
+    for row, sent_row in zip(sets, sent if method == "executemany" else [sent], strict=False):
         assert sent_row[0] == "test-name"
         assert [EncryptionService.decrypt(v, DATA_KEY, HMAC_KEY) for v in sent_row[1:]] == list(row[1:])
 

@@ -118,7 +118,7 @@ def config(**overrides):
                   key_management_retry_backoff_base_sec=0.1, audit_logging_enabled=False,
                   return_unverified_data=False)
     values.update(overrides)
-    return EncryptionConfig(**values)  # type: ignore[arg-type]
+    return EncryptionConfig(**values)
 
 
 def test_joined_query_left_joins_on_integer_id():
@@ -295,7 +295,7 @@ def test_load_failure_chains_no_driver_error(caplog):
         stop.set()
         return original()
 
-    mm.refresh = refresh_once  # type: ignore[method-assign]
+    mm.refresh = refresh_once
     with caplog.at_level(logging.WARNING, logger=module.__name__):
         MetadataManager._refresh_loop(weakref.ref(mm), stop, 0)
     warnings = [r.getMessage() for r in caplog.records if r.name == module.__name__ and r.levelno == logging.WARNING]
@@ -349,7 +349,7 @@ def test_background_refresh_thread_runs_and_stops(managers):
             refreshed.set()
         return n
 
-    mm.refresh = counting_refresh  # type: ignore[method-assign]
+    mm.refresh = counting_refresh
     mm.start()
     thread = mm._refresh_thread
     assert thread is not None
@@ -669,7 +669,7 @@ def test_non_text_names_uncached_lookup_raises():
     db = FakeDb([row("users", 7)])
     mm = MetadataManager(db, PG, PG, config(metadata_cache_enabled=False))
     with pytest.raises(MetadataError, match="column_name"):
-        mm.column_config("users", 7)  # type: ignore[arg-type]
+        mm.column_config("users", 7)
 
 
 def test_column_config_without_name_returns_none():

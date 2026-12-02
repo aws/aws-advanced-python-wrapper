@@ -543,7 +543,7 @@ def _copy_option_rewrites(sql: str, words: List[Tuple[str, int, int]], bounds: L
     for begin, end in bounds:
         if _first_word(words[begin:end]) != "COPY":
             continue
-        for (word, _, _), (_, start, _) in zip(words[begin:end - 1], words[begin + 1:end]):
+        for (word, _, _), (_, start, _) in zip(words[begin:end - 1], words[begin + 1:end], strict=False):
             if word in ("STDIN", "STDOUT") and sql[start] == "(":
                 edits.append((start, start, "WITH "))
     return edits

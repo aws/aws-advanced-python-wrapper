@@ -912,7 +912,7 @@ class PluginCallContext:
         :return: True when each positional argument and each keyword value is the context's own object (compared
             with ``is``).
         """
-        return (len(self.args) == len(args) and all(a is b for a, b in zip(self.args, args))
+        return (len(self.args) == len(args) and all(a is b for a, b in zip(self.args, args, strict=False))
                 and self.kwargs.keys() == kwargs.keys() and all(self.kwargs[k] is v for k, v in kwargs.items()))
 
 

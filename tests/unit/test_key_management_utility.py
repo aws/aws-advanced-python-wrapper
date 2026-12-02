@@ -925,7 +925,7 @@ def test_pg_statements_pin_built_in_equals_operator(conn):
 
 
 def test_columns_using_key_with_dict_rows(conn):
-    conn.rows = [{"table_name": "users", "column_name": "ssn"}]  # type: ignore[list-item]
+    conn.rows = [{"table_name": "users", "column_name": "ssn"}]
     u, _ = utility(conn)
     assert u.columns_using_key(3) == ["users.ssn"]
 
