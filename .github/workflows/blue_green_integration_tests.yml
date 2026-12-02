@@ -1,18 +1,8 @@
 name: Blue/Green Integration Tests
 
 on:
+  # The push trigger is in blue_green_integration_tests_codebuild.yml, which runs these tests on CodeBuild runners.
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - '**/*.md'
-      - '**/*.jpg'
-      - '**/README.txt'
-      - '**/LICENSE.txt'
-      - 'docs/**'
-      - 'ISSUE_TEMPLATE/**'
-      - '**/remove-old-artifacts.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

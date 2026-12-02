@@ -2,9 +2,21 @@ name: Integration Tests (CodeBuild)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - '**/*.jpg'
+      - '**/README.txt'
+      - '**/LICENSE.txt'
+      - 'docs/**'
+      - 'ISSUE_TEMPLATE/**'
+      - '**/remove-old-artifacts.yml'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Shared with the other CodeBuild workflow: jobs share outbound IPs, and each run's last job revokes their database rules.
+  group: rds-integration-tests-codebuild
   cancel-in-progress: false
 
 permissions:
