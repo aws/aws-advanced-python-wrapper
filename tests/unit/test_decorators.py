@@ -274,7 +274,7 @@ def test_queue_bound_expiry_race_starts_then_drains(monkeypatch):
                     time.sleep(0.1)
                 return False
 
-            future.cancel = cancel_starts_then_fails  # type: ignore[method-assign]
+            future.cancel = cancel_starts_then_fails
             return future
 
     hold = threading.Event()
