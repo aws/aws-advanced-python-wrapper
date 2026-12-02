@@ -2420,8 +2420,9 @@ and replaces it with the current writer.
 - **In the default list:** yes.
 - **Use with:** Aurora writer and reader cluster endpoints, custom
   cluster endpoints, and the Global Database writer endpoint.
-- With an instance endpoint the only valid setting is `none`, so the
-  plugin does not substitute or verify.
+- With an instance endpoint the only valid `endpoint_substitution_role`
+  is `none`, so the plugin does not substitute. It verifies the role only
+  when `verify_opened_connection_type` is set.
 
 **Parameters:**
 
@@ -2431,9 +2432,9 @@ and replaces it with the current writer.
 | `reader_initial_connection_host_selector_strategy` | `random` | Deprecated. Read only when `initial_connection_host_selector_strategy` is not set at all. |
 | `endpoint_substitution_role` | (derived) | `writer`, `reader` or `none`. When unset: `writer` for writer cluster and global writer endpoints, `reader` for reader cluster endpoints, `none` for everything else. |
 | `verify_opened_connection_type` | (derived) | `writer`, `reader` or `none`. When unset it follows the same rule as `endpoint_substitution_role`. Invalid values raise `InvalidPropertyValue`. |
-| `inactive_cluster_writer_endpoint_substitution_role` | `writer` | Global Database: whether to replace the writer endpoint of a cluster that is not currently primary. `writer` or `none`. |
-| `verify_inactive_cluster_writer_endpoint_connection_type` | `writer` | Global Database: whether to verify a connection opened through that endpoint is a writer. `writer` or `none`. |
-| `open_connection_retry_timeout_ms` | `30000` | Maximum time in milliseconds for connection retries. |
+| `inactive_cluster_writer_endpoint_substitution_role` | `writer` | Global Database: whether to replace the writer endpoint of a cluster that is not currently primary. `writer` or `none`. Also decides any writer cluster endpoint while the topology is not known yet, such as the first connection a process opens. |
+| `verify_inactive_cluster_writer_endpoint_connection_type` | `writer`, or `none` when unset and `inactive_cluster_writer_endpoint_substitution_role` is `none` | Global Database: whether to verify a connection opened through that endpoint is a writer. `writer` or `none`. |
+| `open_connection_retry_timeout_ms` | `30000` | Maximum time in milliseconds for connection retries. `0` makes one attempt with no retries. |
 | `open_connection_retry_interval_ms` | `1000` | Wait in milliseconds between retries. |
 | `wait_for_initial_topology_ms` | `0` | When above 0, wait up to this long for the topology before the first connection, so the strategy can spread concurrent and pool-prefill connections across instances instead of sending all of them to the one host DNS returns. `0` turns the wait off. |
 | `gdb_accessible_regions` | (all regions) | Skip hosts outside these regions. Sync only in 3.1.0. |
@@ -2448,16 +2449,20 @@ an error:
 | Reader cluster | `reader`, `none` | `reader`, `none` |
 | Custom cluster | `reader`, `none` | `reader`, `none` |
 | Instance | `none` only | `writer`, `reader` or `none` (not restricted) |
+| RDS Proxy or Limitless shard group | `none` only | `writer`, `reader` or `none` (not restricted) |
 
 `endpoint_substitution_role=any` is accepted for a custom cluster
 endpoint but raises an unsupported-strategy error at connect in 3.1.0.
 Use `reader` or `none`.
 
-**Behavior to tell the user about:** a network error while connecting
-is retried until `open_connection_retry_timeout_ms` runs out, and then
-the plugin raises `AwsWrapperError`. So when the database is down, a
-connect call can take up to 30 seconds with the defaults before it
-fails. A login error is not retried. When a reader is requested but the
+**Behavior to tell the user about:** for writer, reader and global
+writer cluster endpoints, a network error while connecting is retried
+until `open_connection_retry_timeout_ms` runs out, and then the plugin
+raises `AwsWrapperError` naming the last failure. So when the database
+is down, a connect call can take up to 30 seconds with the defaults
+before it fails. When the plugin has nothing to substitute and no role
+to verify (instance endpoints, RDS Proxy, custom cluster endpoints by
+default), it connects once and raises the driver's error. A login error is not retried. When a reader is requested but the
 cluster is without readers, the plugin returns the writer connection, as
 the reader cluster endpoint would.
 
