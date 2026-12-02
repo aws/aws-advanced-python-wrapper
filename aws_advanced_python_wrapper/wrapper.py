@@ -398,7 +398,7 @@ class AwsWrapperCursor(Cursor):
 
     def callproc(self, *args: Any, **kwargs: Any):
         return self._plugin_manager.execute(self.target_cursor, DbApiMethod.CURSOR_CALLPROC,
-                                            lambda: self.target_cursor.callproc(**kwargs), *args, **kwargs)
+                                            lambda: self.target_cursor.callproc(*args, **kwargs), *args, **kwargs)
 
     def execute(
             self,
@@ -421,6 +421,36 @@ class AwsWrapperCursor(Cursor):
         self._plugin_manager.execute(self.target_cursor, DbApiMethod.CURSOR_EXECUTEMANY,
                                      lambda *a, **kw: self.target_cursor.executemany(*a, **kw),
                                      *args, **kwargs)
+
+    def copy(self, *args: Any, **kwargs: Any) -> Any:
+        # psycopg's copy() returns a context manager, which sends nothing before it is entered.
+        return self._plugin_manager.execute(self.target_cursor, DbApiMethod.CURSOR_COPY,
+                                            lambda: self.target_cursor.copy(*args, **kwargs),  # type: ignore[attr-defined]
+                                            *args, **kwargs)
+
+    # psycopg's stream(), results() and set_result(), and mysql-connector's fetchsets() and stored_results(). As with
+    # copy(), the plugins wrap only the call that returns the generator or cursor; reads from it go to the driver.
+    def stream(self, *args: Any, **kwargs: Any) -> Any:
+        return self._plugin_manager.execute(self.target_cursor, DbApiMethod.CURSOR_STREAM,
+                                            lambda: self.target_cursor.stream(*args, **kwargs),  # type: ignore[attr-defined]
+                                            *args, **kwargs)
+
+    def results(self) -> Any:
+        return self._plugin_manager.execute(self.target_cursor, DbApiMethod.CURSOR_RESULTS,
+                                            lambda: self.target_cursor.results())  # type: ignore[attr-defined]
+
+    def set_result(self, index: int) -> Any:
+        return self._plugin_manager.execute(self.target_cursor, DbApiMethod.CURSOR_SET_RESULT,
+                                            lambda: self.target_cursor.set_result(index),  # type: ignore[attr-defined]
+                                            index)
+
+    def fetchsets(self) -> Any:
+        return self._plugin_manager.execute(self.target_cursor, DbApiMethod.CURSOR_FETCHSETS,
+                                            lambda: self.target_cursor.fetchsets())  # type: ignore[attr-defined]
+
+    def stored_results(self) -> Any:
+        return self._plugin_manager.execute(self.target_cursor, DbApiMethod.CURSOR_STORED_RESULTS,
+                                            lambda: self.target_cursor.stored_results())  # type: ignore[attr-defined]
 
     def nextset(self) -> bool:
         return self._plugin_manager.execute(self.target_cursor, DbApiMethod.CURSOR_NEXTSET,
