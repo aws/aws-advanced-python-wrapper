@@ -639,8 +639,17 @@ public class AuroraTestUtility {
    * @param waitForCompletion if true, wait for cluster completely deleted
    */
   public void deleteAuroraCluster(String identifier, boolean waitForCompletion) {
+    if (StringUtils.isNullOrEmpty(identifier)) {
+      LOGGER.warning("Skipped deleting an Aurora cluster: no identifier.");
+      return;
+    }
     DBCluster dbCluster = getDBCluster(identifier);
     if (dbCluster == null) {
+      return;
+    }
+    if (!identifier.equalsIgnoreCase(dbCluster.dbClusterIdentifier())) {
+      LOGGER.warning("Skipped deleting Aurora cluster " + identifier
+          + ": the lookup returned cluster " + dbCluster.dbClusterIdentifier() + ".");
       return;
     }
     List<DBClusterMember> members = dbCluster.dbClusterMembers();
@@ -705,6 +714,10 @@ public class AuroraTestUtility {
    * @param waitForCompletion if true, wait for cluster completely deleted
    */
   public void deleteMultiAzCluster(String identifier, boolean waitForCompletion) {
+    if (StringUtils.isNullOrEmpty(identifier)) {
+      LOGGER.warning("Skipped deleting a Multi-AZ cluster: no identifier.");
+      return;
+    }
     // Tear down cluster
     int remainingAttempts = 5;
     while (--remainingAttempts > 0) {
@@ -742,6 +755,10 @@ public class AuroraTestUtility {
   }
 
   public void deleteMultiAzInstance(final String identifier, boolean waitForCompletion) {
+    if (StringUtils.isNullOrEmpty(identifier)) {
+      LOGGER.warning("Skipped deleting a Multi-AZ instance: no identifier.");
+      return;
+    }
     // Tear down MultiAz Instance
     int remainingAttempts = 5;
     while (--remainingAttempts > 0) {
@@ -1313,6 +1330,10 @@ public class AuroraTestUtility {
   }
 
   public void deleteBlueGreenDeployment(String blueGreenId, boolean waitForCompletion) {
+    if (StringUtils.isNullOrEmpty(blueGreenId)) {
+      LOGGER.warning("Skipped deleting a Blue/Green deployment: no identifier.");
+      return;
+    }
 
     if (!doesBlueGreenDeploymentExist(blueGreenId)) {
       return;
