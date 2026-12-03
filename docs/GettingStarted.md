@@ -41,7 +41,7 @@ pip install aiomysql   # MySQL async
 Some features pull in additional packages when used with the asyncio API:
 
 - The async Federated Authentication and Okta Authentication plugins use [aiohttp](https://docs.aiohttp.org/) for their HTTP flows: `pip install aiohttp`.
-- Async SQLAlchemy (`create_async_engine`) requires SQLAlchemy's asyncio support, which includes `greenlet`: `pip install "sqlalchemy[asyncio]"`.
+- Async SQLAlchemy (`create_async_engine`) requires SQLAlchemy's asyncio support, which includes `greenlet`: `pip install "sqlalchemy[asyncio]>=2.0.49,<2.1"`. SQLAlchemy 2.1 is not supported yet.
 
 ### Asyncio on Windows
 
