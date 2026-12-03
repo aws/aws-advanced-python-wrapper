@@ -39,12 +39,15 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -53,14 +56,23 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.awscore.retry.AwsRetryStrategy;
+import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.waiters.WaiterResponse;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.retries.api.RetryStrategy;
 import software.amazon.awssdk.services.ec2.Ec2Client;
+import software.amazon.awssdk.services.ec2.model.DescribeSecurityGroupRulesRequest;
+import software.amazon.awssdk.services.ec2.model.DescribeSecurityGroupRulesResponse;
+import software.amazon.awssdk.services.ec2.model.DescribeSecurityGroupsRequest;
 import software.amazon.awssdk.services.ec2.model.DescribeSecurityGroupsResponse;
 import software.amazon.awssdk.services.ec2.model.Ec2Exception;
 import software.amazon.awssdk.services.ec2.model.IpPermission;
 import software.amazon.awssdk.services.ec2.model.IpRange;
+import software.amazon.awssdk.services.ec2.model.RevokeSecurityGroupIngressRequest;
+import software.amazon.awssdk.services.ec2.model.SecurityGroup;
+import software.amazon.awssdk.services.ec2.model.SecurityGroupRule;
 import software.amazon.awssdk.services.rds.RdsClient;
 import software.amazon.awssdk.services.rds.RdsClientBuilder;
 import software.amazon.awssdk.services.rds.model.ApplyMethod;
@@ -74,8 +86,10 @@ import software.amazon.awssdk.services.rds.model.CreateDbClusterRequest;
 import software.amazon.awssdk.services.rds.model.CreateDbInstanceRequest;
 import software.amazon.awssdk.services.rds.model.DBCluster;
 import software.amazon.awssdk.services.rds.model.DBClusterMember;
+import software.amazon.awssdk.services.rds.model.DBClusterParameterGroup;
 import software.amazon.awssdk.services.rds.model.DBEngineVersion;
 import software.amazon.awssdk.services.rds.model.DBInstance;
+import software.amazon.awssdk.services.rds.model.DBParameterGroup;
 import software.amazon.awssdk.services.rds.model.DbClusterNotFoundException;
 import software.amazon.awssdk.services.rds.model.DbInstanceNotFoundException;
 import software.amazon.awssdk.services.rds.model.DeleteBlueGreenDeploymentRequest;
@@ -85,15 +99,19 @@ import software.amazon.awssdk.services.rds.model.DeleteDbClusterResponse;
 import software.amazon.awssdk.services.rds.model.DeleteDbInstanceRequest;
 import software.amazon.awssdk.services.rds.model.DeleteDbInstanceResponse;
 import software.amazon.awssdk.services.rds.model.DescribeBlueGreenDeploymentsResponse;
+import software.amazon.awssdk.services.rds.model.DescribeDbClusterParameterGroupsResponse;
 import software.amazon.awssdk.services.rds.model.DescribeDbClustersRequest;
 import software.amazon.awssdk.services.rds.model.DescribeDbClustersResponse;
 import software.amazon.awssdk.services.rds.model.DescribeDbEngineVersionsRequest;
 import software.amazon.awssdk.services.rds.model.DescribeDbEngineVersionsResponse;
 import software.amazon.awssdk.services.rds.model.DescribeDbInstancesRequest;
 import software.amazon.awssdk.services.rds.model.DescribeDbInstancesResponse;
+import software.amazon.awssdk.services.rds.model.DescribeDbParameterGroupsResponse;
 import software.amazon.awssdk.services.rds.model.Filter;
 import software.amazon.awssdk.services.rds.model.InvalidDbClusterStateException;
 import software.amazon.awssdk.services.rds.model.InvalidDbInstanceStateException;
+import software.amazon.awssdk.services.rds.model.ListTagsForResourceRequest;
+import software.amazon.awssdk.services.rds.model.ListTagsForResourceResponse;
 import software.amazon.awssdk.services.rds.model.ModifyDbClusterParameterGroupRequest;
 import software.amazon.awssdk.services.rds.model.ModifyDbClusterParameterGroupResponse;
 import software.amazon.awssdk.services.rds.model.Parameter;
@@ -104,6 +122,7 @@ import software.amazon.awssdk.services.rds.model.PromoteReadReplicaResponse;
 import software.amazon.awssdk.services.rds.model.RdsException;
 import software.amazon.awssdk.services.rds.model.Tag;
 import software.amazon.awssdk.services.rds.waiters.RdsWaiter;
+import software.amazon.awssdk.utils.builder.SdkBuilder;
 
 /**
  * Provides useful functions for RDS integration testing. To use this functionality the following environment variables
@@ -114,10 +133,13 @@ public class AuroraTestUtility {
   private static final Logger LOGGER = Logger.getLogger(AuroraTestUtility.class.getName());
   private static final String DUPLICATE_IP_ERROR_CODE = "InvalidPermission.Duplicate";
   private static final String DEFAULT_SECURITY_GROUP = "default";
+  private static final int[] TEST_DATABASE_PORTS = {3306, 5432};
   private static final String DEFAULT_STORAGE_TYPE = "gp3";
   private static final int DEFAULT_IOPS = 64000;
   private static final int DEFAULT_ALLOCATED_STORAGE = 400;
   private static final int MULTI_AZ_SIZE = 3;
+  private static final int RDS_API_MAX_RETRY_ATTEMPTS = 13;
+  private static final long CLEANUP_AGE_HOURS = 12;
 
   private final RdsClient rdsClient;
   private final Ec2Client ec2Client;
@@ -144,9 +166,16 @@ public class AuroraTestUtility {
    * @param credentialsProvider The AWS credential provider to use to initialize the RdsClient and Ec2Client.
    */
   public AuroraTestUtility(Region region, String rdsEndpoint, AwsCredentialsProvider credentialsProvider) {
+    // Parallel test jobs in one account hit "Rate exceeded" on the RDS and EC2 APIs, which would
+    // otherwise fail the environment build.
+    final ClientOverrideConfiguration overrideConfiguration = ClientOverrideConfiguration.builder()
+        .retryStrategy(buildThrottlingResilientRetryStrategy())
+        .build();
+
     final RdsClientBuilder rdsClientBuilder = RdsClient.builder()
         .region(region)
-        .credentialsProvider(credentialsProvider);
+        .credentialsProvider(credentialsProvider)
+        .overrideConfiguration(overrideConfiguration);
 
     if (!StringUtils.isNullOrEmpty(rdsEndpoint)) {
       try {
@@ -160,6 +189,14 @@ public class AuroraTestUtility {
     ec2Client = Ec2Client.builder()
         .region(region)
         .credentialsProvider(credentialsProvider)
+        .overrideConfiguration(overrideConfiguration)
+        .build();
+  }
+
+  private static RetryStrategy buildThrottlingResilientRetryStrategy() {
+    return AwsRetryStrategy.adaptiveRetryStrategy()
+        .toBuilder()
+        .maxAttempts(RDS_API_MAX_RETRY_ATTEMPTS)
         .build();
   }
 
@@ -451,6 +488,7 @@ public class AuroraTestUtility {
                 .dbClusterParameterGroupName(groupName)
                 .description("Test custom cluster parameter group for BGD.")
                 .dbParameterGroupFamily(this.getAuroraParameterGroupFamily(engine, engineVersion))
+                .tags(this.getTag())
                 .build());
 
     if (!response.sdkHttpResponse().isSuccessful()) {
@@ -526,43 +564,27 @@ public class AuroraTestUtility {
       return;
     }
 
-    if (ipExists(ipAddress)) {
-      return;
-    }
-
-    try {
-      IpRange ipRange = IpRange.builder()
-          .cidrIp(ipAddress + "/32")
-          .description("Test run at " + Instant.now())
-          .build();
-      IpPermission ipPermission = IpPermission.builder()
-          .ipRanges(ipRange)
-          .ipProtocol("-1") // All protocols
-          .fromPort(0) // For all ports
-          .toPort(65535)
-          .build();
-      ec2Client.authorizeSecurityGroupIngress(
-          (builder) -> builder.groupName(DEFAULT_SECURITY_GROUP).ipPermissions(ipPermission));
-    } catch (Ec2Exception exception) {
-      if (!DUPLICATE_IP_ERROR_CODE.equalsIgnoreCase(exception.awsErrorDetails().errorCode())) {
-        throw exception;
+    final String description = "Test run at " + Instant.now();
+    for (int port : TEST_DATABASE_PORTS) {
+      try {
+        IpRange ipRange = IpRange.builder()
+            .cidrIp(ipAddress + "/32")
+            .description(description)
+            .build();
+        IpPermission ipPermission = IpPermission.builder()
+            .ipRanges(ipRange)
+            .ipProtocol("tcp")
+            .fromPort(port)
+            .toPort(port)
+            .build();
+        ec2Client.authorizeSecurityGroupIngress(
+            (builder) -> builder.groupName(DEFAULT_SECURITY_GROUP).ipPermissions(ipPermission));
+      } catch (Ec2Exception exception) {
+        if (!DUPLICATE_IP_ERROR_CODE.equalsIgnoreCase(exception.awsErrorDetails().errorCode())) {
+          throw exception;
+        }
       }
     }
-  }
-
-  private boolean ipExists(String ipAddress) {
-    final DescribeSecurityGroupsResponse response =
-        ec2Client.describeSecurityGroups(
-            (builder) ->
-                builder
-                    .groupNames(DEFAULT_SECURITY_GROUP)
-                    .filters(
-                        software.amazon.awssdk.services.ec2.model.Filter.builder()
-                            .name("ip-permission.cidr")
-                            .values(ipAddress + "/32")
-                            .build()));
-
-    return response != null && !response.securityGroups().isEmpty();
   }
 
   /**
@@ -574,17 +596,19 @@ public class AuroraTestUtility {
     if (StringUtils.isNullOrEmpty(ipAddress)) {
       return;
     }
-    try {
-      ec2Client.revokeSecurityGroupIngress(
-          (builder) ->
-              builder
-                  .groupName(DEFAULT_SECURITY_GROUP)
-                  .cidrIp(ipAddress + "/32")
-                  .ipProtocol("-1") // All protocols
-                  .fromPort(0) // For all ports
-                  .toPort(65535));
-    } catch (Ec2Exception exception) {
-      // Ignore
+    for (int port : TEST_DATABASE_PORTS) {
+      try {
+        ec2Client.revokeSecurityGroupIngress(
+            (builder) ->
+                builder
+                    .groupName(DEFAULT_SECURITY_GROUP)
+                    .cidrIp(ipAddress + "/32")
+                    .ipProtocol("tcp")
+                    .fromPort(port)
+                    .toPort(port));
+      } catch (Ec2Exception exception) {
+        // Best effort: the rule may already be gone or the call may lack permission.
+      }
     }
   }
 
@@ -615,8 +639,17 @@ public class AuroraTestUtility {
    * @param waitForCompletion if true, wait for cluster completely deleted
    */
   public void deleteAuroraCluster(String identifier, boolean waitForCompletion) {
+    if (StringUtils.isNullOrEmpty(identifier)) {
+      LOGGER.warning("Skipped deleting an Aurora cluster: no identifier.");
+      return;
+    }
     DBCluster dbCluster = getDBCluster(identifier);
     if (dbCluster == null) {
+      return;
+    }
+    if (!identifier.equalsIgnoreCase(dbCluster.dbClusterIdentifier())) {
+      LOGGER.warning("Skipped deleting Aurora cluster " + identifier
+          + ": the lookup returned cluster " + dbCluster.dbClusterIdentifier() + ".");
       return;
     }
     List<DBClusterMember> members = dbCluster.dbClusterMembers();
@@ -681,6 +714,10 @@ public class AuroraTestUtility {
    * @param waitForCompletion if true, wait for cluster completely deleted
    */
   public void deleteMultiAzCluster(String identifier, boolean waitForCompletion) {
+    if (StringUtils.isNullOrEmpty(identifier)) {
+      LOGGER.warning("Skipped deleting a Multi-AZ cluster: no identifier.");
+      return;
+    }
     // Tear down cluster
     int remainingAttempts = 5;
     while (--remainingAttempts > 0) {
@@ -718,6 +755,10 @@ public class AuroraTestUtility {
   }
 
   public void deleteMultiAzInstance(final String identifier, boolean waitForCompletion) {
+    if (StringUtils.isNullOrEmpty(identifier)) {
+      LOGGER.warning("Skipped deleting a Multi-AZ instance: no identifier.");
+      return;
+    }
     // Tear down MultiAz Instance
     int remainingAttempts = 5;
     while (--remainingAttempts > 0) {
@@ -1289,6 +1330,10 @@ public class AuroraTestUtility {
   }
 
   public void deleteBlueGreenDeployment(String blueGreenId, boolean waitForCompletion) {
+    if (StringUtils.isNullOrEmpty(blueGreenId)) {
+      LOGGER.warning("Skipped deleting a Blue/Green deployment: no identifier.");
+      return;
+    }
 
     if (!doesBlueGreenDeploymentExist(blueGreenId)) {
       return;
@@ -1326,6 +1371,350 @@ public class AuroraTestUtility {
             "Unable to delete Blue/Green Deployment after waiting for 120 minutes");
       }
     }
+  }
+
+  public void testClustersCleanUp(boolean dryRun) {
+    try {
+      int staleCount = 0;
+      DescribeDbClustersResponse describeDbClustersResponse = rdsClient.describeDBClusters();
+      for (DBCluster dbCluster : describeDbClustersResponse.dbClusters()) {
+        if (!dbCluster.dbClusterIdentifier().startsWith("test-")) {
+          continue;
+        }
+        if (!"available".equalsIgnoreCase(dbCluster.status())
+            && !"rebooting".equalsIgnoreCase(dbCluster.status())) {
+          continue;
+        }
+        if (dbCluster.clusterCreateTime().plus(CLEANUP_AGE_HOURS, ChronoUnit.HOURS).isAfter(Instant.now())) {
+          continue;
+        }
+
+        if (dbCluster.engine().startsWith("aurora-")) {
+          if (dbCluster.dbClusterMembers().isEmpty()) {
+            staleCount++;
+            if (dryRun) {
+              LOGGER.info("Sweep dry run: would delete cluster " + dbCluster.dbClusterIdentifier());
+              continue;
+            }
+            LOGGER.finest("Deleting cluster " + dbCluster.dbClusterIdentifier());
+            try {
+              rdsClient.deleteDBCluster(builder -> builder
+                  .dbClusterIdentifier(dbCluster.dbClusterIdentifier())
+                  .skipFinalSnapshot(true)
+                  .build());
+            } catch (Exception ex) {
+              LOGGER.warning(ex.getMessage());
+            }
+          } else {
+            for (DBClusterMember dbClusterMember : dbCluster.dbClusterMembers()) {
+              if (!dbClusterMember.dbInstanceIdentifier().startsWith("test-")) {
+                continue;
+              }
+              staleCount++;
+              if (dryRun) {
+                LOGGER.info("Sweep dry run: would delete instance " + dbClusterMember.dbInstanceIdentifier());
+                continue;
+              }
+              LOGGER.finest("Deleting instance " + dbClusterMember.dbInstanceIdentifier());
+              try {
+                rdsClient.deleteDBInstance(builder -> builder
+                    .dbInstanceIdentifier(dbClusterMember.dbInstanceIdentifier())
+                    .skipFinalSnapshot(true)
+                    .build());
+              } catch (Exception ex) {
+                LOGGER.warning(ex.getMessage());
+              }
+            }
+          }
+        } else {
+          staleCount++;
+          if (dryRun) {
+            LOGGER.info("Sweep dry run: would delete cluster " + dbCluster.dbClusterIdentifier());
+            continue;
+          }
+          LOGGER.finest("Deleting cluster " + dbCluster.dbClusterIdentifier());
+          try {
+            rdsClient.deleteDBCluster(builder -> builder
+                .dbClusterIdentifier(dbCluster.dbClusterIdentifier())
+                .skipFinalSnapshot(true)
+                .build());
+          } catch (Exception ex) {
+            LOGGER.warning(ex.getMessage());
+          }
+        }
+      }
+      LOGGER.info("Sweep summary: cluster stale=" + staleCount + " dryRun=" + dryRun);
+    } catch (Exception ex) {
+      LOGGER.warning(ex.getMessage());
+    }
+  }
+
+  public void testBlueGreenDeploymentsCleanUp(boolean dryRun) {
+    try {
+      int staleCount = 0;
+      DescribeBlueGreenDeploymentsResponse response = rdsClient.describeBlueGreenDeployments(SdkBuilder::build);
+      for (BlueGreenDeployment bgd : response.blueGreenDeployments()) {
+        if (!bgd.blueGreenDeploymentName().startsWith("bgd-test-")) {
+          continue;
+        }
+        if (!"available".equalsIgnoreCase(bgd.status())
+            && !"switchover_completed".equalsIgnoreCase(bgd.status())
+            && !"invalid_configuration".equalsIgnoreCase(bgd.status())) {
+          continue;
+        }
+        if (bgd.createTime() != null
+            && bgd.createTime().plus(CLEANUP_AGE_HOURS, ChronoUnit.HOURS).isAfter(Instant.now())) {
+          continue;
+        }
+
+        staleCount++;
+        if (dryRun) {
+          LOGGER.info("Sweep dry run: would delete blue-green-deployment " + bgd.blueGreenDeploymentName()
+              + " (" + bgd.blueGreenDeploymentIdentifier() + ")");
+          continue;
+        }
+        LOGGER.finest("Deleting blue/green deployment " + bgd.blueGreenDeploymentName());
+        try {
+          rdsClient.deleteBlueGreenDeployment(
+              DeleteBlueGreenDeploymentRequest.builder()
+                  .blueGreenDeploymentIdentifier(bgd.blueGreenDeploymentIdentifier())
+                  .build());
+        } catch (Exception ex) {
+          LOGGER.warning(ex.getMessage());
+        }
+      }
+      LOGGER.info("Sweep summary: blue-green-deployment stale=" + staleCount + " dryRun=" + dryRun);
+    } catch (Exception ex) {
+      LOGGER.warning(ex.getMessage());
+    }
+  }
+
+  public void testInstancesCleanUp(boolean dryRun) {
+    try {
+      int staleCount = 0;
+      DescribeDbInstancesResponse describeDbInstancesResponse = rdsClient.describeDBInstances();
+      for (DBInstance dbInstance : describeDbInstancesResponse.dbInstances()) {
+        if (!dbInstance.dbInstanceIdentifier().startsWith("test-")) {
+          continue;
+        }
+        if (!"available".equalsIgnoreCase(dbInstance.dbInstanceStatus())) {
+          continue;
+        }
+        if (dbInstance.instanceCreateTime() != null
+            && dbInstance.instanceCreateTime().plus(CLEANUP_AGE_HOURS, ChronoUnit.HOURS).isAfter(Instant.now())) {
+          continue;
+        }
+
+        staleCount++;
+        if (dryRun) {
+          LOGGER.info("Sweep dry run: would delete instance " + dbInstance.dbInstanceIdentifier());
+          continue;
+        }
+        LOGGER.finest("Deleting instance " + dbInstance.dbInstanceIdentifier());
+        try {
+          rdsClient.deleteDBInstance(builder -> builder
+              .dbInstanceIdentifier(dbInstance.dbInstanceIdentifier())
+              .skipFinalSnapshot(true)
+              .build());
+        } catch (Exception ex) {
+          LOGGER.warning(ex.getMessage());
+        }
+      }
+      LOGGER.info("Sweep summary: instance stale=" + staleCount + " dryRun=" + dryRun);
+    } catch (Exception ex) {
+      LOGGER.warning(ex.getMessage());
+    }
+  }
+
+  public void securityGroupRulesCleanUp(boolean dryRun) {
+    try {
+      int staleCount = 0;
+      DescribeSecurityGroupsResponse groupResponse = ec2Client.describeSecurityGroups(
+          DescribeSecurityGroupsRequest.builder().groupNames(DEFAULT_SECURITY_GROUP).build());
+
+      if (groupResponse.securityGroups().isEmpty()) {
+        return;
+      }
+
+      SecurityGroup defaultSecurityGroup = groupResponse.securityGroups().get(0);
+
+      final software.amazon.awssdk.services.ec2.model.Filter groupIdFilter =
+          software.amazon.awssdk.services.ec2.model.Filter.builder()
+              .name("group-id")
+              .values(defaultSecurityGroup.groupId())
+              .build();
+      DescribeSecurityGroupRulesResponse rulesResponse = ec2Client.describeSecurityGroupRules(
+          DescribeSecurityGroupRulesRequest.builder().filters(groupIdFilter).build());
+
+      for (SecurityGroupRule rule : rulesResponse.securityGroupRules()) {
+        if (!rule.isEgress() && rule.description() != null && rule.description().startsWith("Test run at ")) {
+          try {
+            String instantStr = rule.description().replaceAll("Test run at ", "");
+            Instant createdAt = Instant.parse(instantStr);
+            if (createdAt.plus(CLEANUP_AGE_HOURS, ChronoUnit.HOURS).isAfter(Instant.now())) {
+              continue;
+            }
+
+            staleCount++;
+            if (dryRun) {
+              LOGGER.info("Sweep dry run: would delete security-group-rule " + rule.securityGroupRuleId()
+                  + " (" + rule.description() + ")");
+              continue;
+            }
+            LOGGER.finest("Deleting security group rule: " + rule.securityGroupRuleId());
+            try {
+              ec2Client.revokeSecurityGroupIngress(
+                  RevokeSecurityGroupIngressRequest.builder()
+                      .groupId(rule.groupId())
+                      .securityGroupRuleIds(rule.securityGroupRuleId())
+                      .build());
+            } catch (Exception ex) {
+              LOGGER.warning("Error deleting security group rule: " + ex.getMessage());
+            }
+
+          } catch (Exception ex) {
+            LOGGER.warning(ex.getMessage());
+          }
+        }
+      }
+      LOGGER.info("Sweep summary: security-group-rule stale=" + staleCount + " dryRun=" + dryRun);
+    } catch (Exception ex) {
+      LOGGER.warning(ex.getMessage());
+    }
+  }
+
+  public void testClusterParameterGroupsCleanUp(boolean dryRun) {
+    try {
+      int staleCount = 0;
+      Set<String> inUseParameterGroups = ConcurrentHashMap.newKeySet();
+      try {
+        DescribeDbClustersResponse describeDbClustersResponse = rdsClient.describeDBClusters();
+        for (DBCluster dbCluster : describeDbClustersResponse.dbClusters()) {
+          if (dbCluster.dbClusterParameterGroup() != null) {
+            inUseParameterGroups.add(dbCluster.dbClusterParameterGroup());
+          }
+        }
+      } catch (Exception ex) {
+        // Without the in-use list every group looks unused.
+        LOGGER.warning("Error listing clusters for parameter group cleanup, skipping it: " + ex.getMessage());
+        return;
+      }
+
+      DescribeDbClusterParameterGroupsResponse response = rdsClient.describeDBClusterParameterGroups();
+      for (DBClusterParameterGroup paramGroup : response.dbClusterParameterGroups()) {
+        if (!paramGroup.dbClusterParameterGroupName().startsWith("test-")) {
+          continue;
+        }
+        if (inUseParameterGroups.contains(paramGroup.dbClusterParameterGroupName())) {
+          continue;
+        }
+        if (isRecentlyCreated(
+            paramGroup.dbClusterParameterGroupArn(), paramGroup.dbClusterParameterGroupName())) {
+          continue;
+        }
+
+        staleCount++;
+        if (dryRun) {
+          LOGGER.info("Sweep dry run: would delete cluster-parameter-group "
+              + paramGroup.dbClusterParameterGroupName());
+          continue;
+        }
+        LOGGER.finest("Deleting cluster parameter group " + paramGroup.dbClusterParameterGroupName());
+        try {
+          rdsClient.deleteDBClusterParameterGroup(builder -> builder
+              .dbClusterParameterGroupName(paramGroup.dbClusterParameterGroupName())
+              .build());
+        } catch (Exception ex) {
+          LOGGER.warning(ex.getMessage());
+        }
+      }
+      LOGGER.info("Sweep summary: cluster-parameter-group stale=" + staleCount + " dryRun=" + dryRun);
+    } catch (Exception ex) {
+      LOGGER.warning(ex.getMessage());
+    }
+  }
+
+  public void testDbParameterGroupsCleanUp(boolean dryRun) {
+    try {
+      int staleCount = 0;
+      Set<String> inUseParameterGroups = ConcurrentHashMap.newKeySet();
+      try {
+        DescribeDbInstancesResponse describeDbInstancesResponse = rdsClient.describeDBInstances();
+        for (DBInstance dbInstance : describeDbInstancesResponse.dbInstances()) {
+          dbInstance.dbParameterGroups().forEach(group -> inUseParameterGroups.add(group.dbParameterGroupName()));
+        }
+      } catch (Exception ex) {
+        // Without the in-use list every group looks unused.
+        LOGGER.warning("Error listing instances for parameter group cleanup, skipping it: " + ex.getMessage());
+        return;
+      }
+
+      DescribeDbParameterGroupsResponse response = rdsClient.describeDBParameterGroups();
+      for (DBParameterGroup paramGroup : response.dbParameterGroups()) {
+        if (!paramGroup.dbParameterGroupName().startsWith("test-")) {
+          continue;
+        }
+        if (inUseParameterGroups.contains(paramGroup.dbParameterGroupName())) {
+          continue;
+        }
+        if (isRecentlyCreated(paramGroup.dbParameterGroupArn(), paramGroup.dbParameterGroupName())) {
+          continue;
+        }
+
+        staleCount++;
+        if (dryRun) {
+          LOGGER.info("Sweep dry run: would delete db-parameter-group " + paramGroup.dbParameterGroupName());
+          continue;
+        }
+        LOGGER.finest("Deleting DB parameter group " + paramGroup.dbParameterGroupName());
+        try {
+          rdsClient.deleteDBParameterGroup(builder -> builder
+              .dbParameterGroupName(paramGroup.dbParameterGroupName())
+              .build());
+        } catch (Exception ex) {
+          LOGGER.warning(ex.getMessage());
+        }
+      }
+      LOGGER.info("Sweep summary: db-parameter-group stale=" + staleCount + " dryRun=" + dryRun);
+    } catch (Exception ex) {
+      LOGGER.warning(ex.getMessage());
+    }
+  }
+
+  // A group whose age is unknown is kept: deleting a live group fails a test run, and a leftover
+  // only costs quota.
+  private boolean isRecentlyCreated(final @Nullable String resourceArn, final String resourceName) {
+    if (resourceArn == null) {
+      return true;
+    }
+    try {
+      ListTagsForResourceResponse tagsResponse = rdsClient.listTagsForResource(
+          ListTagsForResourceRequest.builder()
+              .resourceName(resourceArn)
+              .build());
+      String createdValue = null;
+      for (Tag tag : tagsResponse.tagList()) {
+        if ("created".equals(tag.key())) {
+          createdValue = tag.value();
+          break;
+        }
+      }
+      if (createdValue != null) {
+        try {
+          // US English reads PST and PDT as Los Angeles time, the zone getTag() writes.
+          ZonedDateTime createdTime = ZonedDateTime.parse(
+              createdValue, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss zzz", Locale.US));
+          return createdTime.toInstant()
+              .plus(CLEANUP_AGE_HOURS, ChronoUnit.HOURS)
+              .isAfter(Instant.now());
+        } catch (Exception parseEx) {
+          LOGGER.finest("Could not parse 'created' tag for " + resourceName + ": " + parseEx.getMessage());
+        }
+      }
+    } catch (Exception tagEx) {
+      LOGGER.finest("Could not read tags for " + resourceName + ": " + tagEx.getMessage());
+    }
+    return true;
   }
 
   private Tag getTag() {
