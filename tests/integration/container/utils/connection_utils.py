@@ -76,6 +76,9 @@ class ConnectionUtils:
         # explicitly. Only applies to PG (mysql uses different param keys).
         if user is not None and user == self.iam_user and "dbname" in params:
             params["sslmode"] = "require"
+        if user == self.iam_user:
+            # The iam plugin builds its own aiomysql TLS context; keep that path under test.
+            params.pop("ssl", None)
         return params
 
     @property
