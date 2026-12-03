@@ -4622,4 +4622,4 @@ encryption = ["cryptography", "sqlglot"]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.10.0"
-content-hash = "4e1baf46a2db5efc526ef39031bb861db959116cb2f8124f40b222ff39d39b67"
+content-hash = "2df3e498568c61e2e00a55f26034e058b2f241490e2cef2be74437d3d2c46480"
