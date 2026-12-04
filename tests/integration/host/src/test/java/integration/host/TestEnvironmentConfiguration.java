@@ -95,6 +95,8 @@ public class TestEnvironmentConfiguration {
   public String rdsDbRegion = System.getenv("RDS_DB_REGION");
 
   public boolean reuseRdsDb = Boolean.parseBoolean(System.getenv("REUSE_RDS_DB"));
+  public boolean skipIpAuthorization = Boolean.parseBoolean(System.getenv("SKIP_IP_AUTHORIZATION"));
+  public boolean sweepDryRun = !"false".equalsIgnoreCase(System.getenv("SWEEP_DRY_RUN"));
   public String rdsDbName = System.getenv("RDS_DB_NAME"); // "cluster-mysql", "instance-name", "cluster-multi-az-name"
   public String rdsDbDomain =
       System.getenv("RDS_DB_DOMAIN"); // "XYZ.us-west-2.rds.amazonaws.com"

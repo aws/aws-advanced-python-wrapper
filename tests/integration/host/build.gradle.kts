@@ -46,6 +46,8 @@ tasks.test {
     filter.excludeTestsMatching("integration.*")
 }
 
+val usingEcrImages = System.getenv("TEST_CONTAINER_REGISTRY")?.trim().equals("ecr", ignoreCase = true)
+
 tasks.withType<Test> {
     useJUnitPlatform()
     outputs.upToDateWhen { false }
@@ -72,6 +74,13 @@ tasks.withType<Test> {
         if (key.startsWith("exclude-")) {
             systemProperty(key, v.toString())
         }
+    }
+
+    // Ryuk has no ECR Public image, and the Testcontainers startup check pulls alpine from Docker Hub,
+    // so both would still hit the Docker Hub pull limit that the ECR images avoid.
+    if (usingEcrImages) {
+        if (System.getenv("TESTCONTAINERS_RYUK_DISABLED") == null) environment("TESTCONTAINERS_RYUK_DISABLED", "true")
+        if (System.getenv("TESTCONTAINERS_CHECKS_DISABLE") == null) environment("TESTCONTAINERS_CHECKS_DISABLE", "true")
     }
 }
 
