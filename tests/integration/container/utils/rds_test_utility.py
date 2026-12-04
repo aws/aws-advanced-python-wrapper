@@ -42,6 +42,7 @@ import psycopg.errors
 import pytest
 from mysql.connector.errors import \
     ConnectionTimeoutError as MySQLConnectionTimeoutError
+from mysql.connector.errors import InterfaceError as MySQLInterfaceError
 
 from aws_advanced_python_wrapper.driver_info import DriverInfo
 from aws_advanced_python_wrapper.errors import UnsupportedOperationError
@@ -85,6 +86,13 @@ _CONNECT_TIMEOUT_ERRORS = (MySQLConnectionTimeoutError, psycopg.OperationalError
 # What a connect timeout is raised from. Anything else in the chain, such as an assertion whose cleanup then
 # failed to connect, or a query the test ran, is the test's own failure.
 _CONNECT_TIMEOUT_CAUSES = (OSError, asyncio.TimeoutError, MySQLConnectionTimeoutError, psycopg.errors.ConnectionTimeout)
+# Driver texts for a resolver failure. The quoted host must belong to the test cluster,
+# so a wrong host name is not an outage.
+_RESOLVER_FAILURE_PATTERNS = (
+    re.compile(r"failed to resolve host '([^']+)': \[Errno -[23]\] "),
+    re.compile(r"2003: Can't connect to MySQL server on '([^':]+):\d+' \(Errno -[23]: "),
+)
+_RESOLVER_FAILURE_ERRORS = (psycopg.OperationalError, MySQLInterfaceError)
 # Not given to the failover helper, so a throttled call there cannot use the wrapper's failover time
 RDS_API_RETRY_CONFIG = Config(
     connect_timeout=RDS_API_CALL_TIMEOUT_SEC, read_timeout=RDS_API_CALL_TIMEOUT_SEC,
@@ -223,8 +231,9 @@ class RdsTestUtility:
         :return: True if all of these hold. First, the exception itself is one of the helper's
             outage failures (the failover did not finish in time, or an instance did not reach the
             RDS status available or accept a connection) or, before any failover, a connect that
-            timed out. Second, its text doesn't say the server is full. Third, every exception it
-            was raised from or while handling is part of a connect timeout.
+            timed out or whose driver could not resolve a host of the test cluster. Second, its text
+            doesn't say the server is full. Third, every exception it was raised from or while
+            handling is part of a connect timeout or a resolver failure.
         """
         if error is None:
             return False
@@ -234,6 +243,8 @@ class RdsTestUtility:
             return False
         if isinstance(error, pytest.fail.Exception):
             patterns: Tuple[re.Pattern, ...] = _HELPER_OUTAGE_PATTERNS
+        elif not after_failover and RdsTestUtility._is_cluster_host_unresolved(error):
+            patterns = _RESOLVER_FAILURE_PATTERNS
         elif not after_failover and isinstance(error, _CONNECT_TIMEOUT_ERRORS):
             patterns = _CONNECT_TIMEOUT_PATTERNS
         else:
@@ -249,8 +260,23 @@ class RdsTestUtility:
                 continue
             chain.append(current)
             pending.extend(linked for linked in (current.__cause__, current.__context__) if linked is not None)
-        # Every exception the outermost one was raised from or while handling must be part of a connect timeout
+        # Causes must all be connect timeouts or resolver failures
         return all(isinstance(exception, _CONNECT_TIMEOUT_CAUSES) for exception in chain[1:])
+
+    @staticmethod
+    def _is_cluster_host_unresolved(error: BaseException) -> bool:
+        if not isinstance(error, _RESOLVER_FAILURE_ERRORS):
+            return False
+        for pattern in _RESOLVER_FAILURE_PATTERNS:
+            match = pattern.match(str(error))
+            if match is None:
+                continue
+            database_info = TestEnvironment.get_current().get_database_info()
+            cluster_hosts = {instance.get_host() for instance in database_info.get_instances()}
+            cluster_hosts.add(database_info.get_cluster_endpoint())
+            cluster_hosts.add(database_info.get_cluster_read_only_endpoint())
+            return match.group(1) in cluster_hosts
+        return False
 
     @staticmethod
     def is_rerun_cause(error: Optional[BaseException], after_failover: bool, connectivity_disabled: bool) -> bool:

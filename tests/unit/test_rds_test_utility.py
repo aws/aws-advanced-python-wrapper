@@ -21,6 +21,7 @@ import socket
 import sys
 from pathlib import Path
 
+import mysql.connector
 import psycopg
 import psycopg.errors
 import pytest
@@ -803,6 +804,65 @@ _PG_CONNECT_TIMEOUT = "connection timeout expired"
 ])
 def test_is_cluster_outage(error, after_failover, expected):
     assert rds_test_utility.RdsTestUtility.is_cluster_outage(error, after_failover) is expected
+
+
+_INSTANCE_HOST = "instance-1.xyz.us-east-2.rds.amazonaws.com"
+
+
+@pytest.fixture
+def cluster_hosts(mocker):
+    env = mocker.patch.object(rds_test_utility, "TestEnvironment").get_current.return_value
+    database_info = env.get_database_info.return_value
+    database_info.get_instances.return_value = [
+        mocker.MagicMock(**{"get_host.return_value": _INSTANCE_HOST}),
+        mocker.MagicMock(**{"get_host.return_value": "instance-2.xyz.us-east-2.rds.amazonaws.com"}),
+    ]
+    database_info.get_cluster_endpoint.return_value = "cluster.cluster-xyz.us-east-2.rds.amazonaws.com"
+    database_info.get_cluster_read_only_endpoint.return_value = "cluster.cluster-ro-xyz.us-east-2.rds.amazonaws.com"
+
+
+@pytest.fixture
+def unresolvable_hosts(mocker):
+    mocker.patch.object(socket, "getaddrinfo", side_effect=socket.gaierror(-2, "Name or service not known"))
+
+
+def _pg_resolver_failure(host):
+    with pytest.raises(psycopg.OperationalError) as excinfo:
+        psycopg.connect(host=host, port=5432, user="user", password="password", dbname="db", connect_timeout=1)
+    return excinfo.value
+
+
+def test_is_cluster_outage_resolver_failure_of_cluster_host_before_failover(cluster_hosts, unresolvable_hosts):
+    error = _pg_resolver_failure(_INSTANCE_HOST)
+
+    assert rds_test_utility.RdsTestUtility.is_cluster_outage(error, after_failover=False) is True
+
+
+def test_is_cluster_outage_mysql_resolver_failure_of_cluster_host_before_failover(cluster_hosts, unresolvable_hosts):
+    with pytest.raises(InterfaceError) as excinfo:
+        mysql.connector.connect(
+            host=_INSTANCE_HOST, port=3306, user="user", password="password", use_pure=True, connection_timeout=1)
+
+    assert rds_test_utility.RdsTestUtility.is_cluster_outage(excinfo.value, after_failover=False) is True
+
+
+def test_is_cluster_outage_resolver_failure_after_failover_is_not_outage(cluster_hosts, unresolvable_hosts):
+    error = _pg_resolver_failure(_INSTANCE_HOST)
+
+    assert rds_test_utility.RdsTestUtility.is_cluster_outage(error, after_failover=True) is False
+
+
+def test_is_cluster_outage_resolver_failure_of_other_host_is_not_outage(cluster_hosts, unresolvable_hosts):
+    error = _pg_resolver_failure(f"{_INSTANCE_HOST}.example.com")
+
+    assert rds_test_utility.RdsTestUtility.is_cluster_outage(error, after_failover=False) is False
+
+
+def test_is_cluster_outage_resolver_text_inside_failover_error_is_not_outage(cluster_hosts, unresolvable_hosts):
+    resolver_failure = _pg_resolver_failure(_INSTANCE_HOST)
+    error = _raised_from(FailoverFailedError(str(resolver_failure)), resolver_failure)
+
+    assert rds_test_utility.RdsTestUtility.is_cluster_outage(error, after_failover=False) is False
 
 
 def test_rerun_after_slow_failover_for_any_failure():
