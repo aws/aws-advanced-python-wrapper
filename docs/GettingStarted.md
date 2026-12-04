@@ -41,7 +41,7 @@ pip install aiomysql   # MySQL async
 Some features pull in additional packages when used with the asyncio API:
 
 - The async Federated Authentication and Okta Authentication plugins use [aiohttp](https://docs.aiohttp.org/) for their HTTP flows: `pip install aiohttp`.
-- Async SQLAlchemy (`create_async_engine`) requires SQLAlchemy's asyncio support, which includes `greenlet`: `pip install "sqlalchemy[asyncio]"`.
+- Async SQLAlchemy (`create_async_engine`) requires SQLAlchemy's asyncio support, which includes `greenlet`: `pip install "sqlalchemy[asyncio]>=2.0.49,<2.1"`. SQLAlchemy 2.1 is not supported yet.
 
 ### Asyncio on Windows
 
@@ -161,7 +161,7 @@ For more detailed information about how to use and configure the AWS Advanced Py
 
 If you use an AI coding assistant (Kiro, Cursor, Claude Code, GitHub Copilot, ChatGPT, Amazon Bedrock, etc.), you can use the wrapper's configuration assistant skill to help build, review, or troubleshoot your wrapper configuration.
 
-The skill is a single self-contained markdown file: [`PYTHON-WRAPPER-CONFIGURATION-ASSISTANT.md`](./PYTHON-WRAPPER-CONFIGURATION-ASSISTANT.md). It covers every plugin, parameter, default value, dialect, failover mode, and compatibility constraint of release 3.1.0, together with recipes for psycopg, MySQL Connector/Python, SQLAlchemy (sync and async), and Django, so the AI can answer configuration questions without access to the wrapper source.
+The skill is a single self-contained markdown file: [`PYTHON-WRAPPER-CONFIGURATION-ASSISTANT.md`](./PYTHON-WRAPPER-CONFIGURATION-ASSISTANT.md). It covers every plugin, parameter, default value, dialect, failover mode, and compatibility constraint of release 3.2.0, together with recipes for psycopg, MySQL Connector/Python, SQLAlchemy (sync and async), and Django, so the AI can answer configuration questions without access to the wrapper source.
 
 The file follows the [Agent Skills](https://agentskills.io) format. It is large: about 100,000 tokens on Claude Opus 5.5 (other models count tokens differently), and the AI receives it again with every message. Tools that cache the system prompt handle it far more cheaply than tools that resend it in full each time.
 
@@ -222,4 +222,4 @@ connections from a separate thread is not supported for the detected driver dial
 'MySQLDriverDialect'". What's wrong?
 ```
 
-The skill targets release 3.1.0 and avoids guessing: if it doesn't know something, it says so and points you at the official docs.
+The skill targets release 3.2.0 and avoids guessing: if it doesn't know something, it says so and points you at the official docs.

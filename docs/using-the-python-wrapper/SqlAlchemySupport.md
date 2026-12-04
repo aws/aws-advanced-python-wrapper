@@ -5,7 +5,7 @@ The AWS Advanced Python Wrapper can be used as a PEP 249 DBAPI module with SQLAl
 ## Prerequisites
 
 - Python 3.10 – 3.14 (inclusive)
-- SQLAlchemy 2.x
+- SQLAlchemy 2.0, version 2.0.49 or later (`pip install "sqlalchemy>=2.0.49,<2.1"`); SQLAlchemy 2.1 is not supported yet
 - One of:
   - [psycopg v3](https://www.psycopg.org/psycopg3/) for PostgreSQL
   - [mysql-connector-python](https://dev.mysql.com/doc/connector-python/en/) for MySQL
@@ -182,15 +182,19 @@ Plugins are configured identically to non-SA usage — via the `plugins` connect
 | [Fastest Response Strategy Plugin](using-plugins/UsingTheFastestResponseStrategyPlugin.md)    | `fastest_response_strategy`               | <span style="color:yellow;font-size:15px">&check;</span> |
 | [Blue/Green Deployment Plugin](using-plugins/UsingTheBlueGreenPlugin.md)                      | `bg`                                      | <span style="color:yellow;font-size:15px">&check;</span> |
 | [Limitless Plugin](using-plugins/UsingTheLimitlessPlugin.md)                                  | `limitless`                               | <span style="color:yellow;font-size:15px">&check;</span> |
+| [Connection Lifetime Plugin](using-plugins/UsingTheConnectionLifetimePlugin.md)                | `connection_lifetime`                     | <span style="color:yellow;font-size:15px">&check;</span> |
+| [KMS Encryption Plugin](using-plugins/UsingTheKmsEncryptionPlugin.md)                         | `kms_encryption`                          | <span style="color:yellow;font-size:15px">&check;</span> |
 | [Read Write Splitting Plugin](using-plugins/UsingTheReadWriteSplittingPlugin.md)              | `read_write_splitting`                    | <span style="color:red;font-size:20px">&cross;</span> |
 | [Simple Read Write Splitting Plugin](using-plugins/UsingTheSimpleReadWriteSplittingPlugin.md) | `srw`                                     | <span style="color:red;font-size:20px">&cross;</span> |
 
 Read/write splitting is **not** supported with SQLAlchemy: the plugins switch instances by setting `read_only` on a long-lived connection, and there is currently no routing of SQLAlchemy's `execution_options(...readonly=True)` to the wrapper's `read_only` attribute. For read/write workloads, use SQLAlchemy's own session binding — see the [official SQLAlchemy documentation on the Session API](https://docs.sqlalchemy.org/en/20/orm/session_api.html).
 
+The KMS Encryption Plugin works with synchronous engines only, and its guide's [Using SQLAlchemy and Django](using-plugins/UsingTheKmsEncryptionPlugin.md#using-sqlalchemy-and-django) section gives the column type to declare.
+
 ## Async usage
 
 > [!NOTE]\
-> Async engines require SQLAlchemy's asyncio support (`pip install "sqlalchemy[asyncio]"`, which includes `greenlet`), plus the async driver: Psycopg for PostgreSQL, [aiomysql](https://github.com/aio-libs/aiomysql) for MySQL.
+> Async engines require SQLAlchemy's asyncio support (`pip install "sqlalchemy[asyncio]>=2.0.49,<2.1"`, which includes `greenlet`), plus the async driver: Psycopg for PostgreSQL, [aiomysql](https://github.com/aio-libs/aiomysql) for MySQL.
 
 > [!IMPORTANT]\
 > **On Windows**, select a selector event loop before running any async code, or every

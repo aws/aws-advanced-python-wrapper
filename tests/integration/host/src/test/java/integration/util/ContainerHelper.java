@@ -63,8 +63,10 @@ public class ContainerHelper {
 
     String reportSetting = String.format(
         "--html=./tests/integration/container/reports/%s.html", primaryInfo);
+    String junitReportSetting = String.format(
+        "--junitxml=./tests/integration/container/reports/%s.xml", primaryInfo);
     Long exitCode = execInContainer(container, consumer,
-        "poetry", "run", "pytest", "-vvvvv", reportSetting, "-k", config.testFilter,
+        "poetry", "run", "pytest", "-vvvvv", reportSetting, junitReportSetting, "-k", config.testFilter,
         "--timeout=600", "--tb=long", "--timeout-method=thread", "-p", "no:logging",
         "--capture=tee-sys",testFolder);
 
@@ -316,14 +318,39 @@ public class ContainerHelper {
   }
 
   public PostgreSQLContainer<?> createPostgresContainer(
-      Network network, String networkAlias, String testDbName, String username, String password) {
+      Network network,
+      String networkAlias,
+      String testDbName,
+      String username,
+      String password,
+      boolean logStatements) {
 
-    return new PostgreSQLContainer<>(ContainerImages.postgres())
+    final PostgreSQLContainer<?> container = new PostgreSQLContainer<>(ContainerImages.postgres())
         .withNetwork(network)
         .withNetworkAliases(networkAlias)
         .withDatabaseName(testDbName)
         .withUsername(username)
         .withPassword(password);
+    if (logStatements) {
+      // The logging collector writes the server log to a file that tests read over SQL, never rotated by size, so
+      // a test's scan finds its start marker in the current file. The collector also takes the
+      // "ready to accept connections" lines that the default wait strategy reads from the container output,
+      // so wait until the server accepts TCP connections; the server that initializes the database accepts none.
+      container
+          .withCommand("postgres", "-c", "fsync=off", "-c", "logging_collector=on", "-c", "log_statement=all",
+              "-c", "log_rotation_size=0")
+          .waitingFor(Wait.forSuccessfulCommand("pg_isready -h 127.0.0.1 -p 5432"));
+    }
+    return container;
+  }
+
+  // No exposed port: only containers on the test network reach LocalStack.
+  public GenericContainer<?> createLocalStackContainer(Network network, String networkAlias) {
+    return new GenericContainer<>(ContainerImages.localStack())
+        .withNetwork(network)
+        .withNetworkAliases(networkAlias)
+        .withEnv("SERVICES", "kms")
+        .waitingFor(Wait.forLogMessage(".*Ready\\.\\s*", 1));
   }
 
   public ToxiproxyContainer createAndStartProxyContainer(

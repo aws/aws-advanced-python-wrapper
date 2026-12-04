@@ -49,6 +49,7 @@ import pytest_timeout  # type: ignore[import-untyped]
 from botocore.config import Config
 from pytest_html import extras as html_extras  # type: ignore[import-untyped]
 
+from .utils import kms_encryption_helper
 from .utils.connection_utils import ConnectionUtils
 from .utils.database_engine_deployment import DatabaseEngineDeployment
 from .utils.proxy_helper import ProxyHelper
@@ -114,6 +115,7 @@ def pytest_runtest_setup(item):
         test_name = item.callspec.id
     else:
         TestEnvironment.get_current().set_current_driver(None)
+        test_name = item.name
 
     logger.info("Starting test preparation for: " + test_name)
 
@@ -221,8 +223,15 @@ def pytest_collection_modifyitems(config, items):
     skip_async_files = TestEnvironmentFeatures.SKIP_ASYNC_DRIVER_TESTS in features
     async_file_skip = pytest.mark.skip(
         reason="async test excluded by SKIP_ASYNC_DRIVER_TESTS env feature")
+    kms_only = TestEnvironmentFeatures.RUN_KMS_ENCRYPTION_TESTS_ONLY in features
+    not_kms_skip = pytest.mark.skip(
+        reason="not a kms_encryption test, excluded by RUN_KMS_ENCRYPTION_TESTS_ONLY env feature")
 
     for item in items:
+        if kms_only and "kms_encryption" not in item.fspath.basename:
+            item.add_marker(not_kms_skip)
+            continue
+
         is_async_file = "_async.py" in str(item.fspath)
 
         # (1) Legacy guard: when async drivers are disabled entirely, skip every
@@ -321,7 +330,8 @@ def pytest_runtest_makereport(item, call):
             _Attempt.failed_other_than_outage = True
         if report.when in ("setup", "call"):
             _attach_recent_rds_events(item, report)
-    return report
+    # CI reports are public and --tb=long prints each frame's arguments, so the values the KMS tests redact() print as ***.
+    return kms_encryption_helper.redact_report(report)
 
 
 def _attach_recent_rds_events(item, report):

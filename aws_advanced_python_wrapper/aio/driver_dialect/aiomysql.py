@@ -32,6 +32,7 @@ Adapts aiomysql's API surface into the wrapper's ABC:
 from __future__ import annotations
 
 import asyncio
+import inspect
 from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from aws_advanced_python_wrapper.aio.driver_dialect.base import \
@@ -201,6 +202,23 @@ class AsyncAiomysqlDriverDialect(AsyncDriverDialect):
         # suspended read, which the failover plugin classifies as a connection
         # loss.
         conn.close()
+
+    async def close_connection(self, conn: Any) -> None:
+        # aiomysql's close() is synchronous and drops the socket without
+        # telling the server, while its ensure_closed() coroutine sends
+        # COM_QUIT first. Checking the class rather than the instance keeps a
+        # mock or a pool proxy, neither of which defines ensure_closed on its
+        # class, on the close() path.
+        if not inspect.iscoroutinefunction(getattr(type(conn), "ensure_closed", None)):
+            await super().close_connection(conn)
+            return
+        try:
+            await conn.ensure_closed()
+        except Exception:
+            # ensure_closed() only closes the socket once COM_QUIT has been
+            # sent, so close it here or the transport stays open.
+            conn.close()
+            raise
 
     async def is_in_transaction(self, conn: Any) -> bool:
         # aiomysql tracks the REAL transaction state via MySQL's

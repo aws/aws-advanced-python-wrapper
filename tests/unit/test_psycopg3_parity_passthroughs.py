@@ -258,9 +258,10 @@ def test_sync_wrapper_execute_delegates_with_all_kwargs() -> None:
     target = MagicMock()
     wrapper = _sync_wrapper(target)
     # Route plugin_manager.execute straight to the provided callable so the
-    # underlying cursor work actually runs.
+    # underlying cursor work actually runs. Like the plugin manager, pass the
+    # call's arguments on: the cursor's driver function takes them.
     wrapper._plugin_manager.execute = MagicMock(  # type: ignore[method-assign]
-        side_effect=lambda obj, method, func, *a, **k: func())
+        side_effect=lambda obj, method, func, *a, **k: func(*a, **k))
 
     result = wrapper.execute("SELECT 1", ("p",), prepare=True, binary=True)
 
@@ -292,6 +293,55 @@ def test_async_wrapper_execute_routes_query_to_target_cursor() -> None:
     assert isinstance(result, AsyncAwsWrapperCursor)
     target_cursor.execute.assert_awaited_once_with(
         "SELECT 1", prepare=None, binary=False)
+
+
+def test_cursor_copy_goes_through_plugins() -> None:
+    target = MagicMock()
+    wrapper = _sync_wrapper(target)
+    wrapper._plugin_manager.execute = MagicMock(  # type: ignore[method-assign]
+        side_effect=lambda obj, method, func, *a, **k: func())
+    target_cursor = target.cursor.return_value
+
+    copy = wrapper.cursor().copy("COPY t FROM STDIN", ("p",))
+
+    assert copy is target_cursor.copy.return_value
+    target_cursor.copy.assert_called_once_with("COPY t FROM STDIN", ("p",))
+    method = wrapper._plugin_manager.execute.call_args.args[1]
+    assert method.method_name == "Cursor.copy"
+
+
+def test_cursor_stream_goes_through_plugins() -> None:
+    target = MagicMock()
+    wrapper = _sync_wrapper(target)
+    wrapper._plugin_manager.execute = MagicMock(  # type: ignore[method-assign]
+        side_effect=lambda obj, method, func, *a, **k: func())
+    target_cursor = target.cursor.return_value
+
+    rows = wrapper.cursor().stream("SELECT %s", ("p",), size=10)
+
+    assert rows is target_cursor.stream.return_value
+    target_cursor.stream.assert_called_once_with("SELECT %s", ("p",), size=10)
+    method = wrapper._plugin_manager.execute.call_args.args[1]
+    assert method.method_name == "Cursor.stream"
+
+
+@pytest.mark.parametrize("name, args, method_name", [
+    ("results", (), "Cursor.results"),
+    ("set_result", (1,), "Cursor.set_result"),
+])
+def test_cursor_results_and_set_result_go_through_plugins(name, args, method_name) -> None:
+    target = MagicMock()
+    wrapper = _sync_wrapper(target)
+    wrapper._plugin_manager.execute = MagicMock(  # type: ignore[method-assign]
+        side_effect=lambda obj, method, func, *a, **k: func())
+    target_method = getattr(target.cursor.return_value, name)
+
+    result = getattr(wrapper.cursor(), name)(*args)
+
+    assert result is target_method.return_value
+    target_method.assert_called_once_with(*args)
+    method = wrapper._plugin_manager.execute.call_args.args[1]
+    assert method.method_name == method_name
 
 
 def test_sync_wrapper_wait_delegates() -> None:

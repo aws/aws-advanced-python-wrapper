@@ -76,6 +76,13 @@ public final class ContainerImages {
     return DockerImageName.parse("ghcr.io/shopify/toxiproxy:2.12.0");
   }
 
+  // LocalStack 3.8.1 community (tag 3), which needs no auth token. Pinned by digest alone: Testcontainers
+  // rejects a reference that has both a tag and a digest.
+  public static DockerImageName localStack() {
+    return DockerImageName.parse("public.ecr.aws/localstack/localstack@sha256:"
+        + "b279c01f4cfb8f985a482e4014cabc1e2697b9d7a6c8c8db2e40f4d9f93687c7");
+  }
+
   // The Testcontainers database classes check the image name against the Docker Hub one.
   private static DockerImageName dockerOfficial(String repository, String tag) {
     return DockerImageName.parse(dockerOfficialImage(repository, tag))

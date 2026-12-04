@@ -558,12 +558,14 @@ public class AuroraTestUtility {
    * Adds the given IP address to the default security group for RDS access.
    *
    * @param ipAddress the IP address to add to the default security group
+   * @return true when this call added both rules
    */
-  public void ec2AuthorizeIP(String ipAddress) {
+  public boolean ec2AuthorizeIP(String ipAddress) {
     if (StringUtils.isNullOrEmpty(ipAddress)) {
-      return;
+      return false;
     }
 
+    boolean addedEveryRule = true;
     final String description = "Test run at " + Instant.now();
     for (int port : TEST_DATABASE_PORTS) {
       try {
@@ -583,8 +585,10 @@ public class AuroraTestUtility {
         if (!DUPLICATE_IP_ERROR_CODE.equalsIgnoreCase(exception.awsErrorDetails().errorCode())) {
           throw exception;
         }
+        addedEveryRule = false;
       }
     }
+    return addedEveryRule;
   }
 
   /**
