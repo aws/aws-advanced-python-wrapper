@@ -177,7 +177,7 @@ class ClusterTopologyMonitorImpl(ClusterTopologyMonitor):
         if (self._ignore_new_topology_requests_end_time_nano > 0 and
                 current_time_nano < self._ignore_new_topology_requests_end_time_nano):
             current_hosts = self._get_stored_hosts()
-            if current_hosts is not None:
+            if current_hosts:
                 logger.debug("ClusterTopologyMonitor.IgnoringTopologyRequest", self._cluster_id, LogUtils.log_topology(current_hosts))
                 return current_hosts
 
@@ -205,7 +205,7 @@ class ClusterTopologyMonitorImpl(ClusterTopologyMonitor):
         end_time = time.time() + timeout_sec
         while time.time() < end_time:
             latest_hosts = self._get_stored_hosts()
-            if latest_hosts is not current_hosts:
+            if latest_hosts and latest_hosts is not current_hosts:
                 return latest_hosts
 
             if self._topology_updated.wait(1.0):
@@ -910,7 +910,7 @@ class HostMonitor:
 
         try:
             hosts = self._monitor._query_for_topology(connection)
-            if hosts is None:
+            if not hosts:
                 return
         except Exception:
             return

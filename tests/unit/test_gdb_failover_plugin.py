@@ -25,6 +25,7 @@ from aws_advanced_python_wrapper.errors import (AwsWrapperError,
 from aws_advanced_python_wrapper.gdb_failover_plugin import (
     GdbFailoverPlugin, GdbFailoverPluginFactory)
 from aws_advanced_python_wrapper.hostinfo import HostInfo, HostRole
+from aws_advanced_python_wrapper.plugin_service import PluginServiceImpl
 from aws_advanced_python_wrapper.utils.accessible_regions import \
     AccessibleRegions
 from aws_advanced_python_wrapper.utils.gdb_failover_mode import GdbFailoverMode
@@ -160,6 +161,20 @@ class TestGdbFailover:
         gdb_plugin._plugin_service.force_monitoring_refresh_host_list.return_value = False
 
         with pytest.raises(FailoverFailedError):
+            gdb_plugin._failover()
+
+    def test_failover_empty_refresh_raises_unable_to_refresh(self, mocker, properties):
+        plugin_service = PluginServiceImpl(
+            mocker.MagicMock(), Properties({"host": WRITER_HOME.host}), lambda: None, mocker.MagicMock(), mocker.MagicMock())
+        plugin_service._all_hosts = (WRITER_HOME, READER_HOME, READER_OUT)
+        plugin_service.host_list_provider = mocker.MagicMock()
+        plugin_service.host_list_provider.force_monitoring_refresh.return_value = ()
+        gdb_plugin = GdbFailoverPlugin(plugin_service, properties)
+        gdb_plugin._home_region = HOME_REGION
+        gdb_plugin._active_home_failover_mode = GdbFailoverMode.STRICT_WRITER
+        gdb_plugin._inactive_home_failover_mode = GdbFailoverMode.STRICT_WRITER
+
+        with pytest.raises(FailoverFailedError, match="Unable to refresh host list"):
             gdb_plugin._failover()
 
     def test_failover_no_writer_found(self, gdb_plugin):
