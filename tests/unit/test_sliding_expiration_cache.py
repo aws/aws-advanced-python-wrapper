@@ -114,6 +114,30 @@ def test_put_disposes_old_item():
     assert new_item == cache.get("key")
 
 
+def test_put_replaces_item_without_exposing_absent_key():
+    seen_during_disposal = []
+    cache = SlidingExpirationCache(
+        50_000_000, item_disposal_func=lambda item: seen_during_disposal.append(cache.get("key")))
+    cache.put("key", "old", 15_000_000_000)
+
+    cache.put("key", "new", 15_000_000_000)
+
+    assert seen_during_disposal == ["new"]
+    assert "new" == cache.get("key")
+
+
+def test_put_without_disposal_func_never_removes_key(mocker, key_presence_spy):
+    cache = SlidingExpirationCache(50_000_000)
+    cache.put("key", "old", 15_000_000_000)
+    spy = key_presence_spy(cache._cdict, "key")
+    mocker.patch.object(cache, "_cdict", spy)
+
+    cache.put("key", "new", 15_000_000_000)
+
+    assert [name for name, present in spy.calls if not present] == []
+    assert "new" == cache.get("key")
+
+
 class DisposableItem:
     def __init__(self, should_dispose):
         self.should_dispose = should_dispose

@@ -185,6 +185,25 @@ class TestClusterTopologyMonitorImpl:
 
         assert result == updated_hosts
 
+    def test_wait_till_topology_gets_updated_skips_empty_topology(self, cluster_monitor):
+        initial_hosts = (HostInfo("old-writer.com", 5432, HostRole.WRITER),)
+        updated_hosts = (HostInfo("new-writer.com", 5432, HostRole.WRITER),)
+        cluster_monitor._get_stored_hosts = MagicMock(side_effect=[initial_hosts, (), updated_hosts])
+        cluster_monitor._topology_updated = MagicMock()
+
+        result = cluster_monitor._wait_till_topology_gets_updated(5)
+
+        assert result == updated_hosts
+
+    def test_force_refresh_in_ignore_window_without_stored_topology_waits(self, cluster_monitor):
+        stored_hosts = (HostInfo("writer.com", 5432, HostRole.WRITER),)
+        cluster_monitor._get_stored_hosts = MagicMock(side_effect=[(), (), stored_hosts])
+        cluster_monitor._ignore_new_topology_requests_end_time_nano = time.time_ns() + 10_000_000_000
+
+        result = cluster_monitor.force_refresh(False, 5)
+
+        assert result == stored_hosts
+
     def test_wait_till_topology_gets_updated_timeout(self, cluster_monitor):
         hosts = (HostInfo("writer.com", 5432, HostRole.WRITER),)
         cluster_monitor._get_stored_hosts = MagicMock(return_value=hosts)
@@ -469,6 +488,32 @@ class TestHostMonitor:
 
         assert monitor._writer_changed
         monitor_impl_mock._update_topology_cache.assert_called_once_with(expected_hosts)
+
+    def test_reader_thread_fetch_topology_after_writer_change_skips_empty_topology(self, monitor_impl_mock):
+        host_info = HostInfo("reader.com", 5432, HostRole.READER)
+        old_writer = HostInfo("old-writer.com", 5432, HostRole.WRITER)
+        monitor = HostMonitor(monitor_impl_mock, host_info, old_writer)
+        monitor._writer_changed = True
+        monitor_impl_mock._query_for_topology.return_value = ()
+
+        monitor._reader_thread_fetch_topology(MagicMock())
+
+        monitor_impl_mock._host_threads_latest_topology.set.assert_not_called()
+        monitor_impl_mock._update_topology_cache.assert_not_called()
+
+    def test_reader_thread_fetch_topology_with_inaccessible_regions_does_not_record_empty_topology(
+            self, monitor_impl_mock):
+        host_info = HostInfo("reader.com", 5432, HostRole.READER)
+        old_writer = HostInfo("old-writer.com", 5432, HostRole.WRITER)
+        monitor = HostMonitor(monitor_impl_mock, host_info, old_writer, some_regions_inaccessible=True)
+        monitor._writer_changed = True
+        monitor_impl_mock._query_for_topology.return_value = ()
+
+        monitor._reader_thread_fetch_topology(MagicMock())
+
+        monitor_impl_mock._record_reader_topology.assert_not_called()
+        monitor_impl_mock._host_threads_latest_topology.set.assert_not_called()
+        monitor_impl_mock._update_topology_cache.assert_not_called()
 
     def test_reader_thread_fetch_topology_exception(self, monitor_impl_mock):
         host_info = HostInfo("reader.com", 5432, HostRole.READER)
