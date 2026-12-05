@@ -223,3 +223,35 @@ def test_put_disposes_displaced_item():
         assert disposed == [1]
 
     asyncio.run(_body())
+
+
+def test_put_replaces_item_before_disposing_old_item():
+    async def inner():
+        values_seen_during_disposal = []
+
+        async def dispose(item):
+            values_seen_during_disposal.append(cache.get("key"))
+
+        cache: AsyncSlidingExpirationCache[str, str] = AsyncSlidingExpirationCache(item_disposal_func=dispose)
+        await cache.put("key", "old", 15_000_000_000)
+
+        await cache.put("key", "new", 15_000_000_000)
+
+        assert values_seen_during_disposal == ["new"]
+
+    asyncio.run(inner())
+
+
+def test_get_expired_item_returns_none(mocker):
+    perf_counter_ns = mocker.patch(
+        "aws_advanced_python_wrapper.aio.storage.sliding_expiration_cache_async.perf_counter_ns", return_value=0)
+
+    async def inner():
+        cache: AsyncSlidingExpirationCache[str, str] = AsyncSlidingExpirationCache(cleanup_interval_ns=15_000_000_000)
+        await cache.put("key", "value", 1_000)
+        perf_counter_ns.return_value = 2_000
+
+        assert cache.get("key") is None
+        assert "key" not in cache
+
+    asyncio.run(inner())
