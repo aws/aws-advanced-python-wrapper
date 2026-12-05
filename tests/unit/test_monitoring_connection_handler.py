@@ -18,6 +18,8 @@ from unittest.mock import MagicMock
 
 from aws_advanced_python_wrapper.concrete_monitoring_connection_handlers import (
     AuroraMonitoringConnectionHandler, GdbMonitoringConnectionHandler)
+from aws_advanced_python_wrapper.database_dialect import AuroraPgDialect
+from aws_advanced_python_wrapper.host_list_provider import AuroraTopologyUtils
 from aws_advanced_python_wrapper.hostinfo import HostInfo, HostRole
 from aws_advanced_python_wrapper.utils.atomic import AtomicReference
 from aws_advanced_python_wrapper.utils.properties import (Properties,
@@ -154,3 +156,28 @@ class TestGdbAcceptConnections:
         writer_ref: AtomicReference = AtomicReference(WRITER_EAST)
         handler, _ = _make_gdb_handler("strict-writer-primary", writer_ref)
         assert handler._get_primary_region() == "us-east-1"
+
+
+class _WriterQueryError(Exception):
+    pass
+
+
+def test_attempt_connection_upgrade_writer_check_error_drops_upgrade_connection(release_topology_utils_pool):
+    props = Properties({"host": "instance-1.xyz.us-east-1.rds.amazonaws.com"})
+    WrapperProperties.MONITORING_CONNECTION_PRIORITY.set(props, "strict-reader,strict-writer")
+    dead_connection = MagicMock()
+    dead_connection.cursor.return_value.execute.side_effect = _WriterQueryError("the connection is closed")
+    plugin_service = MagicMock()
+    plugin_service.force_connect.return_value = dead_connection
+    monitoring_conn = ThreadSafeConnectionHolder(None)
+    handler = AuroraMonitoringConnectionHandler(
+        monitoring_conn, plugin_service, AuroraTopologyUtils(AuroraPgDialect(), props), props, Properties())
+    writer_conn = MagicMock()
+    handler.accept_connection(writer_conn, True, WRITER_EAST)
+    handler.attempt_connection_upgrade((WRITER_EAST, READER_EAST))
+    handler._upgrade_done.wait(5)
+
+    handler.attempt_connection_upgrade(None)
+
+    assert monitoring_conn.get() is writer_conn
+    dead_connection.close.assert_called_once()
