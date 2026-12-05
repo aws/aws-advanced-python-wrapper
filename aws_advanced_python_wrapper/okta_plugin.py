@@ -211,7 +211,7 @@ class OktaCredentialsProviderFactory(SamlCredentialsProviderFactory):
         except IOError as e:
             error_message = "OktaAuthPlugin.UnhandledException"
             logger.debug(error_message, e)
-            raise AwsWrapperError(Messages.get_formatted(error_message, e), e) from e
+            raise AwsWrapperError(Messages.get_formatted(error_message, e)) from e
 
     def _get_saml_url(self, props: Properties) -> str:
         idp_endpoint = WrapperProperties.IDP_ENDPOINT.get(props)
@@ -243,8 +243,9 @@ class OktaCredentialsProviderFactory(SamlCredentialsProviderFactory):
 
         except IOError as e:
             error_message = "OktaAuthPlugin.UnhandledException"
-            logger.debug(error_message, e)
-            raise AwsWrapperError(Messages.get_formatted(error_message, e), e) from e
+            # The request error's text includes the SAML URL with the one-time token.
+            logger.debug(error_message, type(e).__name__)
+            raise AwsWrapperError(Messages.get_formatted(error_message, type(e).__name__)) from e
 
 
 class OktaAuthPluginFactory(PluginFactory):
