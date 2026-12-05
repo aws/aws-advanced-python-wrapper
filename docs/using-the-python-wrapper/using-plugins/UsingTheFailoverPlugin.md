@@ -44,6 +44,10 @@ When connecting to Aurora clusters, the [`cluster_instance_host_pattern`](#failo
 
 ## Failover Errors
 
+The failover errors can be imported from `aws_advanced_python_wrapper` or from `aws_advanced_python_wrapper.errors`.
+The errors can be pickled, so when a `ProcessPoolExecutor` or `multiprocessing` worker raises one, the calling process can catch it with `except FailoverSuccessError:`.
+Pickling drops the exception chain (`__cause__` and `__context__`); `ProcessPoolExecutor` and `multiprocessing.Pool` set `__cause__` to the worker's traceback text instead.
+
 | Errors                            | Is the connection valid? | Can the connection be reused? | Has the session state changed? | Does the session need to be reconfigured? | Does the last query need to be re-executed? | Does the transaction need to be restarted? |
 |-----------------------------------|--------------------------|-------------------------------|--------------------------------|-------------------------------------------|---------------------------------------------|--------------------------------------------|
 | FailoverFailedError               | No                       | No                            | N/A                            | N/A                                       | Yes                                         | Yes                                        |

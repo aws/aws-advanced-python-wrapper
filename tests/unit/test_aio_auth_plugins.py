@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import pickle
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -710,6 +711,23 @@ def test_secrets_plugin_uses_secrets_manager_expiration_property():
         asyncio.run(plugin._resolve_credentials(host, props))
         asyncio.run(plugin._resolve_credentials(host, props))
     assert fetch.call_count == 1  # second call cached
+
+
+def test_secrets_plugin_parse_error_keeps_secret_out_of_pickle():
+    props = Properties({
+        "host": "h", "port": "5432",
+        "secrets_manager_secret_id": "my-secret",
+        "secrets_manager_region": "us-east-1",
+    })
+    plugin = AsyncAwsSecretsManagerPlugin(_svc(props), props)
+    host = HostInfo(host="h", port=5432)
+
+    session_patch, client_patch = _patch_secrets_client("not-json-secret-value")
+    with session_patch, client_patch, pytest.raises(AwsWrapperError) as e_info:
+        asyncio.run(plugin._resolve_credentials(host, props))
+
+    assert e_info.value.driver_error is None
+    assert b"not-json-secret-value" not in pickle.dumps(e_info.value)
 
 
 def _patch_secrets_client(secret_json: str):
