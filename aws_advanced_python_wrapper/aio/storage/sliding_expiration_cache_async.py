@@ -22,6 +22,8 @@ in shape and semantics. Differences:
 * ``remove`` / ``clear`` / ``cleanup`` are ``async def`` because the
   disposal callback is async (closes pooled async connections).
 * ``should_dispose_func`` stays sync because it's a quick predicate.
+* ``get`` stays sync: it returns ``None`` for an expired item, and
+  ``cleanup`` removes and disposes of it.
 
 Cross-loop usage is callers' responsibility — the cache itself uses
 ``asyncio.Lock`` for in-loop write serialization.
@@ -74,7 +76,8 @@ class AsyncSlidingExpirationCache(Generic[K, V]):
         return len(self._cdict)
 
     def __contains__(self, key: K) -> bool:
-        return key in self._cdict
+        cache_item = self._cdict.get(key)
+        return cache_item is not None and not self._should_cleanup_item(cache_item)
 
     def set_cleanup_interval_ns(self, interval_ns: int) -> None:
         self._cleanup_interval_ns = interval_ns
@@ -87,7 +90,9 @@ class AsyncSlidingExpirationCache(Generic[K, V]):
 
     def get(self, key: K) -> Optional[V]:
         cache_item = self._cdict.get(key)
-        return cache_item.item if cache_item is not None else None
+        if cache_item is None or self._should_cleanup_item(cache_item):
+            return None
+        return cache_item.item
 
     async def compute_if_absent(
             self,
@@ -108,10 +113,9 @@ class AsyncSlidingExpirationCache(Generic[K, V]):
     async def put(self, key: K, value: V, item_expiration_ns: int) -> None:
         await self.cleanup()
         async with self._write_lock:
-            old = self._cdict.remove(key)
+            old = self._cdict.put(key, CacheItem(value, perf_counter_ns() + item_expiration_ns))
             if old is not None and self._item_disposal_func is not None:
                 await self._item_disposal_func(old.item)
-            self._cdict.put(key, CacheItem(value, perf_counter_ns() + item_expiration_ns))
 
     async def remove(self, key: K) -> None:
         async with self._write_lock:
