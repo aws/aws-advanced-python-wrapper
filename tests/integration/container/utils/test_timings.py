@@ -93,6 +93,14 @@ CLUSTER_STATUS_TIMEOUT_SEC: float = 600
 INSTANCE_UP_TIMEOUT_SEC: float = 300
 # How often ``make_sure_instances_up`` reads the instances' RDS status.
 INSTANCE_STATUS_POLL_INTERVAL_SEC: float = 2
+# The CI jobs share the account's RDS API rate. A throttled RDS API call is
+# tried this many times in all, in botocore's adaptive retry mode, which
+# also slows the client's own requests after a throttle.
+RDS_API_MAX_ATTEMPTS: int = 13
+# The connect and read timeout of each of those attempts, so that all
+# attempts of a call to an RDS API endpoint that stops answering, with
+# their backoff, end inside the test's pytest timeout.
+RDS_API_CALL_TIMEOUT_SEC: float = 10
 
 # ───── RDS events on a failed test ────────────────────────────────────
 # When a test fails on an Aurora or Multi-AZ DB cluster, the conftest logs

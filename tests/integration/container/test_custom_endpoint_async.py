@@ -54,7 +54,8 @@ from tests.integration.container.utils.conditions import (
 from tests.integration.container.utils.database_engine import DatabaseEngine
 from tests.integration.container.utils.database_engine_deployment import \
     DatabaseEngineDeployment
-from tests.integration.container.utils.rds_test_utility import RdsTestUtility
+from tests.integration.container.utils.rds_test_utility import (
+    RDS_API_RETRY_CONFIG, RdsTestUtility)
 from tests.integration.container.utils.test_environment import TestEnvironment
 from tests.integration.container.utils.test_environment_features import \
     TestEnvironmentFeatures
@@ -151,7 +152,7 @@ class TestCustomEndpointAsync:
         env_info = TestEnvironment.get_current().get_info()
         region = env_info.get_region()
 
-        rds_client = client('rds', region_name=region)
+        rds_client = client('rds', region_name=region, config=RDS_API_RETRY_CONFIG)
         if not self.reuse_existing_endpoint:
             instances = env_info.get_database_info().get_instances()
             self._create_endpoint(rds_client, instances[0:1])
@@ -441,7 +442,7 @@ class TestCustomEndpointAsync:
 
                 writer_id = rds_utils.get_cluster_writer_instance_id()
 
-                rds_client = client('rds', region_name=TestEnvironment.get_current().get_aurora_region())
+                rds_client = client('rds', region_name=TestEnvironment.get_current().get_aurora_region(), config=RDS_API_RETRY_CONFIG)
                 rds_client.modify_db_cluster_endpoint(
                     DBClusterEndpointIdentifier=self.endpoint_id,
                     StaticMembers=[original_reader_id, writer_id]
@@ -533,7 +534,7 @@ class TestCustomEndpointAsync:
                         reader_id_to_add = instance_id
                         break
 
-                rds_client = client('rds', region_name=TestEnvironment.get_current().get_aurora_region())
+                rds_client = client('rds', region_name=TestEnvironment.get_current().get_aurora_region(), config=RDS_API_RETRY_CONFIG)
                 rds_client.modify_db_cluster_endpoint(
                     DBClusterEndpointIdentifier=self.endpoint_id,
                     StaticMembers=[original_writer_id, reader_id_to_add]
