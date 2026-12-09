@@ -49,21 +49,8 @@ import org.testcontainers.utility.TestEnvironment;
 
 public class ContainerHelper {
 
-  private static final String MYSQL_CONTAINER_IMAGE_NAME = "mysql:lts";
-  private static final String POSTGRES_CONTAINER_IMAGE_NAME = "postgres:latest";
-  private static final DockerImageName TOXIPROXY_IMAGE =
-      DockerImageName.parse("ghcr.io/shopify/toxiproxy:2.12.0");
-
   private static final int PROXY_CONTROL_PORT = 8474;
   private static final int PROXY_PORT = 8666;
-
-  private static final String XRAY_TELEMETRY_IMAGE_NAME = "amazon/aws-xray-daemon";
-  private static final String OTLP_TELEMETRY_IMAGE_NAME = "amazon/aws-otel-collector";
-
-  // LocalStack 3.8.1 community (tag 3), which needs no auth token. Pinned by digest alone: Testcontainers
-  // rejects a reference that has both a tag and a digest.
-  private static final String LOCALSTACK_IMAGE = "public.ecr.aws/localstack/localstack@sha256:"
-      + "b279c01f4cfb8f985a482e4014cabc1e2697b9d7a6c8c8db2e40f4d9f93687c7";
 
   public void runTest(GenericContainer<?> container, String testFolder, String primaryInfo, TestEnvironmentConfiguration config)
       throws IOException, InterruptedException {
@@ -143,7 +130,7 @@ public class ContainerHelper {
         new ImageFromDockerfile("xray-daemon", true)
             .withDockerfileFromBuilder(
                 builder -> builder
-                    .from(XRAY_TELEMETRY_IMAGE_NAME)
+                    .from(ContainerImages.xrayDaemon())
                     .entryPoint("/xray",
                         "-t", "0.0.0.0:2000",
                         "-b", "0.0.0.0:2000",
@@ -162,7 +149,7 @@ public class ContainerHelper {
       Network network,
       String networkAlias) {
 
-    return new FixedExposedPortContainer<>(DockerImageName.parse(OTLP_TELEMETRY_IMAGE_NAME))
+    return new FixedExposedPortContainer<>(ContainerImages.otelCollector())
         .withExposedPort(2000)
         .withExposedPort(1777)
         .withExposedPort(4317)
@@ -310,7 +297,7 @@ public class ContainerHelper {
   public MySQLContainer<?> createMysqlContainer(
       Network network, String networkAlias, String testDbName, String username, String password) {
 
-    return new MySQLContainer<>(MYSQL_CONTAINER_IMAGE_NAME)
+    return new MySQLContainer<>(ContainerImages.mysql())
         .withNetwork(network)
         .withNetworkAliases(networkAlias)
         .withDatabaseName(testDbName)
@@ -338,7 +325,7 @@ public class ContainerHelper {
       String password,
       boolean logStatements) {
 
-    final PostgreSQLContainer<?> container = new PostgreSQLContainer<>(POSTGRES_CONTAINER_IMAGE_NAME)
+    final PostgreSQLContainer<?> container = new PostgreSQLContainer<>(ContainerImages.postgres())
         .withNetwork(network)
         .withNetworkAliases(networkAlias)
         .withDatabaseName(testDbName)
@@ -359,7 +346,7 @@ public class ContainerHelper {
 
   // No exposed port: only containers on the test network reach LocalStack.
   public GenericContainer<?> createLocalStackContainer(Network network, String networkAlias) {
-    return new GenericContainer<>(DockerImageName.parse(LOCALSTACK_IMAGE))
+    return new GenericContainer<>(ContainerImages.localStack())
         .withNetwork(network)
         .withNetworkAliases(networkAlias)
         .withEnv("SERVICES", "kms")
@@ -373,7 +360,7 @@ public class ContainerHelper {
       String hostname,
       int port) throws IOException {
     final ToxiproxyContainer container =
-        new ToxiproxyContainer(TOXIPROXY_IMAGE)
+        new ToxiproxyContainer(ContainerImages.toxiproxy())
             .withNetwork(network)
             .withNetworkAliases(networkAlias, networkUrl);
     container.start();
@@ -394,7 +381,7 @@ public class ContainerHelper {
 
   public ToxiproxyContainer createProxyContainer(
       final Network network, TestInstanceInfo instance, String proxyDomainNameSuffix) {
-    return new ToxiproxyContainer(TOXIPROXY_IMAGE)
+    return new ToxiproxyContainer(ContainerImages.toxiproxy())
         .withNetwork(network)
         .withNetworkAliases(
             "proxy-instance-" + instance.getInstanceId(),
