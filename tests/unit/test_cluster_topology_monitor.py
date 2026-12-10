@@ -14,7 +14,9 @@
 
 from __future__ import annotations
 
+import threading
 import time
+from itertools import pairwise
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -379,3 +381,56 @@ def test_monitor_reading_its_own_topology_does_not_extend_its_expiration(
 
     storage.get.assert_called_once_with(
         Topology, cluster_monitor._cluster_id, register_data_access=False)
+
+
+def test_monitor_waits_between_connects_while_topology_query_fails(cluster_monitor, topology_utils_mock):
+    connect_times = []
+
+    def connect(host_info, props):
+        connect_times.append(time.monotonic())
+        if len(connect_times) == 4:
+            cluster_monitor._stop.set()
+        return MagicMock()
+
+    cluster_monitor._plugin_service.force_connect.side_effect = connect
+    topology_utils_mock.get_writer_id_if_connected.return_value = None
+    topology_utils_mock.query_for_topology.side_effect = Exception("Table 'replica_host_status' doesn't exist")
+    cluster_monitor._get_stored_hosts = MagicMock(return_value=())
+    cluster_monitor._request_to_update_topology.set()
+    cluster_monitor._stop.clear()
+
+    cluster_monitor._monitor()
+
+    assert len(connect_times) == 4
+    assert min(later - earlier for earlier, later in pairwise(connect_times)) >= 0.04
+
+
+def test_delay_waits_with_zero_refresh_rate(cluster_monitor):
+    cluster_monitor._refresh_rate_nano = 0
+    cluster_monitor._stop.clear()
+
+    start = time.monotonic()
+    cluster_monitor._delay(False)
+
+    assert time.monotonic() - start >= 0.04
+
+
+@pytest.mark.parametrize("wake_up", [
+    lambda monitor: monitor.force_refresh(False, 0),
+    lambda monitor: monitor.wake_up_monitoring_loop(),
+    lambda monitor: monitor.stop(),
+], ids=["force_refresh", "wake_up_monitoring_loop", "stop"])
+def test_delay_with_pending_update_request_returns_on_wake_up(cluster_monitor, wake_up):
+    cluster_monitor._stop.clear()
+    cluster_monitor._request_to_update_topology.set()
+    waker = threading.Timer(0.2, wake_up, args=(cluster_monitor,))
+
+    with patch.object(ClusterTopologyMonitorImpl, "_DELAY_STEP_SEC", 10):
+        waker.start()
+        start = time.monotonic()
+        cluster_monitor._delay(True)
+        elapsed = time.monotonic() - start
+    waker.join()
+
+    assert elapsed >= 0.1
+    assert elapsed < 5
