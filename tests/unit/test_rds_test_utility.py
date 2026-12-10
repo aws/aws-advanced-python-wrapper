@@ -21,6 +21,7 @@ import socket
 import psycopg
 import psycopg.errors
 import pytest
+from botocore.config import Config
 from botocore.exceptions import ClientError, EndpointConnectionError
 from mysql.connector.errors import \
     ConnectionTimeoutError as MySQLConnectionTimeoutError
@@ -60,6 +61,17 @@ def clock(mocker):
     mocker.patch.object(rds_test_utility, "sleep", side_effect=_sleep)
     mocker.patch.object(rds_test_utility, "timeit").default_timer.side_effect = lambda: now[0]
     return now
+
+
+@pytest.fixture
+def isolated_aws_env(monkeypatch, tmp_path):
+    for name in ("AWS_RETRY_MODE", "AWS_MAX_ATTEMPTS", "AWS_PROFILE", "AWS_DEFAULT_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "missing-config"))
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "missing-credentials"))
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test-access-key-id")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test-secret-access-key")
+    monkeypatch.setattr(rds_test_utility.boto3, "DEFAULT_SESSION", None)
 
 
 @pytest.fixture
@@ -735,3 +747,29 @@ def test_make_sure_instances_up_retries_status_after_api_error(utility):
 
     assert target._client.describe_db_instances.call_count == 2
     assert target._open_connection.call_count == 1
+
+
+def test_rds_client_with_api_retry_config_retries_throttling_adaptively(isolated_aws_env):
+    target = rds_test_utility.RdsTestUtility("us-east-2", config=rds_test_utility.RDS_API_RETRY_CONFIG)
+
+    assert target._client.meta.config.retries == {"mode": "adaptive", "total_max_attempts": 13}
+
+
+def test_rds_client_with_api_retry_config_times_out_each_attempt(isolated_aws_env):
+    target = rds_test_utility.RdsTestUtility("us-east-2", config=rds_test_utility.RDS_API_RETRY_CONFIG)
+
+    assert target._client.meta.config.connect_timeout == 10
+    assert target._client.meta.config.read_timeout == 10
+
+
+def test_rds_client_keeps_passed_retry_config(isolated_aws_env):
+    target = rds_test_utility.RdsTestUtility("us-east-2", config=Config(retries={"total_max_attempts": 1}))
+
+    assert target._client.meta.config.retries["total_max_attempts"] == 1
+
+
+def test_rds_client_default_keeps_botocore_retry(isolated_aws_env):
+    target = rds_test_utility.RdsTestUtility("us-east-2")
+
+    assert "total_max_attempts" not in target._client.meta.config.retries
+    assert target._client.meta.config.retries.get("mode") != "adaptive"

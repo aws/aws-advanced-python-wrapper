@@ -39,12 +39,18 @@ jobs:
           role-duration-seconds: 21600
           aws-region: ${{ secrets.AWS_DEFAULT_REGION }}
 
+      - name: 'Set a random database password'
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          echo "DB_PASSWORD=$password" >> "$GITHUB_ENV"
+
       - name: 'Run Autoscaling Tests'
         run: |
           ./gradlew --no-parallel --no-daemon test-autoscaling --info
         env:
-          RDS_CLUSTER_DOMAIN: ${{ secrets.DB_CONN_SUFFIX }}
-          AURORA_DB_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+          RDS_DB_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+          SWEEP_DRY_RUN: ${{ github.ref_name != 'main' }}
 
       - name: 'Archive results'
         if: always()
