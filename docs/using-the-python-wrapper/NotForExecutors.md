@@ -1,88 +1,103 @@
 # Not For Executors: When the Python Wrapper Doesn't Fit
 
-This page is the honest version of the "limitations" section. If you're considering using the AWS Advanced Python Wrapper inside Spark executors, AWS Lambda functions with very short timeouts, or any other short-lived per-task process, read this first.
+If you're thinking about using the AWS Advanced Python Wrapper inside Spark executors, AWS Lambda functions with very short timeouts, or any other short-lived per-task process, read this first.
 
 ## The runtime assumption
 
-The wrapper's headline features — failover handling, host monitoring, read/write splitting, topology caching — were designed around a runtime that looks like this:
+The wrapper's headline features (failover handling, host monitoring, read/write splitting, topology caching) were designed for a runtime that looks like this:
 
-- **One process**, long-lived (minutes to hours).
-- **A small number of connections**, each used for many transactions.
-- **Background threads are welcome** (host monitoring, async upgrade attempts).
-- **In-process caches pay off** because they're hit many times.
+- One process that lives for minutes to hours.
+- A small number of connections, each used for many transactions.
+- Background threads are welcome (topology monitoring, host monitoring).
+- In-process caches pay off because they're hit many times.
 
-This is the shape of an application server, an ECS task, a long-running EC2 process, a Glue Python Shell job, or a Lambda function with sustained warm-container reuse.
+That's an application server, an ECS task, a long-running EC2 process, the driver of a Glue Spark job, or a Lambda function with a lot of warm-container reuse.
 
-This is **not** the shape of:
+It isn't:
 
-- A Spark executor running a partition task (seconds, then gone).
+- A Spark executor running partition tasks, each with a few seconds of database work.
 - A Glue PySpark `mapPartitions` / `foreachPartition` callback.
-- A Lambda function that opens and closes a connection per invocation with cold containers.
+- A Lambda function that opens and closes a connection per invocation on cold containers.
 - An AWS Batch container that runs one job and exits.
 
-## What breaks (or wastes resources) at executor scale
+## What goes wrong at executor scale
 
-### Host monitoring threads outlive their usefulness — but only barely
+### Host monitoring never gets to act
 
-The `host_monitoring` plugin spawns a background thread per connection that probes liveness. The thread takes some time to detect a problem — short by application standards, eternal by partition-task standards. A partition task that runs for 2 seconds gets zero benefit from a monitor that needs more than that to pronounce a host dead. You pay the thread spawn cost, the inter-thread coordination cost, the shutdown cost, and you get nothing.
+The Host Monitoring Plugin v2 (`host_monitoring_v2`) is in the default plugins for psycopg.
+It checks a host only for a statement that is still running after `failure_detection_time_ms` (30 seconds by default).
+A partition task whose statements finish in a second or two never gets there, so you get no detection.
+You still pay for the monitor: two threads per database instance in each Python worker, which stay for a minute or two after the last use.
 
-### Topology caches are per-process, so they get cold N times
+### Topology caches are per process, so they start cold N times
 
-Each executor JVM/Python process has its own topology cache. A 100-executor job means 100 cold caches and 100 topology refresh queries against your cluster — within seconds of each other. From RDS's perspective this looks like a thundering herd. From your perspective, each executor pays the cache-warm latency on its first task.
+Each executor JVM and each Python worker has its own topology cache.
+With the default plugins, the first connection in each Python worker queries the cluster topology and starts a topology monitor thread that holds its own database connection.
+A 100-worker job means 100 topology queries within seconds of each other, and 100 extra connections that stay open until the worker exits or calls `release_resources()`.
+Spark reuses Python workers by default (`spark.python.worker.reuse`), so those connections outlive the task.
 
-### Read/write splitting needs connection lifetime to amortize
+### Read/write splitting needs a long-lived connection
 
-The `read_write_splitting` plugin's value is being able to flip a single connection between writer and reader as your code switches between writes and reads. That assumes the connection will see many such flips. In a partition task, you connect, you do one thing (write OR read, rarely both), you disconnect. The plugin's machinery never gets used.
+The Read/Write Splitting Plugin is useful when one connection switches between the writer and readers as your code moves between writes and reads.
+That assumes the connection sees many such switches.
+In a partition task you connect, do one thing (write or read, rarely both) and disconnect, so the plugin's machinery never gets used.
 
-### Failover transparent reconnection conflicts with task-retry semantics
+### Failover reconnection overlaps with task retry
 
-In stateful mode, when the wrapper sees failover, it transparently reconnects you to the new writer and raises `FailoverSuccessError` so you can retry your transaction. That's the right behavior in a long-lived process — your connection object is salvaged, your session state is mostly retained, and you re-run a transaction.
+When the wrapper sees a failover, it connects the same connection object to the new writer and raises `FailoverSuccessError` (or `TransactionResolutionUnknownError` inside a transaction) so you can rerun your work.
+In a long-lived process that's the right behavior: the connection object survives and you rerun the transaction.
 
-In a Spark task, this is the wrong layer. The task is going to fail anyway (Spark needs the exception to count toward `task.maxFailures`), the executor is going to retry on a fresh connection anyway, and the new connection will route to the new writer via DNS anyway. The wrapper's transparent-reconnect code path is doing work that's about to be thrown away.
+In a Spark task it's usually simpler to let the error fail the task.
+Spark counts the failure toward `spark.task.maxFailures`, retries the task, and the retry opens a fresh connection.
+The wrapper still earns something on that new connection: cluster endpoint DNS can point at the old writer for 15 to 20 seconds or more, and the sync failover plugins check for that when they connect.
 
 ### Connections aren't shareable across executors
 
-You can't open a connection on the driver and broadcast it. Connections aren't picklable; the wrapper's per-process caches don't survive serialization either. Every executor (and in PySpark, every partition-function call) opens its own connection.
+You can't open a connection on the driver and broadcast it.
+Connections aren't picklable, and the wrapper's per-process caches don't travel with them.
+Every Python worker, and in PySpark every partition-function call, opens its own connection.
 
 ## What the symptoms look like
 
-If you put the Python wrapper in stateful mode inside Spark executors, you'll typically see one or more of:
+If you run the Python wrapper with the default plugins inside Spark executors, you'll typically see one or more of:
 
-- **High connection setup latency on first task per executor.** You're paying topology discovery on every cold executor.
-- **A burst of `SELECT … FROM aurora_replica_status` (or equivalent) queries against your cluster** at job start, one per executor.
-- **Background threads that briefly outlive their task** and produce log noise during executor shutdown.
-- **Zombie connections** if a partition task fails before `close()` runs and the monitor thread holds a reference. The cleaner eventually catches them, but RDS sees connection-count blips.
-- **`FailoverSuccessError` raised by the wrapper, then immediately swallowed by Spark's task-retry**, leaving you to wonder what value the wrapper added on that path.
-
-None of these are correctness bugs. They're all "the wrapper is doing work that doesn't help in this runtime."
+- Extra latency on the first connect in each Python worker, from topology discovery.
+- A burst of topology queries (`aurora_replica_status()` on Aurora PostgreSQL, `information_schema.replica_host_status` on Aurora MySQL) at job start, one per worker.
+- One extra database connection per worker, held by the topology monitor, for as long as the worker lives.
+- Database sessions left open when a partition task fails before `close()` runs.
+  No wrapper thread closes them; they close when Python's garbage collector frees the connection objects.
+- `FailoverSuccessError` raised by the wrapper, then turned into a task failure and a Spark retry.
 
 ## What to use instead
 
 | Problem | Recommendation |
 |---|---|
-| Bulk read/write from PySpark to Aurora | **JDBC wrapper** via `--extra-jars`. The JDBC wrapper sits at the layer Spark drives bulk traffic through; its plugins fit per-executor JDBC connections naturally. |
-| Per-partition queries that need failover-aware error handling | **Python wrapper, [stateless mode](./UsingStatelessMode.md)**. Same exception contract; no background threads or caches. |
-| Per-partition queries where you'd rather not think about it | **RDS Proxy + plain driver (no wrapper)**. The proxy handles failover at the connection layer; you get connection pooling for free. You lose the typed exception contract and RW splitting. |
-| Driver-side control queries (watermarks, manifests, DDL) | **Python wrapper, stateful** (default). The driver is one long-lived process, which is exactly the shape the wrapper was built for. |
+| Bulk read/write from PySpark to Aurora | JDBC wrapper via `--extra-jars`. Spark's JDBC data source runs in the executor JVM and takes only a JDBC driver, so that's where a wrapper has to sit for bulk I/O. It has the same kind of per-process caches and monitor threads, but you pay for them once per executor JVM. |
+| Per-partition queries that need failover-aware error handling | Python wrapper with the [short-lived connection setup](./UsingShortLivedConnections.md). Same failover errors, no host monitoring. |
+| Per-partition queries where you'd rather not think about it | RDS Proxy and psycopg, no wrapper. The proxy handles failover and pools connections. You lose the failover errors and read/write splitting. |
+| Driver-side control queries (watermarks, manifests, DDL) | Python wrapper with the default plugins. The Spark driver is one long-lived process, which is the shape the wrapper was built for. |
 
-## A hard rule and a soft rule
+## Two rules of thumb
 
-**Hard rule:** never enable `host_monitoring` on connections that will live for less than ~30 seconds. The thread doesn't pay for itself.
+Leave host monitoring out of `plugins` when your statements finish well under `failure_detection_time_ms` (30 seconds by default).
+It's a default plugin for psycopg, so you have to set `plugins` yourself to drop it.
+Keep it (or `efm2` in the JDBC wrapper) for long statements, such as partition-sized bulk reads.
 
-**Soft rule:** if you find yourself wanting to use `read_write_splitting` inside a partition task, you probably want two separate connections, or two separate jobs, instead.
+If you find yourself wanting the Read/Write Splitting Plugin inside a partition task, you probably want two separate connections, or two separate jobs, instead.
 
-## "Then why does the Python wrapper exist for Glue at all?"
+## Where the Python wrapper fits in Glue
 
-Two reasons:
+The Glue Spark driver is a Python process.
+Anything you run before or after `spark.read` / `df.write` runs on the driver, and the driver lives for the whole job.
+That's the natural home for the Python wrapper: lookups, watermarks, manifests, DDL and post-load checks.
 
-1. **The Glue driver is a Python process.** Anything you run before/after `spark.read` / `df.write` runs on the driver, and the driver lives for the whole job. That's the natural home for the Python wrapper. Lookups, watermarks, manifests, DDL, post-load verification — all valid uses.
-
-2. **Glue Python Shell jobs exist.** They're a single-VM Python runtime with no Spark. Every feature of the Python wrapper works there exactly as designed. If your data-integration work fits in Python Shell (no need for distributed compute), use it and use the wrapper to its full extent.
-
-The mismatch is specifically with **Spark executor lifecycle**, not with Glue overall. Inside an executor, the Python wrapper is at the wrong layer; outside it (driver, Python Shell), the Python wrapper is exactly the right tool.
+Glue Python shell jobs can't run the wrapper.
+They support Python 3.6 and 3.9, and the wrapper needs Python 3.10 or later.
+On Python 3.9, pip quietly installs the last release that supports it (1.4.0), which has no Failover Plugin v2.
+For Spark jobs, use AWS Glue 4.0 or later.
 
 ## See also
 
-- [Stateless Mode](./UsingStatelessMode.md) — the supported way to use the Python wrapper in short-lived contexts
-- [Glue PySpark Guidance](./UsingFromGluePySpark.md) — concrete patterns for mixing Python wrapper (driver) and JDBC wrapper (bulk I/O)
-- [JDBC wrapper](https://github.com/aws/aws-advanced-jdbc-wrapper) — the right tool for executor-side bulk I/O
+- [Using Short-Lived Connections](./UsingShortLivedConnections.md)
+- [Using the AWS Advanced Python Wrapper from AWS Glue PySpark](./UsingFromGluePySpark.md)
+- [AWS Advanced JDBC Wrapper](https://github.com/aws/aws-advanced-jdbc-wrapper), the tool for bulk I/O in the executors

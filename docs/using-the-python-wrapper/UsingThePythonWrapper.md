@@ -115,11 +115,12 @@ For more information, see [Custom Plugins](../development-guide/LoadablePlugins.
 
 ## Runtime Guidance
 
-The wrapper's default (stateful) configuration assumes a long-lived process that holds a small number of connections for many transactions. For short-lived runtimes — Spark executors, per-task connections, jobs that open and close a connection per invocation — see:
+The default plugins assume a long-lived process that holds a small number of connections for many transactions.
+For short-lived runtimes (Spark executors, per-task connections, jobs that open and close a connection per invocation), see:
 
-- [Stateless Mode](./UsingStatelessMode.md) — strip background threads and caches; keep the failover exception contract.
-- [Using From Glue PySpark](./UsingFromGluePySpark.md) — opinionated guide for mixing the Python wrapper (driver-side) with the JDBC wrapper (executor bulk I/O).
-- [Not For Executors](./NotForExecutors.md) — when the Python wrapper is at the wrong layer, what symptoms to expect, and what to use instead.
+- [Using Short-Lived Connections](./UsingShortLivedConnections.md): a plugin set without host monitoring or read/write splitting that keeps the failover errors.
+- [Using the AWS Advanced Python Wrapper from AWS Glue PySpark](./UsingFromGluePySpark.md): an opinionated guide to using the Python wrapper on the driver and the JDBC wrapper for bulk I/O in the executors.
+- [Not For Executors: When the Python Wrapper Doesn't Fit](./NotForExecutors.md): where the Python wrapper is at the wrong layer, what symptoms to expect, and what to use instead.
 
 ## Logging
 
