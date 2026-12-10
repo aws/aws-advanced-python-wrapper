@@ -12,6 +12,7 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
+import ssl
 from typing import Any, Callable, Dict, Optional
 
 import aiomysql
@@ -47,7 +48,8 @@ class DriverHelper:
             Messages.get_formatted("Testing.FunctionNotImplementedForDriver", "get_connect_func", d.value))
 
     @staticmethod
-    def get_connect_params(host, port, user, password, db, test_driver: Optional[TestDriver] = None) -> Dict[str, Any]:
+    def get_connect_params(host, port, user, password, db, test_driver: Optional[TestDriver] = None,
+                           use_pure: bool = True) -> Dict[str, Any]:
         d: Optional[TestDriver] = test_driver
         if d is None:
             d = TestEnvironment.get_current().get_current_driver()
@@ -59,12 +61,21 @@ class DriverHelper:
             return {"host": host, "port": port, "dbname": db, "user": user, "password": password}
         if d == TestDriver.MYSQL:
             return {
-                "host": host, "port": int(port), "database": db, "user": user, "password": password, "use_pure": True}
+                "host": host, "port": int(port), "database": db, "user": user, "password": password, "use_pure": use_pure}
         if d == TestDriver.PG_ASYNC:
             # psycopg AsyncConnection.connect takes the same kwargs as sync.
             return {"host": host, "port": port, "dbname": db, "user": user, "password": password}
         if d == TestDriver.MYSQL_ASYNC:
             # aiomysql uses 'db' (not 'database'); no use_pure equivalent.
-            return {"host": host, "port": int(port), "db": db, "user": user, "password": password}
+            return {"host": host, "port": int(port), "db": db, "user": user, "password": password, "ssl": DriverHelper.get_aiomysql_ssl_context()}
         raise UnsupportedOperationError(
             Messages.get_formatted("Testing.FunctionNotImplementedForDriver", "get_connection_string", d.value))
+
+    @staticmethod
+    def get_aiomysql_ssl_context() -> ssl.SSLContext:
+        # aiomysql uses TLS only when it gets a context, and Aurora MySQL 8.4 refuses unencrypted connections.
+        # The test container has no RDS CA bundle, so encrypt without verifying, as mysql-connector does by default.
+        context = ssl.create_default_context()
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        return context

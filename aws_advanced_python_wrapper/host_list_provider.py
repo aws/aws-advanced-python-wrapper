@@ -144,9 +144,6 @@ class HostListProviderService(Protocol):
     def initial_connection_host_info(self, value: HostInfo):
         ...
 
-    def is_static_host_list_provider(self) -> bool:
-        ...
-
 
 class RdsHostListProvider(DynamicHostListProvider, HostListProvider):
     _MONITOR_CLEANUP_NANO: ClassVar[int] = 15 * 60 * 1_000_000_000  # 15 minutes

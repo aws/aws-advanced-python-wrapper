@@ -162,7 +162,7 @@ class AwsWrapperMySQLAiomysqlAsyncDialect(
         return bool(getattr(wrapper, "read_only", False))
 
     @classmethod
-    def import_dbapi(cls) -> Any:  # type: ignore[override]
+    def import_dbapi(cls) -> Any:
         # Parent's return type hint is SA's AsyncAdapt_aiomysql_dbapi class
         # specifically; ours is a shim-compatible duck-type. Use Any to
         # avoid variance grief with mypy.
@@ -231,8 +231,12 @@ class AwsWrapperMySQLAiomysqlAsyncDialect(
         #      return True so SA invalidates and the creator retries.
         # _AsyncDriverErrorNormalizeMixin handles the do_execute path;
         # this handles the cursor-creation path that runs earlier.
-        from aws_advanced_python_wrapper.errors import (FailoverError,
-                                                        FailoverFailedError)
+        from aws_advanced_python_wrapper.errors import (
+            ConnectionLifetimeError, ConnectionLifetimeSuccessError,
+            FailoverError, FailoverFailedError)
+
+        if isinstance(e, ConnectionLifetimeError):
+            return not isinstance(e, ConnectionLifetimeSuccessError)
 
         # Catch the whole FailoverError family -- including
         # TransactionResolutionUnknownError -- before upstream probes

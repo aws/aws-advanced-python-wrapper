@@ -284,7 +284,6 @@ def test_connect_incorrect_host_role(
 
     plugin_service_mock.get_host_role.side_effect = get_host_role_side_effect
     plugin_service_mock.initial_connection_host_info = reader_host_incorrect_role
-    host_list_provider_service_mock.is_static_host_list_provider.return_value = False
 
     connect_func_mock.return_value = reader_conn_mock
     conn = plugin.connect(
@@ -497,7 +496,6 @@ def test_connect_error_updating_host_read_write_splitting(
         return HostRole.WRITER
 
     plugin_service_mock.get_host_role.side_effect = get_host_role_side_effect
-    host_list_provider_service_mock.is_static_host_list_provider.return_value = False
 
     connect_func_mock.return_value = reader_conn_mock
 

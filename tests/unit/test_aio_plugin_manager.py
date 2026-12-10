@@ -242,7 +242,7 @@ def test_plugin_manager_preserves_user_plugin_order():
 def test_connect_walks_pipeline_in_order_and_default_plugin_opens_connection():
     log: List[str] = []
     svc = _mk_service()
-    dialect: FakeAsyncDriverDialect = svc.driver_dialect  # type: ignore[assignment]
+    dialect: FakeAsyncDriverDialect = svc.driver_dialect
     a = RecorderPlugin("A", log)
     b = RecorderPlugin("B", log)
     mgr = AsyncPluginManager(svc, _props(), plugins=[a, b])

@@ -315,18 +315,18 @@ lxml = ["lxml"]
 
 [[package]]
 name = "boto3"
-version = "1.44.12"
+version = "1.44.19"
 description = "The AWS SDK for Python (Boto3)"
 optional = false
 python-versions = ">=3.10"
 groups = ["main", "test"]
 files = [
-    {file = "boto3-1.44.12-py3-none-any.whl", hash = "sha256:9f1cf241303edb523af912ebdc001e0563301d9ba8eef076d25fe9a8bfb6efaf"},
-    {file = "boto3-1.44.12.tar.gz", hash = "sha256:7459cd7a476eef9a5a8044f5cd6b2dfa47cef0fcb74aefa951e154c5102b1199"},
+    {file = "boto3-1.44.19-py3-none-any.whl", hash = "sha256:44a0df026f03730a3b075c0aa21262d2d8361d1457d6d9c86a038548f7e4b537"},
+    {file = "boto3-1.44.19.tar.gz", hash = "sha256:34e1d0fd923c25435c95131e9c2da4bef1c937d2fe2655d59f200601ab53f3fd"},
 ]
 
 [package.dependencies]
-botocore = ">=1.44.12,<1.45.0"
+botocore = ">=1.44.19,<1.45.0"
 jmespath = ">=0.7.1,<2.0.0"
 s3transfer = ">=0.19.0,<0.20.0"
 
@@ -335,14 +335,14 @@ crt = ["botocore[crt] (>=1.21.0,<2.0a0)"]
 
 [[package]]
 name = "boto3-stubs"
-version = "1.44.12"
-description = "Type annotations for boto3 1.44.12 generated with mypy-boto3-builder 8.12.0"
+version = "1.44.19"
+description = "Type annotations for boto3 1.44.19 generated with mypy-boto3-builder 8.12.0"
 optional = false
 python-versions = ">=3.9"
 groups = ["dev"]
 files = [
-    {file = "boto3_stubs-1.44.12-py3-none-any.whl", hash = "sha256:498e8f18afe1ec3a741c0c45b1cbdbf2994c85bce706dbb1127b2d4fea8074ea"},
-    {file = "boto3_stubs-1.44.12.tar.gz", hash = "sha256:a9ff6161856ab9258ad8c1faa3112951a53b028a7b36858c652047c3bf2200c1"},
+    {file = "boto3_stubs-1.44.19-py3-none-any.whl", hash = "sha256:edb142ba6b9ea8f2234ffc5bcd0aefd8faca7b5de1c739e123f3b74795cb0a60"},
+    {file = "boto3_stubs-1.44.19.tar.gz", hash = "sha256:21283aff8460d72c3a7912599ba4c6be045b7d6f9989a7f4345dc4f70a92b947"},
 ]
 
 [package.dependencies]
@@ -362,16 +362,18 @@ agent-discovery = ["mypy-boto3-agent-discovery (>=1.44.0,<1.45.0)"]
 agent-registry = ["mypy-boto3-agent-registry (>=1.44.0,<1.45.0)"]
 agent-registry-control = ["mypy-boto3-agent-registry-control (>=1.44.0,<1.45.0)"]
 aiops = ["mypy-boto3-aiops (>=1.44.0,<1.45.0)"]
-all = ["mypy-boto3-abuse-signal (>=1.44.0,<1.45.0)", "mypy-boto3-accessanalyzer (>=1.44.0,<1.45.0)", "mypy-boto3-account (>=1.44.0,<1.45.0)", "mypy-boto3-account-access (>=1.44.0,<1.45.0)", "mypy-boto3-account-access-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-acm (>=1.44.0,<1.45.0)", "mypy-boto3-acm-pca (>=1.44.0,<1.45.0)", "mypy-boto3-agent-discovery (>=1.44.0,<1.45.0)", "mypy-boto3-agent-registry (>=1.44.0,<1.45.0)", "mypy-boto3-agent-registry-control (>=1.44.0,<1.45.0)", "mypy-boto3-aiops (>=1.44.0,<1.45.0)", "mypy-boto3-amp (>=1.44.0,<1.45.0)", "mypy-boto3-amplify (>=1.44.0,<1.45.0)", "mypy-boto3-amplifybackend (>=1.44.0,<1.45.0)", "mypy-boto3-amplifyuibuilder (>=1.44.0,<1.45.0)", "mypy-boto3-apigateway (>=1.44.0,<1.45.0)", "mypy-boto3-apigatewaymanagementapi (>=1.44.0,<1.45.0)", "mypy-boto3-apigatewayv2 (>=1.44.0,<1.45.0)", "mypy-boto3-apiportal (>=1.44.0,<1.45.0)", "mypy-boto3-appconfig (>=1.44.0,<1.45.0)", "mypy-boto3-appconfigdata (>=1.44.0,<1.45.0)", "mypy-boto3-appfabric (>=1.44.0,<1.45.0)", "mypy-boto3-appflow (>=1.44.0,<1.45.0)", "mypy-boto3-appintegrations (>=1.44.0,<1.45.0)", "mypy-boto3-application-autoscaling (>=1.44.0,<1.45.0)", "mypy-boto3-application-insights (>=1.44.0,<1.45.0)", "mypy-boto3-application-signals (>=1.44.0,<1.45.0)", "mypy-boto3-applicationcostprofiler (>=1.44.0,<1.45.0)", "mypy-boto3-appmesh (>=1.44.0,<1.45.0)", "mypy-boto3-apprunner (>=1.44.0,<1.45.0)", "mypy-boto3-appstream (>=1.44.0,<1.45.0)", "mypy-boto3-appsync (>=1.44.0,<1.45.0)", "mypy-boto3-arc-region-switch (>=1.44.0,<1.45.0)", "mypy-boto3-arc-zonal-shift (>=1.44.0,<1.45.0)", "mypy-boto3-artifact (>=1.44.0,<1.45.0)", "mypy-boto3-athena (>=1.44.0,<1.45.0)", "mypy-boto3-auditmanager (>=1.44.0,<1.45.0)", "mypy-boto3-autoscaling (>=1.44.0,<1.45.0)", "mypy-boto3-autoscaling-plans (>=1.44.0,<1.45.0)", "mypy-boto3-b2bi (>=1.44.0,<1.45.0)", "mypy-boto3-backup (>=1.44.0,<1.45.0)", "mypy-boto3-backup-gateway (>=1.44.0,<1.45.0)", "mypy-boto3-backupsearch (>=1.44.0,<1.45.0)", "mypy-boto3-batch (>=1.44.0,<1.45.0)", "mypy-boto3-bcm-dashboards (>=1.44.0,<1.45.0)", "mypy-boto3-bcm-data-exports (>=1.44.0,<1.45.0)", "mypy-boto3-bcm-pricing-calculator (>=1.44.0,<1.45.0)", "mypy-boto3-bcm-recommended-actions (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-agent (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-agent-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-agentcore (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-agentcore-control (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-data-automation (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-data-automation-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-billing (>=1.44.0,<1.45.0)", "mypy-boto3-billingconductor (>=1.44.0,<1.45.0)", "mypy-boto3-braket (>=1.44.0,<1.45.0)", "mypy-boto3-budgets (>=1.44.0,<1.45.0)", "mypy-boto3-ce (>=1.44.0,<1.45.0)", "mypy-boto3-chatbot (>=1.44.0,<1.45.0)", "mypy-boto3-chime (>=1.44.0,<1.45.0)", "mypy-boto3-chime-sdk-identity (>=1.44.0,<1.45.0)", "mypy-boto3-chime-sdk-media-pipelines (>=1.44.0,<1.45.0)", "mypy-boto3-chime-sdk-meetings (>=1.44.0,<1.45.0)", "mypy-boto3-chime-sdk-messaging (>=1.44.0,<1.45.0)", "mypy-boto3-chime-sdk-voice (>=1.44.0,<1.45.0)", "mypy-boto3-cleanrooms (>=1.44.0,<1.45.0)", "mypy-boto3-cleanroomsml (>=1.44.0,<1.45.0)", "mypy-boto3-cloud9 (>=1.44.0,<1.45.0)", "mypy-boto3-cloudcontrol (>=1.44.0,<1.45.0)", "mypy-boto3-clouddirectory (>=1.44.0,<1.45.0)", "mypy-boto3-cloudformation (>=1.44.0,<1.45.0)", "mypy-boto3-cloudfront (>=1.44.0,<1.45.0)", "mypy-boto3-cloudfront-keyvaluestore (>=1.44.0,<1.45.0)", "mypy-boto3-cloudhsm (>=1.44.0,<1.45.0)", "mypy-boto3-cloudhsmv2 (>=1.44.0,<1.45.0)", "mypy-boto3-cloudsearch (>=1.44.0,<1.45.0)", "mypy-boto3-cloudsearchdomain (>=1.44.0,<1.45.0)", "mypy-boto3-cloudtrail (>=1.44.0,<1.45.0)", "mypy-boto3-cloudtrail-data (>=1.44.0,<1.45.0)", "mypy-boto3-cloudwatch (>=1.44.0,<1.45.0)", "mypy-boto3-cloudwatchomni (>=1.44.0,<1.45.0)", "mypy-boto3-codeartifact (>=1.44.0,<1.45.0)", "mypy-boto3-codebuild (>=1.44.0,<1.45.0)", "mypy-boto3-codecatalyst (>=1.44.0,<1.45.0)", "mypy-boto3-codecommit (>=1.44.0,<1.45.0)", "mypy-boto3-codeconnections (>=1.44.0,<1.45.0)", "mypy-boto3-codedeploy (>=1.44.0,<1.45.0)", "mypy-boto3-codeguru-reviewer (>=1.44.0,<1.45.0)", "mypy-boto3-codeguru-security (>=1.44.0,<1.45.0)", "mypy-boto3-codeguruprofiler (>=1.44.0,<1.45.0)", "mypy-boto3-codepipeline (>=1.44.0,<1.45.0)", "mypy-boto3-codestar-connections (>=1.44.0,<1.45.0)", "mypy-boto3-codestar-notifications (>=1.44.0,<1.45.0)", "mypy-boto3-cognito-identity (>=1.44.0,<1.45.0)", "mypy-boto3-cognito-idp (>=1.44.0,<1.45.0)", "mypy-boto3-cognito-sync (>=1.44.0,<1.45.0)", "mypy-boto3-comprehend (>=1.44.0,<1.45.0)", "mypy-boto3-comprehendmedical (>=1.44.0,<1.45.0)", "mypy-boto3-compute-optimizer (>=1.44.0,<1.45.0)", "mypy-boto3-compute-optimizer-automation (>=1.44.0,<1.45.0)", "mypy-boto3-config (>=1.44.0,<1.45.0)", "mypy-boto3-connect (>=1.44.0,<1.45.0)", "mypy-boto3-connect-contact-lens (>=1.44.0,<1.45.0)", "mypy-boto3-connectcampaigns (>=1.44.0,<1.45.0)", "mypy-boto3-connectcampaignsv2 (>=1.44.0,<1.45.0)", "mypy-boto3-connectcases (>=1.44.0,<1.45.0)", "mypy-boto3-connecthealth (>=1.44.0,<1.45.0)", "mypy-boto3-connectparticipant (>=1.44.0,<1.45.0)", "mypy-boto3-connectscheduling (>=1.44.0,<1.45.0)", "mypy-boto3-continuum (>=1.44.0,<1.45.0)", "mypy-boto3-controlcatalog (>=1.44.0,<1.45.0)", "mypy-boto3-controltower (>=1.44.0,<1.45.0)", "mypy-boto3-cost-optimization-hub (>=1.44.0,<1.45.0)", "mypy-boto3-cur (>=1.44.0,<1.45.0)", "mypy-boto3-customer-profiles (>=1.44.0,<1.45.0)", "mypy-boto3-databrew (>=1.44.0,<1.45.0)", "mypy-boto3-dataexchange (>=1.44.0,<1.45.0)", "mypy-boto3-datapipeline (>=1.44.0,<1.45.0)", "mypy-boto3-datasync (>=1.44.0,<1.45.0)", "mypy-boto3-datazone (>=1.44.0,<1.45.0)", "mypy-boto3-dax (>=1.44.0,<1.45.0)", "mypy-boto3-deadline (>=1.44.0,<1.45.0)", "mypy-boto3-detective (>=1.44.0,<1.45.0)", "mypy-boto3-devicefarm (>=1.44.0,<1.45.0)", "mypy-boto3-devops-agent (>=1.44.0,<1.45.0)", "mypy-boto3-devops-guru (>=1.44.0,<1.45.0)", "mypy-boto3-directconnect (>=1.44.0,<1.45.0)", "mypy-boto3-discovery (>=1.44.0,<1.45.0)", "mypy-boto3-dlm (>=1.44.0,<1.45.0)", "mypy-boto3-dms (>=1.44.0,<1.45.0)", "mypy-boto3-docdb (>=1.44.0,<1.45.0)", "mypy-boto3-docdb-elastic (>=1.44.0,<1.45.0)", "mypy-boto3-drs (>=1.44.0,<1.45.0)", "mypy-boto3-ds (>=1.44.0,<1.45.0)", "mypy-boto3-ds-data (>=1.44.0,<1.45.0)", "mypy-boto3-dsql (>=1.44.0,<1.45.0)", "mypy-boto3-dynamodb (>=1.44.0,<1.45.0)", "mypy-boto3-dynamodbstreams (>=1.44.0,<1.45.0)", "mypy-boto3-ebs (>=1.44.0,<1.45.0)", "mypy-boto3-ec2 (>=1.44.0,<1.45.0)", "mypy-boto3-ec2-instance-connect (>=1.44.0,<1.45.0)", "mypy-boto3-ecr (>=1.44.0,<1.45.0)", "mypy-boto3-ecr-public (>=1.44.0,<1.45.0)", "mypy-boto3-ecs (>=1.44.0,<1.45.0)", "mypy-boto3-efs (>=1.44.0,<1.45.0)", "mypy-boto3-eks (>=1.44.0,<1.45.0)", "mypy-boto3-eks-auth (>=1.44.0,<1.45.0)", "mypy-boto3-elasticache (>=1.44.0,<1.45.0)", "mypy-boto3-elasticbeanstalk (>=1.44.0,<1.45.0)", "mypy-boto3-elb (>=1.44.0,<1.45.0)", "mypy-boto3-elb-proxy (>=1.44.0,<1.45.0)", "mypy-boto3-elbv2 (>=1.44.0,<1.45.0)", "mypy-boto3-elementalinference (>=1.44.0,<1.45.0)", "mypy-boto3-emr (>=1.44.0,<1.45.0)", "mypy-boto3-emr-containers (>=1.44.0,<1.45.0)", "mypy-boto3-emr-serverless (>=1.44.0,<1.45.0)", "mypy-boto3-endusermessaging (>=1.44.0,<1.45.0)", "mypy-boto3-entityresolution (>=1.44.0,<1.45.0)", "mypy-boto3-es (>=1.44.0,<1.45.0)", "mypy-boto3-eventbridgev2 (>=1.44.0,<1.45.0)", "mypy-boto3-events (>=1.44.0,<1.45.0)", "mypy-boto3-evs (>=1.44.0,<1.45.0)", "mypy-boto3-firehose (>=1.44.0,<1.45.0)", "mypy-boto3-fis (>=1.44.0,<1.45.0)", "mypy-boto3-fms (>=1.44.0,<1.45.0)", "mypy-boto3-forecast (>=1.44.0,<1.45.0)", "mypy-boto3-forecastquery (>=1.44.0,<1.45.0)", "mypy-boto3-frauddetector (>=1.44.0,<1.45.0)", "mypy-boto3-freetier (>=1.44.0,<1.45.0)", "mypy-boto3-fsx (>=1.44.0,<1.45.0)", "mypy-boto3-gamelift (>=1.44.0,<1.45.0)", "mypy-boto3-gameliftstreams (>=1.44.0,<1.45.0)", "mypy-boto3-geo-maps (>=1.44.0,<1.45.0)", "mypy-boto3-geo-places (>=1.44.0,<1.45.0)", "mypy-boto3-geo-routes (>=1.44.0,<1.45.0)", "mypy-boto3-glacier (>=1.44.0,<1.45.0)", "mypy-boto3-globalaccelerator (>=1.44.0,<1.45.0)", "mypy-boto3-glue (>=1.44.0,<1.45.0)", "mypy-boto3-grafana (>=1.44.0,<1.45.0)", "mypy-boto3-greengrass (>=1.44.0,<1.45.0)", "mypy-boto3-greengrassv2 (>=1.44.0,<1.45.0)", "mypy-boto3-groundstation (>=1.44.0,<1.45.0)", "mypy-boto3-guardduty (>=1.44.0,<1.45.0)", "mypy-boto3-health (>=1.44.0,<1.45.0)", "mypy-boto3-healthlake (>=1.44.0,<1.45.0)", "mypy-boto3-iam (>=1.44.0,<1.45.0)", "mypy-boto3-iam-toolbox (>=1.44.0,<1.45.0)", "mypy-boto3-identitystore (>=1.44.0,<1.45.0)", "mypy-boto3-imagebuilder (>=1.44.0,<1.45.0)", "mypy-boto3-importexport (>=1.44.0,<1.45.0)", "mypy-boto3-inspector (>=1.44.0,<1.45.0)", "mypy-boto3-inspector-scan (>=1.44.0,<1.45.0)", "mypy-boto3-inspector2 (>=1.44.0,<1.45.0)", "mypy-boto3-interconnect (>=1.44.0,<1.45.0)", "mypy-boto3-internetmonitor (>=1.44.0,<1.45.0)", "mypy-boto3-invoicing (>=1.44.0,<1.45.0)", "mypy-boto3-iot (>=1.44.0,<1.45.0)", "mypy-boto3-iot-data (>=1.44.0,<1.45.0)", "mypy-boto3-iot-jobs-data (>=1.44.0,<1.45.0)", "mypy-boto3-iot-managed-integrations (>=1.44.0,<1.45.0)", "mypy-boto3-iotdeviceadvisor (>=1.44.0,<1.45.0)", "mypy-boto3-iotfleetwise (>=1.44.0,<1.45.0)", "mypy-boto3-iotsecuretunneling (>=1.44.0,<1.45.0)", "mypy-boto3-iotsitewise (>=1.44.0,<1.45.0)", "mypy-boto3-iotthingsgraph (>=1.44.0,<1.45.0)", "mypy-boto3-iottwinmaker (>=1.44.0,<1.45.0)", "mypy-boto3-iotwireless (>=1.44.0,<1.45.0)", "mypy-boto3-ivs (>=1.44.0,<1.45.0)", "mypy-boto3-ivs-realtime (>=1.44.0,<1.45.0)", "mypy-boto3-ivschat (>=1.44.0,<1.45.0)", "mypy-boto3-kafka (>=1.44.0,<1.45.0)", "mypy-boto3-kafkaconnect (>=1.44.0,<1.45.0)", "mypy-boto3-kendra (>=1.44.0,<1.45.0)", "mypy-boto3-kendra-ranking (>=1.44.0,<1.45.0)", "mypy-boto3-keyspaces (>=1.44.0,<1.45.0)", "mypy-boto3-keyspacesstreams (>=1.44.0,<1.45.0)", "mypy-boto3-kinesis (>=1.44.0,<1.45.0)", "mypy-boto3-kinesis-video-archived-media (>=1.44.0,<1.45.0)", "mypy-boto3-kinesis-video-media (>=1.44.0,<1.45.0)", "mypy-boto3-kinesis-video-signaling (>=1.44.0,<1.45.0)", "mypy-boto3-kinesis-video-webrtc-storage (>=1.44.0,<1.45.0)", "mypy-boto3-kinesisanalytics (>=1.44.0,<1.45.0)", "mypy-boto3-kinesisanalyticsv2 (>=1.44.0,<1.45.0)", "mypy-boto3-kinesisvideo (>=1.44.0,<1.45.0)", "mypy-boto3-kms (>=1.44.0,<1.45.0)", "mypy-boto3-lakeformation (>=1.44.0,<1.45.0)", "mypy-boto3-lambda (>=1.44.0,<1.45.0)", "mypy-boto3-lambda-core (>=1.44.0,<1.45.0)", "mypy-boto3-lambda-microvms (>=1.44.0,<1.45.0)", "mypy-boto3-lambda-web (>=1.44.0,<1.45.0)", "mypy-boto3-launch-wizard (>=1.44.0,<1.45.0)", "mypy-boto3-lex-models (>=1.44.0,<1.45.0)", "mypy-boto3-lex-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-lexv2-models (>=1.44.0,<1.45.0)", "mypy-boto3-lexv2-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-license-manager (>=1.44.0,<1.45.0)", "mypy-boto3-license-manager-linux-subscriptions (>=1.44.0,<1.45.0)", "mypy-boto3-license-manager-user-subscriptions (>=1.44.0,<1.45.0)", "mypy-boto3-lightsail (>=1.44.0,<1.45.0)", "mypy-boto3-location (>=1.44.0,<1.45.0)", "mypy-boto3-logs (>=1.44.0,<1.45.0)", "mypy-boto3-lookoutequipment (>=1.44.0,<1.45.0)", "mypy-boto3-m2 (>=1.44.0,<1.45.0)", "mypy-boto3-machinelearning (>=1.44.0,<1.45.0)", "mypy-boto3-macie2 (>=1.44.0,<1.45.0)", "mypy-boto3-mailmanager (>=1.44.0,<1.45.0)", "mypy-boto3-managedblockchain (>=1.44.0,<1.45.0)", "mypy-boto3-managedblockchain-query (>=1.44.0,<1.45.0)", "mypy-boto3-marketplace-agreement (>=1.44.0,<1.45.0)", "mypy-boto3-marketplace-catalog (>=1.44.0,<1.45.0)", "mypy-boto3-marketplace-deployment (>=1.44.0,<1.45.0)", "mypy-boto3-marketplace-discovery (>=1.44.0,<1.45.0)", "mypy-boto3-marketplace-entitlement (>=1.44.0,<1.45.0)", "mypy-boto3-marketplace-reporting (>=1.44.0,<1.45.0)", "mypy-boto3-marketplacecommerceanalytics (>=1.44.0,<1.45.0)", "mypy-boto3-mediaconnect (>=1.44.0,<1.45.0)", "mypy-boto3-mediaconvert (>=1.44.0,<1.45.0)", "mypy-boto3-medialive (>=1.44.0,<1.45.0)", "mypy-boto3-mediapackage (>=1.44.0,<1.45.0)", "mypy-boto3-mediapackage-vod (>=1.44.0,<1.45.0)", "mypy-boto3-mediapackagev2 (>=1.44.0,<1.45.0)", "mypy-boto3-mediastore (>=1.44.0,<1.45.0)", "mypy-boto3-mediastore-data (>=1.44.0,<1.45.0)", "mypy-boto3-mediatailor (>=1.44.0,<1.45.0)", "mypy-boto3-medical-imaging (>=1.44.0,<1.45.0)", "mypy-boto3-memorydb (>=1.44.0,<1.45.0)", "mypy-boto3-meteringmarketplace (>=1.44.0,<1.45.0)", "mypy-boto3-mgh (>=1.44.0,<1.45.0)", "mypy-boto3-mgn (>=1.44.0,<1.45.0)", "mypy-boto3-migration-hub-refactor-spaces (>=1.44.0,<1.45.0)", "mypy-boto3-migrationhub-config (>=1.44.0,<1.45.0)", "mypy-boto3-migrationhuborchestrator (>=1.44.0,<1.45.0)", "mypy-boto3-migrationhubstrategy (>=1.44.0,<1.45.0)", "mypy-boto3-mpa (>=1.44.0,<1.45.0)", "mypy-boto3-mq (>=1.44.0,<1.45.0)", "mypy-boto3-mturk (>=1.44.0,<1.45.0)", "mypy-boto3-mwaa (>=1.44.0,<1.45.0)", "mypy-boto3-mwaa-serverless (>=1.44.0,<1.45.0)", "mypy-boto3-neptune (>=1.44.0,<1.45.0)", "mypy-boto3-neptune-graph (>=1.44.0,<1.45.0)", "mypy-boto3-neptunedata (>=1.44.0,<1.45.0)", "mypy-boto3-network-firewall (>=1.44.0,<1.45.0)", "mypy-boto3-network-security-manager (>=1.44.0,<1.45.0)", "mypy-boto3-networkflowmonitor (>=1.44.0,<1.45.0)", "mypy-boto3-networkmanager (>=1.44.0,<1.45.0)", "mypy-boto3-networkmonitor (>=1.44.0,<1.45.0)", "mypy-boto3-notifications (>=1.44.0,<1.45.0)", "mypy-boto3-notificationscontacts (>=1.44.0,<1.45.0)", "mypy-boto3-nova-act (>=1.44.0,<1.45.0)", "mypy-boto3-oam (>=1.44.0,<1.45.0)", "mypy-boto3-observabilityadmin (>=1.44.0,<1.45.0)", "mypy-boto3-odb (>=1.44.0,<1.45.0)", "mypy-boto3-omics (>=1.44.0,<1.45.0)", "mypy-boto3-opensearch (>=1.44.0,<1.45.0)", "mypy-boto3-opensearchmemory (>=1.44.0,<1.45.0)", "mypy-boto3-opensearchserverless (>=1.44.0,<1.45.0)", "mypy-boto3-organizations (>=1.44.0,<1.45.0)", "mypy-boto3-osis (>=1.44.0,<1.45.0)", "mypy-boto3-outposts (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-account (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-benefits (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-channel (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-marketing (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-revenue-measurement (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-selling (>=1.44.0,<1.45.0)", "mypy-boto3-payment-cryptography (>=1.44.0,<1.45.0)", "mypy-boto3-payment-cryptography-data (>=1.44.0,<1.45.0)", "mypy-boto3-payments (>=1.44.0,<1.45.0)", "mypy-boto3-pca-connector-ad (>=1.44.0,<1.45.0)", "mypy-boto3-pca-connector-scep (>=1.44.0,<1.45.0)", "mypy-boto3-pcs (>=1.44.0,<1.45.0)", "mypy-boto3-personalize (>=1.44.0,<1.45.0)", "mypy-boto3-personalize-events (>=1.44.0,<1.45.0)", "mypy-boto3-personalize-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-pi (>=1.44.0,<1.45.0)", "mypy-boto3-pinpoint (>=1.44.0,<1.45.0)", "mypy-boto3-pinpoint-email (>=1.44.0,<1.45.0)", "mypy-boto3-pinpoint-sms-voice (>=1.44.0,<1.45.0)", "mypy-boto3-pinpoint-sms-voice-v2 (>=1.44.0,<1.45.0)", "mypy-boto3-pipes (>=1.44.0,<1.45.0)", "mypy-boto3-polly (>=1.44.0,<1.45.0)", "mypy-boto3-pricing (>=1.44.0,<1.45.0)", "mypy-boto3-pricing-plan-manager (>=1.44.0,<1.45.0)", "mypy-boto3-proton (>=1.44.0,<1.45.0)", "mypy-boto3-qapps (>=1.44.0,<1.45.0)", "mypy-boto3-qbusiness (>=1.44.0,<1.45.0)", "mypy-boto3-qconnect (>=1.44.0,<1.45.0)", "mypy-boto3-quicksight (>=1.44.0,<1.45.0)", "mypy-boto3-ram (>=1.44.0,<1.45.0)", "mypy-boto3-rbin (>=1.44.0,<1.45.0)", "mypy-boto3-rds (>=1.44.0,<1.45.0)", "mypy-boto3-rds-data (>=1.44.0,<1.45.0)", "mypy-boto3-redshift (>=1.44.0,<1.45.0)", "mypy-boto3-redshift-data (>=1.44.0,<1.45.0)", "mypy-boto3-redshift-serverless (>=1.44.0,<1.45.0)", "mypy-boto3-rekognition (>=1.44.0,<1.45.0)", "mypy-boto3-repostspace (>=1.44.0,<1.45.0)", "mypy-boto3-resiliencehub (>=1.44.0,<1.45.0)", "mypy-boto3-resiliencehubv2 (>=1.44.0,<1.45.0)", "mypy-boto3-resource-explorer-2 (>=1.44.0,<1.45.0)", "mypy-boto3-resource-groups (>=1.44.0,<1.45.0)", "mypy-boto3-resourcegroupstaggingapi (>=1.44.0,<1.45.0)", "mypy-boto3-rolesanywhere (>=1.44.0,<1.45.0)", "mypy-boto3-route53 (>=1.44.0,<1.45.0)", "mypy-boto3-route53-recovery-cluster (>=1.44.0,<1.45.0)", "mypy-boto3-route53-recovery-control-config (>=1.44.0,<1.45.0)", "mypy-boto3-route53-recovery-readiness (>=1.44.0,<1.45.0)", "mypy-boto3-route53domains (>=1.44.0,<1.45.0)", "mypy-boto3-route53globalresolver (>=1.44.0,<1.45.0)", "mypy-boto3-route53profiles (>=1.44.0,<1.45.0)", "mypy-boto3-route53resolver (>=1.44.0,<1.45.0)", "mypy-boto3-rtbfabric (>=1.44.0,<1.45.0)", "mypy-boto3-rum (>=1.44.0,<1.45.0)", "mypy-boto3-s3 (>=1.44.0,<1.45.0)", "mypy-boto3-s3control (>=1.44.0,<1.45.0)", "mypy-boto3-s3files (>=1.44.0,<1.45.0)", "mypy-boto3-s3outposts (>=1.44.0,<1.45.0)", "mypy-boto3-s3tables (>=1.44.0,<1.45.0)", "mypy-boto3-s3vectors (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-a2i-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-edge (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-featurestore-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-gateway-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-geospatial (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-inference-router-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-metrics (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-sagemakerjobruntime (>=1.44.0,<1.45.0)", "mypy-boto3-sagemakertrainingsessionruntime (>=1.44.0,<1.45.0)", "mypy-boto3-savingsplans (>=1.44.0,<1.45.0)", "mypy-boto3-scheduler (>=1.44.0,<1.45.0)", "mypy-boto3-schemas (>=1.44.0,<1.45.0)", "mypy-boto3-sdb (>=1.44.0,<1.45.0)", "mypy-boto3-secretsmanager (>=1.44.0,<1.45.0)", "mypy-boto3-security-ir (>=1.44.0,<1.45.0)", "mypy-boto3-securityagent (>=1.44.0,<1.45.0)", "mypy-boto3-securityhub (>=1.44.0,<1.45.0)", "mypy-boto3-securitylake (>=1.44.0,<1.45.0)", "mypy-boto3-serverlessrepo (>=1.44.0,<1.45.0)", "mypy-boto3-service-quotas (>=1.44.0,<1.45.0)", "mypy-boto3-servicecatalog (>=1.44.0,<1.45.0)", "mypy-boto3-servicecatalog-appregistry (>=1.44.0,<1.45.0)", "mypy-boto3-servicediscovery (>=1.44.0,<1.45.0)", "mypy-boto3-ses (>=1.44.0,<1.45.0)", "mypy-boto3-sesv2 (>=1.44.0,<1.45.0)", "mypy-boto3-shield (>=1.44.0,<1.45.0)", "mypy-boto3-signer (>=1.44.0,<1.45.0)", "mypy-boto3-signer-data (>=1.44.0,<1.45.0)", "mypy-boto3-signin (>=1.44.0,<1.45.0)", "mypy-boto3-simpledbv2 (>=1.44.0,<1.45.0)", "mypy-boto3-snow-device-management (>=1.44.0,<1.45.0)", "mypy-boto3-snowball (>=1.44.0,<1.45.0)", "mypy-boto3-sns (>=1.44.0,<1.45.0)", "mypy-boto3-socialmessaging (>=1.44.0,<1.45.0)", "mypy-boto3-sqs (>=1.44.0,<1.45.0)", "mypy-boto3-ssm (>=1.44.0,<1.45.0)", "mypy-boto3-ssm-contacts (>=1.44.0,<1.45.0)", "mypy-boto3-ssm-guiconnect (>=1.44.0,<1.45.0)", "mypy-boto3-ssm-incidents (>=1.44.0,<1.45.0)", "mypy-boto3-ssm-quicksetup (>=1.44.0,<1.45.0)", "mypy-boto3-ssm-sap (>=1.44.0,<1.45.0)", "mypy-boto3-sso (>=1.44.0,<1.45.0)", "mypy-boto3-sso-admin (>=1.44.0,<1.45.0)", "mypy-boto3-sso-oidc (>=1.44.0,<1.45.0)", "mypy-boto3-stepfunctions (>=1.44.0,<1.45.0)", "mypy-boto3-storagegateway (>=1.44.0,<1.45.0)", "mypy-boto3-sts (>=1.44.0,<1.45.0)", "mypy-boto3-supplychain (>=1.44.0,<1.45.0)", "mypy-boto3-support (>=1.44.0,<1.45.0)", "mypy-boto3-support-app (>=1.44.0,<1.45.0)", "mypy-boto3-supportauthz (>=1.44.0,<1.45.0)", "mypy-boto3-sustainability (>=1.44.0,<1.45.0)", "mypy-boto3-swf (>=1.44.0,<1.45.0)", "mypy-boto3-synthetics (>=1.44.0,<1.45.0)", "mypy-boto3-taxsettings (>=1.44.0,<1.45.0)", "mypy-boto3-textract (>=1.44.0,<1.45.0)", "mypy-boto3-timestream-influxdb (>=1.44.0,<1.45.0)", "mypy-boto3-timestream-query (>=1.44.0,<1.45.0)", "mypy-boto3-timestream-write (>=1.44.0,<1.45.0)", "mypy-boto3-transcribe (>=1.44.0,<1.45.0)", "mypy-boto3-transfer (>=1.44.0,<1.45.0)", "mypy-boto3-translate (>=1.44.0,<1.45.0)", "mypy-boto3-trustedadvisor (>=1.44.0,<1.45.0)", "mypy-boto3-uxc (>=1.44.0,<1.45.0)", "mypy-boto3-verifiedpermissions (>=1.44.0,<1.45.0)", "mypy-boto3-voice-id (>=1.44.0,<1.45.0)", "mypy-boto3-vpc-lattice (>=1.44.0,<1.45.0)", "mypy-boto3-waf (>=1.44.0,<1.45.0)", "mypy-boto3-waf-regional (>=1.44.0,<1.45.0)", "mypy-boto3-wafv2 (>=1.44.0,<1.45.0)", "mypy-boto3-wellarchitected (>=1.44.0,<1.45.0)", "mypy-boto3-wickr (>=1.44.0,<1.45.0)", "mypy-boto3-wisdom (>=1.44.0,<1.45.0)", "mypy-boto3-workdocs (>=1.44.0,<1.45.0)", "mypy-boto3-workmail (>=1.44.0,<1.45.0)", "mypy-boto3-workmailmessageflow (>=1.44.0,<1.45.0)", "mypy-boto3-workspaces (>=1.44.0,<1.45.0)", "mypy-boto3-workspaces-instances (>=1.44.0,<1.45.0)", "mypy-boto3-workspaces-thin-client (>=1.44.0,<1.45.0)", "mypy-boto3-workspaces-web (>=1.44.0,<1.45.0)", "mypy-boto3-xray (>=1.44.0,<1.45.0)"]
+all = ["mypy-boto3-abuse-signal (>=1.44.0,<1.45.0)", "mypy-boto3-accessanalyzer (>=1.44.0,<1.45.0)", "mypy-boto3-account (>=1.44.0,<1.45.0)", "mypy-boto3-account-access (>=1.44.0,<1.45.0)", "mypy-boto3-account-access-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-acm (>=1.44.0,<1.45.0)", "mypy-boto3-acm-pca (>=1.44.0,<1.45.0)", "mypy-boto3-agent-discovery (>=1.44.0,<1.45.0)", "mypy-boto3-agent-registry (>=1.44.0,<1.45.0)", "mypy-boto3-agent-registry-control (>=1.44.0,<1.45.0)", "mypy-boto3-aiops (>=1.44.0,<1.45.0)", "mypy-boto3-amp (>=1.44.0,<1.45.0)", "mypy-boto3-amplify (>=1.44.0,<1.45.0)", "mypy-boto3-amplifybackend (>=1.44.0,<1.45.0)", "mypy-boto3-amplifygen3 (>=1.44.0,<1.45.0)", "mypy-boto3-amplifyuibuilder (>=1.44.0,<1.45.0)", "mypy-boto3-apigateway (>=1.44.0,<1.45.0)", "mypy-boto3-apigatewaymanagementapi (>=1.44.0,<1.45.0)", "mypy-boto3-apigatewayv2 (>=1.44.0,<1.45.0)", "mypy-boto3-apiportal (>=1.44.0,<1.45.0)", "mypy-boto3-appconfig (>=1.44.0,<1.45.0)", "mypy-boto3-appconfigcloudextension (>=1.44.0,<1.45.0)", "mypy-boto3-appconfigdata (>=1.44.0,<1.45.0)", "mypy-boto3-appfabric (>=1.44.0,<1.45.0)", "mypy-boto3-appflow (>=1.44.0,<1.45.0)", "mypy-boto3-appintegrations (>=1.44.0,<1.45.0)", "mypy-boto3-application-autoscaling (>=1.44.0,<1.45.0)", "mypy-boto3-application-insights (>=1.44.0,<1.45.0)", "mypy-boto3-application-signals (>=1.44.0,<1.45.0)", "mypy-boto3-applicationcostprofiler (>=1.44.0,<1.45.0)", "mypy-boto3-appmesh (>=1.44.0,<1.45.0)", "mypy-boto3-appmonetization (>=1.44.0,<1.45.0)", "mypy-boto3-apprunner (>=1.44.0,<1.45.0)", "mypy-boto3-appstream (>=1.44.0,<1.45.0)", "mypy-boto3-appsync (>=1.44.0,<1.45.0)", "mypy-boto3-arc-region-switch (>=1.44.0,<1.45.0)", "mypy-boto3-arc-zonal-shift (>=1.44.0,<1.45.0)", "mypy-boto3-artifact (>=1.44.0,<1.45.0)", "mypy-boto3-assurance (>=1.44.0,<1.45.0)", "mypy-boto3-athena (>=1.44.0,<1.45.0)", "mypy-boto3-auditmanager (>=1.44.0,<1.45.0)", "mypy-boto3-autoscaling (>=1.44.0,<1.45.0)", "mypy-boto3-autoscaling-plans (>=1.44.0,<1.45.0)", "mypy-boto3-b2bi (>=1.44.0,<1.45.0)", "mypy-boto3-backup (>=1.44.0,<1.45.0)", "mypy-boto3-backup-external (>=1.44.0,<1.45.0)", "mypy-boto3-backup-gateway (>=1.44.0,<1.45.0)", "mypy-boto3-backupsearch (>=1.44.0,<1.45.0)", "mypy-boto3-batch (>=1.44.0,<1.45.0)", "mypy-boto3-bcm-dashboards (>=1.44.0,<1.45.0)", "mypy-boto3-bcm-data-exports (>=1.44.0,<1.45.0)", "mypy-boto3-bcm-pricing-calculator (>=1.44.0,<1.45.0)", "mypy-boto3-bcm-recommended-actions (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-agent (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-agent-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-agentcore (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-agentcore-control (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-data-automation (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-data-automation-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-bedrock-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-billing (>=1.44.0,<1.45.0)", "mypy-boto3-billingconductor (>=1.44.0,<1.45.0)", "mypy-boto3-braket (>=1.44.0,<1.45.0)", "mypy-boto3-budgets (>=1.44.0,<1.45.0)", "mypy-boto3-ce (>=1.44.0,<1.45.0)", "mypy-boto3-chatbot (>=1.44.0,<1.45.0)", "mypy-boto3-chime (>=1.44.0,<1.45.0)", "mypy-boto3-chime-sdk-identity (>=1.44.0,<1.45.0)", "mypy-boto3-chime-sdk-media-pipelines (>=1.44.0,<1.45.0)", "mypy-boto3-chime-sdk-meetings (>=1.44.0,<1.45.0)", "mypy-boto3-chime-sdk-messaging (>=1.44.0,<1.45.0)", "mypy-boto3-chime-sdk-voice (>=1.44.0,<1.45.0)", "mypy-boto3-cleanrooms (>=1.44.0,<1.45.0)", "mypy-boto3-cleanroomsml (>=1.44.0,<1.45.0)", "mypy-boto3-cloud9 (>=1.44.0,<1.45.0)", "mypy-boto3-cloudcontrol (>=1.44.0,<1.45.0)", "mypy-boto3-clouddirectory (>=1.44.0,<1.45.0)", "mypy-boto3-cloudextensions (>=1.44.0,<1.45.0)", "mypy-boto3-cloudformation (>=1.44.0,<1.45.0)", "mypy-boto3-cloudfront (>=1.44.0,<1.45.0)", "mypy-boto3-cloudfront-keyvaluestore (>=1.44.0,<1.45.0)", "mypy-boto3-cloudhsm (>=1.44.0,<1.45.0)", "mypy-boto3-cloudhsmv2 (>=1.44.0,<1.45.0)", "mypy-boto3-cloudsearch (>=1.44.0,<1.45.0)", "mypy-boto3-cloudsearchdomain (>=1.44.0,<1.45.0)", "mypy-boto3-cloudtrail (>=1.44.0,<1.45.0)", "mypy-boto3-cloudtrail-data (>=1.44.0,<1.45.0)", "mypy-boto3-cloudwatch (>=1.44.0,<1.45.0)", "mypy-boto3-cloudwatchomni (>=1.44.0,<1.45.0)", "mypy-boto3-codeartifact (>=1.44.0,<1.45.0)", "mypy-boto3-codebuild (>=1.44.0,<1.45.0)", "mypy-boto3-codecatalyst (>=1.44.0,<1.45.0)", "mypy-boto3-codecommit (>=1.44.0,<1.45.0)", "mypy-boto3-codeconnections (>=1.44.0,<1.45.0)", "mypy-boto3-codedeploy (>=1.44.0,<1.45.0)", "mypy-boto3-codeguru-reviewer (>=1.44.0,<1.45.0)", "mypy-boto3-codeguru-security (>=1.44.0,<1.45.0)", "mypy-boto3-codeguruprofiler (>=1.44.0,<1.45.0)", "mypy-boto3-codepipeline (>=1.44.0,<1.45.0)", "mypy-boto3-codestar-connections (>=1.44.0,<1.45.0)", "mypy-boto3-codestar-notifications (>=1.44.0,<1.45.0)", "mypy-boto3-cognito-identity (>=1.44.0,<1.45.0)", "mypy-boto3-cognito-idp (>=1.44.0,<1.45.0)", "mypy-boto3-cognito-sync (>=1.44.0,<1.45.0)", "mypy-boto3-comprehend (>=1.44.0,<1.45.0)", "mypy-boto3-comprehendmedical (>=1.44.0,<1.45.0)", "mypy-boto3-compute-optimizer (>=1.44.0,<1.45.0)", "mypy-boto3-compute-optimizer-automation (>=1.44.0,<1.45.0)", "mypy-boto3-config (>=1.44.0,<1.45.0)", "mypy-boto3-connect (>=1.44.0,<1.45.0)", "mypy-boto3-connect-contact-lens (>=1.44.0,<1.45.0)", "mypy-boto3-connectcampaigns (>=1.44.0,<1.45.0)", "mypy-boto3-connectcampaignsv2 (>=1.44.0,<1.45.0)", "mypy-boto3-connectcases (>=1.44.0,<1.45.0)", "mypy-boto3-connecthealth (>=1.44.0,<1.45.0)", "mypy-boto3-connectparticipant (>=1.44.0,<1.45.0)", "mypy-boto3-connectscheduling (>=1.44.0,<1.45.0)", "mypy-boto3-context (>=1.44.0,<1.45.0)", "mypy-boto3-continuum (>=1.44.0,<1.45.0)", "mypy-boto3-controlcatalog (>=1.44.0,<1.45.0)", "mypy-boto3-controltower (>=1.44.0,<1.45.0)", "mypy-boto3-cost-optimization-hub (>=1.44.0,<1.45.0)", "mypy-boto3-credentialbroker (>=1.44.0,<1.45.0)", "mypy-boto3-credentialbroker-control (>=1.44.0,<1.45.0)", "mypy-boto3-cur (>=1.44.0,<1.45.0)", "mypy-boto3-customer-profiles (>=1.44.0,<1.45.0)", "mypy-boto3-databrew (>=1.44.0,<1.45.0)", "mypy-boto3-dataexchange (>=1.44.0,<1.45.0)", "mypy-boto3-datapipeline (>=1.44.0,<1.45.0)", "mypy-boto3-datasync (>=1.44.0,<1.45.0)", "mypy-boto3-datazone (>=1.44.0,<1.45.0)", "mypy-boto3-dax (>=1.44.0,<1.45.0)", "mypy-boto3-deadline (>=1.44.0,<1.45.0)", "mypy-boto3-detective (>=1.44.0,<1.45.0)", "mypy-boto3-devicefarm (>=1.44.0,<1.45.0)", "mypy-boto3-devops-agent (>=1.44.0,<1.45.0)", "mypy-boto3-devops-guru (>=1.44.0,<1.45.0)", "mypy-boto3-directconnect (>=1.44.0,<1.45.0)", "mypy-boto3-discovery (>=1.44.0,<1.45.0)", "mypy-boto3-dlm (>=1.44.0,<1.45.0)", "mypy-boto3-dms (>=1.44.0,<1.45.0)", "mypy-boto3-docdb (>=1.44.0,<1.45.0)", "mypy-boto3-docdb-elastic (>=1.44.0,<1.45.0)", "mypy-boto3-drs (>=1.44.0,<1.45.0)", "mypy-boto3-ds (>=1.44.0,<1.45.0)", "mypy-boto3-ds-data (>=1.44.0,<1.45.0)", "mypy-boto3-dsql (>=1.44.0,<1.45.0)", "mypy-boto3-dynamodb (>=1.44.0,<1.45.0)", "mypy-boto3-dynamodbstreams (>=1.44.0,<1.45.0)", "mypy-boto3-ebs (>=1.44.0,<1.45.0)", "mypy-boto3-ec2 (>=1.44.0,<1.45.0)", "mypy-boto3-ec2-instance-connect (>=1.44.0,<1.45.0)", "mypy-boto3-ecr (>=1.44.0,<1.45.0)", "mypy-boto3-ecr-public (>=1.44.0,<1.45.0)", "mypy-boto3-ecs (>=1.44.0,<1.45.0)", "mypy-boto3-efs (>=1.44.0,<1.45.0)", "mypy-boto3-eks (>=1.44.0,<1.45.0)", "mypy-boto3-eks-auth (>=1.44.0,<1.45.0)", "mypy-boto3-elasticache (>=1.44.0,<1.45.0)", "mypy-boto3-elasticbeanstalk (>=1.44.0,<1.45.0)", "mypy-boto3-elb (>=1.44.0,<1.45.0)", "mypy-boto3-elb-proxy (>=1.44.0,<1.45.0)", "mypy-boto3-elbv2 (>=1.44.0,<1.45.0)", "mypy-boto3-elementalinference (>=1.44.0,<1.45.0)", "mypy-boto3-emr (>=1.44.0,<1.45.0)", "mypy-boto3-emr-containers (>=1.44.0,<1.45.0)", "mypy-boto3-emr-serverless (>=1.44.0,<1.45.0)", "mypy-boto3-endusermessaging (>=1.44.0,<1.45.0)", "mypy-boto3-entityresolution (>=1.44.0,<1.45.0)", "mypy-boto3-es (>=1.44.0,<1.45.0)", "mypy-boto3-eventbridgev2 (>=1.44.0,<1.45.0)", "mypy-boto3-events (>=1.44.0,<1.45.0)", "mypy-boto3-evs (>=1.44.0,<1.45.0)", "mypy-boto3-firehose (>=1.44.0,<1.45.0)", "mypy-boto3-fis (>=1.44.0,<1.45.0)", "mypy-boto3-fms (>=1.44.0,<1.45.0)", "mypy-boto3-forecast (>=1.44.0,<1.45.0)", "mypy-boto3-forecastquery (>=1.44.0,<1.45.0)", "mypy-boto3-frauddetector (>=1.44.0,<1.45.0)", "mypy-boto3-freetier (>=1.44.0,<1.45.0)", "mypy-boto3-fsx (>=1.44.0,<1.45.0)", "mypy-boto3-gamelift (>=1.44.0,<1.45.0)", "mypy-boto3-gameliftstreams (>=1.44.0,<1.45.0)", "mypy-boto3-geo-maps (>=1.44.0,<1.45.0)", "mypy-boto3-geo-places (>=1.44.0,<1.45.0)", "mypy-boto3-geo-routes (>=1.44.0,<1.45.0)", "mypy-boto3-glacier (>=1.44.0,<1.45.0)", "mypy-boto3-globalaccelerator (>=1.44.0,<1.45.0)", "mypy-boto3-glue (>=1.44.0,<1.45.0)", "mypy-boto3-grafana (>=1.44.0,<1.45.0)", "mypy-boto3-greengrass (>=1.44.0,<1.45.0)", "mypy-boto3-greengrassv2 (>=1.44.0,<1.45.0)", "mypy-boto3-groundstation (>=1.44.0,<1.45.0)", "mypy-boto3-guardduty (>=1.44.0,<1.45.0)", "mypy-boto3-health (>=1.44.0,<1.45.0)", "mypy-boto3-healthlake (>=1.44.0,<1.45.0)", "mypy-boto3-iam (>=1.44.0,<1.45.0)", "mypy-boto3-iam-toolbox (>=1.44.0,<1.45.0)", "mypy-boto3-identitystore (>=1.44.0,<1.45.0)", "mypy-boto3-imagebuilder (>=1.44.0,<1.45.0)", "mypy-boto3-importexport (>=1.44.0,<1.45.0)", "mypy-boto3-inspector (>=1.44.0,<1.45.0)", "mypy-boto3-inspector-scan (>=1.44.0,<1.45.0)", "mypy-boto3-inspector2 (>=1.44.0,<1.45.0)", "mypy-boto3-interconnect (>=1.44.0,<1.45.0)", "mypy-boto3-internetmonitor (>=1.44.0,<1.45.0)", "mypy-boto3-invoicing (>=1.44.0,<1.45.0)", "mypy-boto3-iot (>=1.44.0,<1.45.0)", "mypy-boto3-iot-data (>=1.44.0,<1.45.0)", "mypy-boto3-iot-jobs-data (>=1.44.0,<1.45.0)", "mypy-boto3-iot-managed-integrations (>=1.44.0,<1.45.0)", "mypy-boto3-iotdeviceadvisor (>=1.44.0,<1.45.0)", "mypy-boto3-iotfleetwise (>=1.44.0,<1.45.0)", "mypy-boto3-iotsecuretunneling (>=1.44.0,<1.45.0)", "mypy-boto3-iotsitewise (>=1.44.0,<1.45.0)", "mypy-boto3-iotthingsgraph (>=1.44.0,<1.45.0)", "mypy-boto3-iottwinmaker (>=1.44.0,<1.45.0)", "mypy-boto3-iotwireless (>=1.44.0,<1.45.0)", "mypy-boto3-ivs (>=1.44.0,<1.45.0)", "mypy-boto3-ivs-realtime (>=1.44.0,<1.45.0)", "mypy-boto3-ivschat (>=1.44.0,<1.45.0)", "mypy-boto3-kafka (>=1.44.0,<1.45.0)", "mypy-boto3-kafkaconnect (>=1.44.0,<1.45.0)", "mypy-boto3-kendra (>=1.44.0,<1.45.0)", "mypy-boto3-kendra-ranking (>=1.44.0,<1.45.0)", "mypy-boto3-keyspaces (>=1.44.0,<1.45.0)", "mypy-boto3-keyspacesstreams (>=1.44.0,<1.45.0)", "mypy-boto3-kinesis (>=1.44.0,<1.45.0)", "mypy-boto3-kinesis-video-archived-media (>=1.44.0,<1.45.0)", "mypy-boto3-kinesis-video-media (>=1.44.0,<1.45.0)", "mypy-boto3-kinesis-video-signaling (>=1.44.0,<1.45.0)", "mypy-boto3-kinesis-video-webrtc-storage (>=1.44.0,<1.45.0)", "mypy-boto3-kinesisanalytics (>=1.44.0,<1.45.0)", "mypy-boto3-kinesisanalyticsv2 (>=1.44.0,<1.45.0)", "mypy-boto3-kinesisvideo (>=1.44.0,<1.45.0)", "mypy-boto3-kms (>=1.44.0,<1.45.0)", "mypy-boto3-lakeformation (>=1.44.0,<1.45.0)", "mypy-boto3-lambda (>=1.44.0,<1.45.0)", "mypy-boto3-lambda-core (>=1.44.0,<1.45.0)", "mypy-boto3-lambda-microvms (>=1.44.0,<1.45.0)", "mypy-boto3-lambda-web (>=1.44.0,<1.45.0)", "mypy-boto3-launch-wizard (>=1.44.0,<1.45.0)", "mypy-boto3-lex-models (>=1.44.0,<1.45.0)", "mypy-boto3-lex-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-lexv2-models (>=1.44.0,<1.45.0)", "mypy-boto3-lexv2-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-license-manager (>=1.44.0,<1.45.0)", "mypy-boto3-license-manager-linux-subscriptions (>=1.44.0,<1.45.0)", "mypy-boto3-license-manager-user-subscriptions (>=1.44.0,<1.45.0)", "mypy-boto3-lightsail (>=1.44.0,<1.45.0)", "mypy-boto3-location (>=1.44.0,<1.45.0)", "mypy-boto3-logs (>=1.44.0,<1.45.0)", "mypy-boto3-lookoutequipment (>=1.44.0,<1.45.0)", "mypy-boto3-m2 (>=1.44.0,<1.45.0)", "mypy-boto3-machinelearning (>=1.44.0,<1.45.0)", "mypy-boto3-macie2 (>=1.44.0,<1.45.0)", "mypy-boto3-mailmanager (>=1.44.0,<1.45.0)", "mypy-boto3-managedblockchain (>=1.44.0,<1.45.0)", "mypy-boto3-managedblockchain-query (>=1.44.0,<1.45.0)", "mypy-boto3-marketplace-agreement (>=1.44.0,<1.45.0)", "mypy-boto3-marketplace-catalog (>=1.44.0,<1.45.0)", "mypy-boto3-marketplace-deployment (>=1.44.0,<1.45.0)", "mypy-boto3-marketplace-discovery (>=1.44.0,<1.45.0)", "mypy-boto3-marketplace-entitlement (>=1.44.0,<1.45.0)", "mypy-boto3-marketplace-reporting (>=1.44.0,<1.45.0)", "mypy-boto3-marketplacecommerceanalytics (>=1.44.0,<1.45.0)", "mypy-boto3-mediaconnect (>=1.44.0,<1.45.0)", "mypy-boto3-mediaconvert (>=1.44.0,<1.45.0)", "mypy-boto3-medialive (>=1.44.0,<1.45.0)", "mypy-boto3-mediapackage (>=1.44.0,<1.45.0)", "mypy-boto3-mediapackage-vod (>=1.44.0,<1.45.0)", "mypy-boto3-mediapackagev2 (>=1.44.0,<1.45.0)", "mypy-boto3-mediastore (>=1.44.0,<1.45.0)", "mypy-boto3-mediastore-data (>=1.44.0,<1.45.0)", "mypy-boto3-mediatailor (>=1.44.0,<1.45.0)", "mypy-boto3-medical-imaging (>=1.44.0,<1.45.0)", "mypy-boto3-memorydb (>=1.44.0,<1.45.0)", "mypy-boto3-meteringmarketplace (>=1.44.0,<1.45.0)", "mypy-boto3-mgh (>=1.44.0,<1.45.0)", "mypy-boto3-mgn (>=1.44.0,<1.45.0)", "mypy-boto3-migration-hub-refactor-spaces (>=1.44.0,<1.45.0)", "mypy-boto3-migrationhub-config (>=1.44.0,<1.45.0)", "mypy-boto3-migrationhuborchestrator (>=1.44.0,<1.45.0)", "mypy-boto3-migrationhubstrategy (>=1.44.0,<1.45.0)", "mypy-boto3-mpa (>=1.44.0,<1.45.0)", "mypy-boto3-mq (>=1.44.0,<1.45.0)", "mypy-boto3-mturk (>=1.44.0,<1.45.0)", "mypy-boto3-mwaa (>=1.44.0,<1.45.0)", "mypy-boto3-mwaa-serverless (>=1.44.0,<1.45.0)", "mypy-boto3-neptune (>=1.44.0,<1.45.0)", "mypy-boto3-neptune-graph (>=1.44.0,<1.45.0)", "mypy-boto3-neptunedata (>=1.44.0,<1.45.0)", "mypy-boto3-network-firewall (>=1.44.0,<1.45.0)", "mypy-boto3-network-security-manager (>=1.44.0,<1.45.0)", "mypy-boto3-networkflowmonitor (>=1.44.0,<1.45.0)", "mypy-boto3-networkmanager (>=1.44.0,<1.45.0)", "mypy-boto3-networkmonitor (>=1.44.0,<1.45.0)", "mypy-boto3-notifications (>=1.44.0,<1.45.0)", "mypy-boto3-notificationscontacts (>=1.44.0,<1.45.0)", "mypy-boto3-nova-act (>=1.44.0,<1.45.0)", "mypy-boto3-oam (>=1.44.0,<1.45.0)", "mypy-boto3-observabilityadmin (>=1.44.0,<1.45.0)", "mypy-boto3-odb (>=1.44.0,<1.45.0)", "mypy-boto3-omics (>=1.44.0,<1.45.0)", "mypy-boto3-opensearch (>=1.44.0,<1.45.0)", "mypy-boto3-opensearchmemory (>=1.44.0,<1.45.0)", "mypy-boto3-opensearchserverless (>=1.44.0,<1.45.0)", "mypy-boto3-organizations (>=1.44.0,<1.45.0)", "mypy-boto3-osis (>=1.44.0,<1.45.0)", "mypy-boto3-outposts (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-account (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-analytics (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-benefits (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-channel (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-marketing (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-revenue-measurement (>=1.44.0,<1.45.0)", "mypy-boto3-partnercentral-selling (>=1.44.0,<1.45.0)", "mypy-boto3-payment-cryptography (>=1.44.0,<1.45.0)", "mypy-boto3-payment-cryptography-data (>=1.44.0,<1.45.0)", "mypy-boto3-payments (>=1.44.0,<1.45.0)", "mypy-boto3-pca-connector-ad (>=1.44.0,<1.45.0)", "mypy-boto3-pca-connector-scep (>=1.44.0,<1.45.0)", "mypy-boto3-pcs (>=1.44.0,<1.45.0)", "mypy-boto3-personalize (>=1.44.0,<1.45.0)", "mypy-boto3-personalize-events (>=1.44.0,<1.45.0)", "mypy-boto3-personalize-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-pi (>=1.44.0,<1.45.0)", "mypy-boto3-pinpoint (>=1.44.0,<1.45.0)", "mypy-boto3-pinpoint-email (>=1.44.0,<1.45.0)", "mypy-boto3-pinpoint-sms-voice (>=1.44.0,<1.45.0)", "mypy-boto3-pinpoint-sms-voice-v2 (>=1.44.0,<1.45.0)", "mypy-boto3-pipes (>=1.44.0,<1.45.0)", "mypy-boto3-polly (>=1.44.0,<1.45.0)", "mypy-boto3-pricing (>=1.44.0,<1.45.0)", "mypy-boto3-pricing-plan-manager (>=1.44.0,<1.45.0)", "mypy-boto3-proton (>=1.44.0,<1.45.0)", "mypy-boto3-qapps (>=1.44.0,<1.45.0)", "mypy-boto3-qbusiness (>=1.44.0,<1.45.0)", "mypy-boto3-qconnect (>=1.44.0,<1.45.0)", "mypy-boto3-quicksight (>=1.44.0,<1.45.0)", "mypy-boto3-ram (>=1.44.0,<1.45.0)", "mypy-boto3-rbin (>=1.44.0,<1.45.0)", "mypy-boto3-rds (>=1.44.0,<1.45.0)", "mypy-boto3-rds-data (>=1.44.0,<1.45.0)", "mypy-boto3-redshift (>=1.44.0,<1.45.0)", "mypy-boto3-redshift-data (>=1.44.0,<1.45.0)", "mypy-boto3-redshift-serverless (>=1.44.0,<1.45.0)", "mypy-boto3-rekognition (>=1.44.0,<1.45.0)", "mypy-boto3-repostspace (>=1.44.0,<1.45.0)", "mypy-boto3-resiliencehub (>=1.44.0,<1.45.0)", "mypy-boto3-resiliencehubv2 (>=1.44.0,<1.45.0)", "mypy-boto3-resource-explorer-2 (>=1.44.0,<1.45.0)", "mypy-boto3-resource-groups (>=1.44.0,<1.45.0)", "mypy-boto3-resourcegroupstaggingapi (>=1.44.0,<1.45.0)", "mypy-boto3-rolesanywhere (>=1.44.0,<1.45.0)", "mypy-boto3-route53 (>=1.44.0,<1.45.0)", "mypy-boto3-route53-recovery-cluster (>=1.44.0,<1.45.0)", "mypy-boto3-route53-recovery-control-config (>=1.44.0,<1.45.0)", "mypy-boto3-route53-recovery-readiness (>=1.44.0,<1.45.0)", "mypy-boto3-route53domains (>=1.44.0,<1.45.0)", "mypy-boto3-route53globalresolver (>=1.44.0,<1.45.0)", "mypy-boto3-route53profiles (>=1.44.0,<1.45.0)", "mypy-boto3-route53resolver (>=1.44.0,<1.45.0)", "mypy-boto3-rtbfabric (>=1.44.0,<1.45.0)", "mypy-boto3-rum (>=1.44.0,<1.45.0)", "mypy-boto3-s3 (>=1.44.0,<1.45.0)", "mypy-boto3-s3control (>=1.44.0,<1.45.0)", "mypy-boto3-s3files (>=1.44.0,<1.45.0)", "mypy-boto3-s3outposts (>=1.44.0,<1.45.0)", "mypy-boto3-s3tables (>=1.44.0,<1.45.0)", "mypy-boto3-s3vectors (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-a2i-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-edge (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-featurestore-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-gateway-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-geospatial (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-inference-router-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-metrics (>=1.44.0,<1.45.0)", "mypy-boto3-sagemaker-runtime (>=1.44.0,<1.45.0)", "mypy-boto3-sagemakerjobruntime (>=1.44.0,<1.45.0)", "mypy-boto3-sagemakertrainingsessionruntime (>=1.44.0,<1.45.0)", "mypy-boto3-savingsplans (>=1.44.0,<1.45.0)", "mypy-boto3-scheduler (>=1.44.0,<1.45.0)", "mypy-boto3-schemas (>=1.44.0,<1.45.0)", "mypy-boto3-sdb (>=1.44.0,<1.45.0)", "mypy-boto3-secretsmanager (>=1.44.0,<1.45.0)", "mypy-boto3-security-ir (>=1.44.0,<1.45.0)", "mypy-boto3-securityagent (>=1.44.0,<1.45.0)", "mypy-boto3-securityhub (>=1.44.0,<1.45.0)", "mypy-boto3-securitylake (>=1.44.0,<1.45.0)", "mypy-boto3-serverlessrepo (>=1.44.0,<1.45.0)", "mypy-boto3-service-quotas (>=1.44.0,<1.45.0)", "mypy-boto3-servicecatalog (>=1.44.0,<1.45.0)", "mypy-boto3-servicecatalog-appregistry (>=1.44.0,<1.45.0)", "mypy-boto3-servicediscovery (>=1.44.0,<1.45.0)", "mypy-boto3-ses (>=1.44.0,<1.45.0)", "mypy-boto3-sesv2 (>=1.44.0,<1.45.0)", "mypy-boto3-shield (>=1.44.0,<1.45.0)", "mypy-boto3-signer (>=1.44.0,<1.45.0)", "mypy-boto3-signer-data (>=1.44.0,<1.45.0)", "mypy-boto3-signin (>=1.44.0,<1.45.0)", "mypy-boto3-simpledbv2 (>=1.44.0,<1.45.0)", "mypy-boto3-snow-device-management (>=1.44.0,<1.45.0)", "mypy-boto3-snowball (>=1.44.0,<1.45.0)", "mypy-boto3-sns (>=1.44.0,<1.45.0)", "mypy-boto3-socialmessaging (>=1.44.0,<1.45.0)", "mypy-boto3-sqs (>=1.44.0,<1.45.0)", "mypy-boto3-ssm (>=1.44.0,<1.45.0)", "mypy-boto3-ssm-contacts (>=1.44.0,<1.45.0)", "mypy-boto3-ssm-guiconnect (>=1.44.0,<1.45.0)", "mypy-boto3-ssm-incidents (>=1.44.0,<1.45.0)", "mypy-boto3-ssm-quicksetup (>=1.44.0,<1.45.0)", "mypy-boto3-ssm-sap (>=1.44.0,<1.45.0)", "mypy-boto3-sso (>=1.44.0,<1.45.0)", "mypy-boto3-sso-admin (>=1.44.0,<1.45.0)", "mypy-boto3-sso-oidc (>=1.44.0,<1.45.0)", "mypy-boto3-stepfunctions (>=1.44.0,<1.45.0)", "mypy-boto3-storagegateway (>=1.44.0,<1.45.0)", "mypy-boto3-sts (>=1.44.0,<1.45.0)", "mypy-boto3-supplychain (>=1.44.0,<1.45.0)", "mypy-boto3-support (>=1.44.0,<1.45.0)", "mypy-boto3-support-app (>=1.44.0,<1.45.0)", "mypy-boto3-supportauthz (>=1.44.0,<1.45.0)", "mypy-boto3-sustainability (>=1.44.0,<1.45.0)", "mypy-boto3-swf (>=1.44.0,<1.45.0)", "mypy-boto3-synthetics (>=1.44.0,<1.45.0)", "mypy-boto3-taxsettings (>=1.44.0,<1.45.0)", "mypy-boto3-textract (>=1.44.0,<1.45.0)", "mypy-boto3-timestream-influxdb (>=1.44.0,<1.45.0)", "mypy-boto3-timestream-query (>=1.44.0,<1.45.0)", "mypy-boto3-timestream-write (>=1.44.0,<1.45.0)", "mypy-boto3-transcribe (>=1.44.0,<1.45.0)", "mypy-boto3-transfer (>=1.44.0,<1.45.0)", "mypy-boto3-translate (>=1.44.0,<1.45.0)", "mypy-boto3-trustedadvisor (>=1.44.0,<1.45.0)", "mypy-boto3-uxc (>=1.44.0,<1.45.0)", "mypy-boto3-verifiedpermissions (>=1.44.0,<1.45.0)", "mypy-boto3-voice-id (>=1.44.0,<1.45.0)", "mypy-boto3-vpc-lattice (>=1.44.0,<1.45.0)", "mypy-boto3-waf (>=1.44.0,<1.45.0)", "mypy-boto3-waf-regional (>=1.44.0,<1.45.0)", "mypy-boto3-wafv2 (>=1.44.0,<1.45.0)", "mypy-boto3-wellarchitected (>=1.44.0,<1.45.0)", "mypy-boto3-wickr (>=1.44.0,<1.45.0)", "mypy-boto3-wisdom (>=1.44.0,<1.45.0)", "mypy-boto3-workdocs (>=1.44.0,<1.45.0)", "mypy-boto3-workmail (>=1.44.0,<1.45.0)", "mypy-boto3-workmailmessageflow (>=1.44.0,<1.45.0)", "mypy-boto3-workspaces (>=1.44.0,<1.45.0)", "mypy-boto3-workspaces-instances (>=1.44.0,<1.45.0)", "mypy-boto3-workspaces-thin-client (>=1.44.0,<1.45.0)", "mypy-boto3-workspaces-web (>=1.44.0,<1.45.0)", "mypy-boto3-xray (>=1.44.0,<1.45.0)"]
 amp = ["mypy-boto3-amp (>=1.44.0,<1.45.0)"]
 amplify = ["mypy-boto3-amplify (>=1.44.0,<1.45.0)"]
 amplifybackend = ["mypy-boto3-amplifybackend (>=1.44.0,<1.45.0)"]
+amplifygen3 = ["mypy-boto3-amplifygen3 (>=1.44.0,<1.45.0)"]
 amplifyuibuilder = ["mypy-boto3-amplifyuibuilder (>=1.44.0,<1.45.0)"]
 apigateway = ["mypy-boto3-apigateway (>=1.44.0,<1.45.0)"]
 apigatewaymanagementapi = ["mypy-boto3-apigatewaymanagementapi (>=1.44.0,<1.45.0)"]
 apigatewayv2 = ["mypy-boto3-apigatewayv2 (>=1.44.0,<1.45.0)"]
 apiportal = ["mypy-boto3-apiportal (>=1.44.0,<1.45.0)"]
 appconfig = ["mypy-boto3-appconfig (>=1.44.0,<1.45.0)"]
+appconfigcloudextension = ["mypy-boto3-appconfigcloudextension (>=1.44.0,<1.45.0)"]
 appconfigdata = ["mypy-boto3-appconfigdata (>=1.44.0,<1.45.0)"]
 appfabric = ["mypy-boto3-appfabric (>=1.44.0,<1.45.0)"]
 appflow = ["mypy-boto3-appflow (>=1.44.0,<1.45.0)"]
@@ -381,18 +383,21 @@ application-insights = ["mypy-boto3-application-insights (>=1.44.0,<1.45.0)"]
 application-signals = ["mypy-boto3-application-signals (>=1.44.0,<1.45.0)"]
 applicationcostprofiler = ["mypy-boto3-applicationcostprofiler (>=1.44.0,<1.45.0)"]
 appmesh = ["mypy-boto3-appmesh (>=1.44.0,<1.45.0)"]
+appmonetization = ["mypy-boto3-appmonetization (>=1.44.0,<1.45.0)"]
 apprunner = ["mypy-boto3-apprunner (>=1.44.0,<1.45.0)"]
 appstream = ["mypy-boto3-appstream (>=1.44.0,<1.45.0)"]
 appsync = ["mypy-boto3-appsync (>=1.44.0,<1.45.0)"]
 arc-region-switch = ["mypy-boto3-arc-region-switch (>=1.44.0,<1.45.0)"]
 arc-zonal-shift = ["mypy-boto3-arc-zonal-shift (>=1.44.0,<1.45.0)"]
 artifact = ["mypy-boto3-artifact (>=1.44.0,<1.45.0)"]
+assurance = ["mypy-boto3-assurance (>=1.44.0,<1.45.0)"]
 athena = ["mypy-boto3-athena (>=1.44.0,<1.45.0)"]
 auditmanager = ["mypy-boto3-auditmanager (>=1.44.0,<1.45.0)"]
 autoscaling = ["mypy-boto3-autoscaling (>=1.44.0,<1.45.0)"]
 autoscaling-plans = ["mypy-boto3-autoscaling-plans (>=1.44.0,<1.45.0)"]
 b2bi = ["mypy-boto3-b2bi (>=1.44.0,<1.45.0)"]
 backup = ["mypy-boto3-backup (>=1.44.0,<1.45.0)"]
+backup-external = ["mypy-boto3-backup-external (>=1.44.0,<1.45.0)"]
 backup-gateway = ["mypy-boto3-backup-gateway (>=1.44.0,<1.45.0)"]
 backupsearch = ["mypy-boto3-backupsearch (>=1.44.0,<1.45.0)"]
 batch = ["mypy-boto3-batch (>=1.44.0,<1.45.0)"]
@@ -410,7 +415,7 @@ bedrock-data-automation-runtime = ["mypy-boto3-bedrock-data-automation-runtime (
 bedrock-runtime = ["mypy-boto3-bedrock-runtime (>=1.44.0,<1.45.0)"]
 billing = ["mypy-boto3-billing (>=1.44.0,<1.45.0)"]
 billingconductor = ["mypy-boto3-billingconductor (>=1.44.0,<1.45.0)"]
-boto3 = ["boto3 (==1.44.12)"]
+boto3 = ["boto3 (==1.44.19)"]
 braket = ["mypy-boto3-braket (>=1.44.0,<1.45.0)"]
 budgets = ["mypy-boto3-budgets (>=1.44.0,<1.45.0)"]
 ce = ["mypy-boto3-ce (>=1.44.0,<1.45.0)"]
@@ -426,6 +431,7 @@ cleanroomsml = ["mypy-boto3-cleanroomsml (>=1.44.0,<1.45.0)"]
 cloud9 = ["mypy-boto3-cloud9 (>=1.44.0,<1.45.0)"]
 cloudcontrol = ["mypy-boto3-cloudcontrol (>=1.44.0,<1.45.0)"]
 clouddirectory = ["mypy-boto3-clouddirectory (>=1.44.0,<1.45.0)"]
+cloudextensions = ["mypy-boto3-cloudextensions (>=1.44.0,<1.45.0)"]
 cloudformation = ["mypy-boto3-cloudformation (>=1.44.0,<1.45.0)"]
 cloudfront = ["mypy-boto3-cloudfront (>=1.44.0,<1.45.0)"]
 cloudfront-keyvaluestore = ["mypy-boto3-cloudfront-keyvaluestore (>=1.44.0,<1.45.0)"]
@@ -465,10 +471,13 @@ connectcases = ["mypy-boto3-connectcases (>=1.44.0,<1.45.0)"]
 connecthealth = ["mypy-boto3-connecthealth (>=1.44.0,<1.45.0)"]
 connectparticipant = ["mypy-boto3-connectparticipant (>=1.44.0,<1.45.0)"]
 connectscheduling = ["mypy-boto3-connectscheduling (>=1.44.0,<1.45.0)"]
+context = ["mypy-boto3-context (>=1.44.0,<1.45.0)"]
 continuum = ["mypy-boto3-continuum (>=1.44.0,<1.45.0)"]
 controlcatalog = ["mypy-boto3-controlcatalog (>=1.44.0,<1.45.0)"]
 controltower = ["mypy-boto3-controltower (>=1.44.0,<1.45.0)"]
 cost-optimization-hub = ["mypy-boto3-cost-optimization-hub (>=1.44.0,<1.45.0)"]
+credentialbroker = ["mypy-boto3-credentialbroker (>=1.44.0,<1.45.0)"]
+credentialbroker-control = ["mypy-boto3-credentialbroker-control (>=1.44.0,<1.45.0)"]
 cur = ["mypy-boto3-cur (>=1.44.0,<1.45.0)"]
 customer-profiles = ["mypy-boto3-customer-profiles (>=1.44.0,<1.45.0)"]
 databrew = ["mypy-boto3-databrew (>=1.44.0,<1.45.0)"]
@@ -658,6 +667,7 @@ organizations = ["mypy-boto3-organizations (>=1.44.0,<1.45.0)"]
 osis = ["mypy-boto3-osis (>=1.44.0,<1.45.0)"]
 outposts = ["mypy-boto3-outposts (>=1.44.0,<1.45.0)"]
 partnercentral-account = ["mypy-boto3-partnercentral-account (>=1.44.0,<1.45.0)"]
+partnercentral-analytics = ["mypy-boto3-partnercentral-analytics (>=1.44.0,<1.45.0)"]
 partnercentral-benefits = ["mypy-boto3-partnercentral-benefits (>=1.44.0,<1.45.0)"]
 partnercentral-channel = ["mypy-boto3-partnercentral-channel (>=1.44.0,<1.45.0)"]
 partnercentral-marketing = ["mypy-boto3-partnercentral-marketing (>=1.44.0,<1.45.0)"]
@@ -803,14 +813,14 @@ xray = ["mypy-boto3-xray (>=1.44.0,<1.45.0)"]
 
 [[package]]
 name = "botocore"
-version = "1.44.14"
+version = "1.44.20"
 description = "Low-level, data-driven core of boto 3."
 optional = false
 python-versions = ">=3.10"
 groups = ["main", "test"]
 files = [
-    {file = "botocore-1.44.14-py3-none-any.whl", hash = "sha256:1f3cd69aada0fdc7b0b9e2fe5b9af7a527a1a9051151b05c5f16d4d23a4c0523"},
-    {file = "botocore-1.44.14.tar.gz", hash = "sha256:218052b546bb5ffb34df9964256d7bbe73a0cc5ce1c090c910f5222743f4ff9f"},
+    {file = "botocore-1.44.20-py3-none-any.whl", hash = "sha256:666cf293158d80e7902cee3d1844c369a2e889e8d09f6cc1a67c93fa797b05f7"},
+    {file = "botocore-1.44.20.tar.gz", hash = "sha256:235761a20cf82233d67bc3fcc55b575701bc0d09dc67c4e890f336d3e44b955b"},
 ]
 
 [package.dependencies]
@@ -850,6 +860,120 @@ files = [
     {file = "certifi-2026.10.19-py3-none-any.whl", hash = "sha256:42d35340cc5b9ba78e818ddbff0c5b1c2b779de448a340fd1b989f5fa8670e1b"},
     {file = "certifi-2026.10.19.tar.gz", hash = "sha256:035c1e85572b141bf1c3a3eff0e33a8eb74917522f2559075ff8d2fea780a1ae"},
 ]
+
+[[package]]
+name = "cffi"
+version = "2.1.1"
+description = "Foreign Function Interface for Python calling C code."
+optional = false
+python-versions = ">=3.10"
+groups = ["main", "dev"]
+files = [
+    {file = "cffi-2.1.1-cp310-cp310-macosx_10_15_x86_64.whl", hash = "sha256:baed1e86cc735622097354b9d1281406caf42ff42a886d29faa8e8d1630333be"},
+    {file = "cffi-2.1.1-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:ca82be1a1d406ecfe1d25dc16cb33488e5a16bf4438c9fb590484ea29d92478b"},
+    {file = "cffi-2.1.1-cp310-cp310-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:42e2f76b9455f5a9a844f770bf3e200ed3da0e15f5df3db9c31fe80b04b3d004"},
+    {file = "cffi-2.1.1-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:5a59cc1c4442bc3d5c703bf720b51138d0bfc173618807c9ee2490a7541dd3d9"},
+    {file = "cffi-2.1.1-cp310-cp310-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:9f8d177621de5cb38ee3e731eda45d421db093ec0739f46a5594babda7987a98"},
+    {file = "cffi-2.1.1-cp310-cp310-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:75f80557d1389eddbd0de2681f6a390a0c5338c31ddaa821381c203fc3fd50d9"},
+    {file = "cffi-2.1.1-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:194cffa889098ced9976c3fc6340305e43f6303657d298da55366907c05c22d6"},
+    {file = "cffi-2.1.1-cp310-cp310-musllinux_1_2_aarch64.whl", hash = "sha256:5bb4e7ea95dcd6a014a6fef62e62467d67d8e582326443f3d68e71d6320a9fcf"},
+    {file = "cffi-2.1.1-cp310-cp310-musllinux_1_2_i686.whl", hash = "sha256:3d22a20b1fb1632cc72c22f95f7b0d2961c3e1c235f245ba4c606c4771035659"},
+    {file = "cffi-2.1.1-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:1dea0e4d7d4f11f619fe8c1d76caf49e24405b4b5743c0e3be16a500ecd930c9"},
+    {file = "cffi-2.1.1-cp310-cp310-win32.whl", hash = "sha256:7ce713ace7c0e4520535b42b77eaa742c16dab813978064913e5a3cf82973b41"},
+    {file = "cffi-2.1.1-cp310-cp310-win_amd64.whl", hash = "sha256:a48d62ab9d6f4f98c983223a547af44be6ca3691074c31cecced6facd3ba2dc1"},
+    {file = "cffi-2.1.1-cp311-cp311-macosx_10_15_x86_64.whl", hash = "sha256:c8d2c9fd1f2d16f780d15127abb050d13d1a76c03a4bd87d7e4980e45e511e12"},
+    {file = "cffi-2.1.1-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:398aff33cee2767e3e781d2554c54bd0dff386bb437581e0d8011fde1a942ec1"},
+    {file = "cffi-2.1.1-cp311-cp311-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:154852545011f779917b11c78db2358d095da62a9a172b78ad0a583ee5adc0d0"},
+    {file = "cffi-2.1.1-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:3311ed60d36f83378794e1009ac6258bafbf81f7888b4caa7b35a521e3f95813"},
+    {file = "cffi-2.1.1-cp311-cp311-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:6e192623c49c94421616a5778fba35cf0d5a8d000650c1967ef4448ee5cdd990"},
+    {file = "cffi-2.1.1-cp311-cp311-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:a6e721d4b0e45d5b65e87534470e67b18dcd092c83f68fba09f152b9cbc061af"},
+    {file = "cffi-2.1.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:34e261f78cb6ceaaa36f42f2613f4380d94d9c759a9c73c769ee6e0247364632"},
+    {file = "cffi-2.1.1-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:7225e4514edb64eb6740324353e0da0711954fd8d7da4576755b1c6e09b697cd"},
+    {file = "cffi-2.1.1-cp311-cp311-musllinux_1_2_i686.whl", hash = "sha256:df913725b79db7bcf03448f36b7bf8815363417d5b58deecf9305e3e30f0f21a"},
+    {file = "cffi-2.1.1-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:f5cfbc5fe74540d335175b656c725d74d90e3730c626d92575eea35029d9afaa"},
+    {file = "cffi-2.1.1-cp311-cp311-win32.whl", hash = "sha256:f8ec5e643a9a937f64e1999eb9f75d072263751912dc5cd06d3c85f8f44be7c3"},
+    {file = "cffi-2.1.1-cp311-cp311-win_amd64.whl", hash = "sha256:42f6930c31dc7f50732c9ae793c2786c7b6b044195967bbdde40bb9be81c4cc0"},
+    {file = "cffi-2.1.1-cp311-cp311-win_arm64.whl", hash = "sha256:c7659f22557c5a0bc4855cd635f55edec690cc008a40768527762cb9fb263455"},
+    {file = "cffi-2.1.1-cp312-cp312-macosx_10_15_x86_64.whl", hash = "sha256:c8c69575568085ba0b1b10c0249d779a214aea6f6522e949a0fc9fb0fcb449d0"},
+    {file = "cffi-2.1.1-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:f81b3b8f3d4e343550fa4baa0e479bba9f2d29ce9c2e9b51d1ce1718d7442fcf"},
+    {file = "cffi-2.1.1-cp312-cp312-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:811bd1e21d32de12efca32393a0ab3f5133b54fce9bd44b8bd77ab07da14bf6a"},
+    {file = "cffi-2.1.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:68e62fe11f30d5ca8289242866f0a5291402d8529ca2178ab8afc5c9694ae890"},
+    {file = "cffi-2.1.1-cp312-cp312-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:4a7c934f7360e8cd64fe9efadcbd10c7c6364f531e432b9a4bf5ccbc9e0e8b50"},
+    {file = "cffi-2.1.1-cp312-cp312-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:3143d81e29e1e20a9ce10901ec369012947876596f75a222235965f2b7ae832e"},
+    {file = "cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf"},
+    {file = "cffi-2.1.1-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:208f941bb9d18e768138677f0a6d2ce01f590df56043dda1df1535ac57c88517"},
+    {file = "cffi-2.1.1-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:210019b6c7cf07f081b4c54635c8cf744377001350e29cc0f81c4377b4797735"},
+    {file = "cffi-2.1.1-cp312-cp312-win32.whl", hash = "sha256:046bfc24911b37851ee1b51aab8bffe713d89c68c6a057b09484ce9fd5f69b4e"},
+    {file = "cffi-2.1.1-cp312-cp312-win_amd64.whl", hash = "sha256:f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a"},
+    {file = "cffi-2.1.1-cp312-cp312-win_arm64.whl", hash = "sha256:7bde5e4cc5c10140859842b9d383af292b22639a4dffb725314baf45968cef80"},
+    {file = "cffi-2.1.1-cp313-cp313-ios_13_0_arm64_iphoneos.whl", hash = "sha256:b5bdfd1c873d4e093aabc0ca84c4ca6dbc4f752afb5c86f146d9742580c9da2e"},
+    {file = "cffi-2.1.1-cp313-cp313-ios_13_0_arm64_iphonesimulator.whl", hash = "sha256:31348097ff5bbe827ccc41795d4dd099d9f0625e7def00ee653c137a490c2a6c"},
+    {file = "cffi-2.1.1-cp313-cp313-macosx_10_15_x86_64.whl", hash = "sha256:9d2055050ea716bd38b7f7f1579c275386646b4894c155a3e2f3cd62ed41b7c6"},
+    {file = "cffi-2.1.1-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:19ee6127ee34de7d83ce3d371ebc5ed91addbdcc39f9ab15ce4eb35a4e534971"},
+    {file = "cffi-2.1.1-cp313-cp313-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:6a8dddef476fab96d066d578fc88526767b836ab5ab21754e1d5bf3879c31c7c"},
+    {file = "cffi-2.1.1-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:f16c709686a78c727bbbf059f92b0bf41c6fc60deec706d2dc19f529175a6125"},
+    {file = "cffi-2.1.1-cp313-cp313-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:fcd22650c908d7b7da162bbfaab594a1227a15d1643a98c68b122ac642fa2264"},
+    {file = "cffi-2.1.1-cp313-cp313-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:aa9511c62d14da7aacc9b4bf51f3f697a621e83b2d6919008243c3aad168eea3"},
+    {file = "cffi-2.1.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:a931079504ecc49efed7744c476a5c343a92fabf66dec2db95edb1b2fdc770e2"},
+    {file = "cffi-2.1.1-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:a2d7755bef5a12ed488f4ef1f1b69ee9191d7396083b755a5d2295f6edb4768b"},
+    {file = "cffi-2.1.1-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:e0bcb7e0f677f543555d2adff3bf19c05f66cdb4796e5ff602442ab2fe3c4ef7"},
+    {file = "cffi-2.1.1-cp313-cp313-win32.whl", hash = "sha256:334644fbac4eff73d985a17a91226df55d0f394160c4cfb880e084c8f7161cac"},
+    {file = "cffi-2.1.1-cp313-cp313-win_amd64.whl", hash = "sha256:1aa5645c30469b09530c4ebca77ebf8f17618293c58f8549cb1a543a50236e7d"},
+    {file = "cffi-2.1.1-cp313-cp313-win_arm64.whl", hash = "sha256:63bbfd5ded17c4840ac07cd8f1c21ba9d9708141f840b324f422f41b207e3973"},
+    {file = "cffi-2.1.1-cp314-cp314-ios_13_0_arm64_iphoneos.whl", hash = "sha256:7dbb61fe3a7699468030f71bbe5f8a0e326a151daa91beb11a6fc1f980c55e1c"},
+    {file = "cffi-2.1.1-cp314-cp314-ios_13_0_arm64_iphonesimulator.whl", hash = "sha256:f24fb43132a4c6b4cb4eb029492919b2db645be6808d738f244fd146c03c32cb"},
+    {file = "cffi-2.1.1-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:d28630f5854ab07ab1fd4aba756de52326c82e6be15d414b12793f1975048b54"},
+    {file = "cffi-2.1.1-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:661c298b4821edebead0c91edd2b00374d67ad7c5a1f7a91d4442633b79d6a72"},
+    {file = "cffi-2.1.1-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:58acb8ab8e295e6c5ea12f888cbb13cf21511ef2a3303a23f4325c29d17fe5c1"},
+    {file = "cffi-2.1.1-cp314-cp314-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:456a61fa52d579ebf9df2e9552ead5129855dbaff6c1e5a9b1bc408809bdc062"},
+    {file = "cffi-2.1.1-cp314-cp314-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:a4f00aa42f75d6e4595e8866e748cc1705adc0cddfeb2ca86d0d03993d63ba03"},
+    {file = "cffi-2.1.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:b0431303acaea1089ad4b3e9ce4e6518193def1118d4073ca848635ee4ea2e96"},
+    {file = "cffi-2.1.1-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:64faea20f4e2613363a1a9b9c7dd73058f3ecd00133a511e72ad7c511658f527"},
+    {file = "cffi-2.1.1-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:5c58fe613dc5e5336357eff555824a314d8e43282600435c8d1cb6a7a2fedd13"},
+    {file = "cffi-2.1.1-cp314-cp314-win32.whl", hash = "sha256:1a18a57b58cfb21fc28d72e876acf10eaed67a1ed96226f92af4df681d571c4c"},
+    {file = "cffi-2.1.1-cp314-cp314-win_amd64.whl", hash = "sha256:3222ba5d678f80a030e6afbcc33dc1ae5cb45facabb61cee2c7016b8432fde48"},
+    {file = "cffi-2.1.1-cp314-cp314-win_arm64.whl", hash = "sha256:ab36d55f9ed2d067327667c2fea18dda018eb628dd6347aa01dda6cf1f5d3836"},
+    {file = "cffi-2.1.1-cp314-cp314t-macosx_10_15_x86_64.whl", hash = "sha256:7750c6449dff7864bb9bb27ddfb0267756189201a3afc911d82b3caacd70dfc3"},
+    {file = "cffi-2.1.1-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:0beceaabe56af686895136a2de78db54ecd8e4046b236b8fd6d6cb61389e9bf2"},
+    {file = "cffi-2.1.1-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:49cbc70e6542d4ccccb936558d1064a8012541e78f821f955cff24e357776c94"},
+    {file = "cffi-2.1.1-cp314-cp314t-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:e2d65b31f36619cda3999b78b2aa9632e76b78448e7a56fc4240824200e7c4fc"},
+    {file = "cffi-2.1.1-cp314-cp314t-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:28907ab9bfb6aa13184cfc17c6b8e1023c5ab6fd7076d8c20a35e59fe04f8f29"},
+    {file = "cffi-2.1.1-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:51b31d1c98274844cfd7838ce00bfc27c7423a4dc00fc0772fc3331c2cc90676"},
+    {file = "cffi-2.1.1-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:5e7cecbaadb83884793e05828cee59b210b24583b9c7425d0ba6a754fe22eb4e"},
+    {file = "cffi-2.1.1-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:25792eac27877609e7bb06d42ff88278a6624fff2ba9bbb523c09616b117e80f"},
+    {file = "cffi-2.1.1-cp314-cp314t-win32.whl", hash = "sha256:8ef53b2de9bcb9197d31854256575d59dbac0cba72ac627bb291ef5eceb74be4"},
+    {file = "cffi-2.1.1-cp314-cp314t-win_amd64.whl", hash = "sha256:616f097f2fe415bc92a247f02e11f634e1f9e9a83d327e3c915c15089c87869e"},
+    {file = "cffi-2.1.1-cp314-cp314t-win_arm64.whl", hash = "sha256:ad2c86c495b899d862ea0f4b42891b8713a3bd45dd4105c7fd51c2a72f39f3a5"},
+    {file = "cffi-2.1.1-cp315-cp315-ios_13_0_arm64_iphoneos.whl", hash = "sha256:dddad92b554513a31f272570678ba307fb9f618f05e3d4a5eacafff9eae03e1d"},
+    {file = "cffi-2.1.1-cp315-cp315-ios_13_0_arm64_iphonesimulator.whl", hash = "sha256:da0e573f9f97159390c89d9f1a9e41908b66d408cc5b58d08cf3847d844c531b"},
+    {file = "cffi-2.1.1-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:fb92203a88b3d3053034db775110081c49d28be6551923805e039924093761e4"},
+    {file = "cffi-2.1.1-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:2ae64be792b8966f2c69538199728b290e34726562896df1e5dc8ffd8d8188e8"},
+    {file = "cffi-2.1.1-cp315-cp315-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:507a24c282e0f42f8ed737cf048572cbf580468da5555764a8331735e9c736b6"},
+    {file = "cffi-2.1.1-cp315-cp315-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:246fa40ce8645a614ff682e0b70f37134e460eaf93a775e0cbe3cca585a67a80"},
+    {file = "cffi-2.1.1-cp315-cp315-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:471cee653ae88de62096552e6d24ccb4a5adb8c8c9f10b5054d0122c15bf2779"},
+    {file = "cffi-2.1.1-cp315-cp315-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:aeae0e330c9f6acd681f647d46cefd30c29f93e3392882e792e82080c9691399"},
+    {file = "cffi-2.1.1-cp315-cp315-musllinux_1_2_aarch64.whl", hash = "sha256:42a494cee34437f05546455144f2b5d9ac09b1face62bcfce597d2e521066688"},
+    {file = "cffi-2.1.1-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:cc572dace3f60ef98d7b12ff411d20f5362feb31a0439eab0085bbfd349982d7"},
+    {file = "cffi-2.1.1-cp315-cp315-win32.whl", hash = "sha256:4f42141fc14250de6dde5ee7ea4432be017252d91f19c5ad043c084cea629cac"},
+    {file = "cffi-2.1.1-cp315-cp315-win_amd64.whl", hash = "sha256:e6e8cff14d6fb0be70a09c0bdc58096f501952d04624ebf867e0e56da2df8960"},
+    {file = "cffi-2.1.1-cp315-cp315-win_arm64.whl", hash = "sha256:27350daa11d4f10c540e6e89dada4c54feb7256ad03e9a4dc075ebad7ba360d1"},
+    {file = "cffi-2.1.1-cp315-cp315t-macosx_10_15_x86_64.whl", hash = "sha256:c26608d2222fb1e94487e4a387d85f13eb55d5ed725cb25a0c589ac4ee60e7bc"},
+    {file = "cffi-2.1.1-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:4be96343e422f2dfcd12ab5c9f5aebe03f82f737c6bffeca6830b3875cb44aab"},
+    {file = "cffi-2.1.1-cp315-cp315t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:937c0052c05a31ca1daf18de3158eed4dbfcb9cc107adbea227728d647be701e"},
+    {file = "cffi-2.1.1-cp315-cp315t-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:df423d40ee8654634421812bc3b196da3f9bd7d32929da813f8394c4348a5358"},
+    {file = "cffi-2.1.1-cp315-cp315t-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:a730a083190634c65cca36ba5f489531576ebd79bcd5c8e172130f6453127231"},
+    {file = "cffi-2.1.1-cp315-cp315t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:363e05fa78e15116c3c32c210ee36884fd6b9afa6d440e47112c3bd511d64cb6"},
+    {file = "cffi-2.1.1-cp315-cp315t-musllinux_1_2_aarch64.whl", hash = "sha256:770de9db11e84213beec501cfcaa013b019820ca881e03344dea5844f7876d94"},
+    {file = "cffi-2.1.1-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:7da0c5eff80f0197f3b3d1232ec5a682a9325f4ae9016a78f5f5ca35f9ced1f5"},
+    {file = "cffi-2.1.1-cp315-cp315t-win32.whl", hash = "sha256:06c72bb76605a4b0cd0aad6930b69d4baf7dd5d806cfc409b824191099700e66"},
+    {file = "cffi-2.1.1-cp315-cp315t-win_amd64.whl", hash = "sha256:d9c275eaacd24aa73f94ffd6de08fc3f932424d8b6c376f4bed7cde376fe7bc3"},
+    {file = "cffi-2.1.1-cp315-cp315t-win_arm64.whl", hash = "sha256:d18e5ac0f2f03f4f518d3e23db0f0cad7faa1da8620e9c09461d443bbf6e6692"},
+    {file = "cffi-2.1.1.tar.gz", hash = "sha256:dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be"},
+]
+markers = {main = "extra == \"encryption\" and platform_python_implementation != \"PyPy\"", dev = "platform_python_implementation != \"PyPy\""}
+
+[package.dependencies]
+pycparser = {version = "*", markers = "implementation_name != \"PyPy\""}
 
 [[package]]
 name = "charset-normalizer"
@@ -976,6 +1100,18 @@ groups = ["dev"]
 files = [
     {file = "classify_imports-4.2.0-py2.py3-none-any.whl", hash = "sha256:dbbc264b70a470ed8c6c95976a11dfb8b7f63df44ed1af87328bbed2663f5161"},
     {file = "classify_imports-4.2.0.tar.gz", hash = "sha256:7abfb7ea92149b29d046bd34573d247ba6e68cc28100c801eba4af17964fc40e"},
+]
+
+[[package]]
+name = "click"
+version = "8.5.1"
+description = "Composable command line interface toolkit"
+optional = false
+python-versions = ">=3.10"
+groups = ["dev"]
+files = [
+    {file = "click-8.5.1-py3-none-any.whl", hash = "sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"},
+    {file = "click-8.5.1.tar.gz", hash = "sha256:9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4"},
 ]
 
 [[package]]
@@ -1126,6 +1262,83 @@ files = [
 toml = ["tomli ; python_full_version <= \"3.11.0a6\""]
 
 [[package]]
+name = "cryptography"
+version = "50.0.2"
+description = "cryptography is a package which provides cryptographic recipes and primitives to Python developers."
+optional = false
+python-versions = "!=3.9.0,!=3.9.1,>=3.9"
+groups = ["main", "dev"]
+files = [
+    {file = "cryptography-50.0.2-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:fa8f5efb344d6908a1ce62f4a24e2e5780f825d6f53f5f50ec5ffacac72936cb"},
+    {file = "cryptography-50.0.2-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:79def8d059362e7831389ed3be0ecdf58a89386e1271e35dd9f5af84e81bffd0"},
+    {file = "cryptography-50.0.2-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:630ebfea3bf689d075f82316324ff7433dc447fe6bc1bfc76524b74b4a9567d2"},
+    {file = "cryptography-50.0.2-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:f9f6143a8c75945eb960d9eb98905a441394abfa24afaae239d514ffb2586480"},
+    {file = "cryptography-50.0.2-cp311-abi3-manylinux_2_28_ppc64le.whl", hash = "sha256:a582ab2ae1d34f67112cadc86702774c9ea4374df6bca6afe672817203c99134"},
+    {file = "cryptography-50.0.2-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:4061c0079120205fb760c58acab6443e217307dcf05e3702cf970e0689972856"},
+    {file = "cryptography-50.0.2-cp311-abi3-manylinux_2_31_armv7l.whl", hash = "sha256:ac9ed99d81760c62fe89d5f0815cdfa1ba9a35141cf30f1c2d044f04b4803d2e"},
+    {file = "cryptography-50.0.2-cp311-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:87e9ce85beb6b328ba370cc6e6aea483c92617b4c95b1d33a49297eb662bfb04"},
+    {file = "cryptography-50.0.2-cp311-abi3-manylinux_2_34_ppc64le.whl", hash = "sha256:f265528741e048bce55c3463ed721fb0aa45a5888d8add8cfeccb3035451bbdc"},
+    {file = "cryptography-50.0.2-cp311-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:9dab55f57c74c3cad24c323bacbbd04be4705ba6eb0d92e920b1fc4837ed5079"},
+    {file = "cryptography-50.0.2-cp311-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:25784ce8b9621c90c643efb9e1e2162ab3b0224cae446ad5e70e7fcb1ce18b51"},
+    {file = "cryptography-50.0.2-cp311-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:85d0d9a31b9098e98534226d5686b47264b95e62ce459dc2e62fdfc809f9fe93"},
+    {file = "cryptography-50.0.2-cp311-abi3-win_amd64.whl", hash = "sha256:7afa5a6602a9f29af1f3a2965f831bae7c9d5d597b7cbb716d41ab3b7d89879c"},
+    {file = "cryptography-50.0.2-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:f785f6161f202ab04d8ca194158968798e480ca058943907972da5f12e2881e8"},
+    {file = "cryptography-50.0.2-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:0ecbc5652bdb6fc9eaf89a7d196e20941adfe812f43bc4ca05d9150496821047"},
+    {file = "cryptography-50.0.2-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:ab50ee449bf968271e820086f10a33d101dd060370abc10bcd22279be2656539"},
+    {file = "cryptography-50.0.2-cp314-cp314t-manylinux_2_28_aarch64.whl", hash = "sha256:a9f7355e6fab51f6c369b86fb7571cffa05edee2c2121e0380a37fb9ac1cd5c1"},
+    {file = "cryptography-50.0.2-cp314-cp314t-manylinux_2_28_ppc64le.whl", hash = "sha256:94e5e9f108ee10471288214d3d233fbfbb492840a8457eb85178d643ddeb32c7"},
+    {file = "cryptography-50.0.2-cp314-cp314t-manylinux_2_28_x86_64.whl", hash = "sha256:241449bf940a5d27309bd317e6f9a2af6932113818bb2b8f5c59ddc7ef16da18"},
+    {file = "cryptography-50.0.2-cp314-cp314t-manylinux_2_31_armv7l.whl", hash = "sha256:d8947001be83df1394050758ce0e745dd74fb134eef0a4b5124208dfc3a68c37"},
+    {file = "cryptography-50.0.2-cp314-cp314t-manylinux_2_34_aarch64.whl", hash = "sha256:4a20ce1e5cb4284a86692fdcba7cb8754185c6b2e5c56fcef3751cf451d3cdc2"},
+    {file = "cryptography-50.0.2-cp314-cp314t-manylinux_2_34_ppc64le.whl", hash = "sha256:84f964e537f916e2cc85199e5a88742e964939b575ac8598b3f9d6cc416cdaf1"},
+    {file = "cryptography-50.0.2-cp314-cp314t-manylinux_2_34_x86_64.whl", hash = "sha256:828d49b0ff5a0e3975865571c5d91dbbdd0d38d8289b249a163e9425413a5e05"},
+    {file = "cryptography-50.0.2-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:deb9fde5c60e437ee4821bc9bc39ff31b42135c27e1dc61ef0a629389c1de62e"},
+    {file = "cryptography-50.0.2-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:8c71ba2cd31fc93748c38e1b613200ff1c2665cbfd5341fe3a61cfde35a1430e"},
+    {file = "cryptography-50.0.2-cp314-cp314t-win_amd64.whl", hash = "sha256:78198641e5be9521beea5aa782bb551a58068d10e6eb04c9c680c1b69f2e7d45"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-macosx_11_0_arm64.whl", hash = "sha256:edc3342adf8f697fc5f59c887a304356f147b397809440ed64e2fa6af2f50f37"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:d370b8d1dfcdf7130178137f6fbee6140774a1acc6cacefc4b42643ec11d0a3a"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:f2f9bd7f90c64fe89253f0a2c05e3c4856072660429ce8831b4235bf29403a67"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-manylinux_2_28_aarch64.whl", hash = "sha256:e275096ea1e60cc595cda2836fd4a6c725d1125108b868be17f53684d164e2cc"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-manylinux_2_28_ppc64le.whl", hash = "sha256:b13478603dcd0a2479ff8e87e2c19a7d525734686fe3c49542472293a204212d"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-manylinux_2_28_x86_64.whl", hash = "sha256:58a0c478eeca76fe5e07993c5a0703def34a6dc6a0cda4f5564639b33112ffe7"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-manylinux_2_31_armv7l.whl", hash = "sha256:d38cdff612d06fa6a32840d5e1b1f7a27cee4a349aa9085d94a67789d6bfd408"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-manylinux_2_34_aarch64.whl", hash = "sha256:fdd28f912fccfec1846a94e2e1e8f9b0012f557f0c46fe4f3eb0d7a87afcf90b"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-manylinux_2_34_ppc64le.whl", hash = "sha256:cbc8738fd8526d80f35cb3a40d41f41a2e7030bb3b18b09a6778ef63d291c2fd"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-manylinux_2_34_x86_64.whl", hash = "sha256:e105ab60406787da31fccc883fc0f733af1efd78f0136a4599692c4083a73d0c"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-musllinux_1_2_aarch64.whl", hash = "sha256:6f8700550aa1474a91e5dc07049c46f98b423b5b1ddd0483e0b51362eeeaf5be"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-musllinux_1_2_x86_64.whl", hash = "sha256:c71be1cbfa5cd9a41ee452acf1eccd82b2c05950358b106ec8ceb83411d1a020"},
+    {file = "cryptography-50.0.2-cp315-abi3.abi3t-win_amd64.whl", hash = "sha256:c423ab384a46c4dff7217b2ea5ba2e11cffdeab6441acd04cf65a369caf0366c"},
+    {file = "cryptography-50.0.2-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:0ec5f09541743261e66e291b4a0cbf0fb2997aeaab6d9e9c740b9dba1b58d1c2"},
+    {file = "cryptography-50.0.2-cp39-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:c5e67125c7dca78d199ec4e116aa93dbb83494808ecbb8211a2cb09b1bf41dbd"},
+    {file = "cryptography-50.0.2-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:ee247f5c245c9a2fe7c8e2214e295918838e44e00a45a6718451e4004219e767"},
+    {file = "cryptography-50.0.2-cp39-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:dfe9763530994147d9af1def057a5b9658b00e8f8fe8743d144d1e0911c2e454"},
+    {file = "cryptography-50.0.2-cp39-abi3-manylinux_2_28_ppc64le.whl", hash = "sha256:58ddb5a8e3179d12f19e4ea34d2d32e9d63a4baa142c875c1eb59f41b7243acd"},
+    {file = "cryptography-50.0.2-cp39-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:f21e8a22c8605750c7af886bab299a363721264061b4ac0a30efb73cfd58efc5"},
+    {file = "cryptography-50.0.2-cp39-abi3-manylinux_2_31_armv7l.whl", hash = "sha256:9c8402a82ea0dc4ceeab793db05f0fafa8ca139ca34fcde5df0f596103c74107"},
+    {file = "cryptography-50.0.2-cp39-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:0ddc924c04591c2811ca024d62ecad4f7f6f08af8939c211438f48a16bd23602"},
+    {file = "cryptography-50.0.2-cp39-abi3-manylinux_2_34_ppc64le.whl", hash = "sha256:a6557e5f38e065ca9fbdaf7cfc7435ecb1d113aa81a022d1b51921ee7432e227"},
+    {file = "cryptography-50.0.2-cp39-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:1981f1db4630889b9ef7803fadef12b056f428cb6b85c27ba57b774793b6093c"},
+    {file = "cryptography-50.0.2-cp39-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:7a8701d6b584d76e909e3d305b7d126b41439876a5aaf76cddc67fc230eafa2e"},
+    {file = "cryptography-50.0.2-cp39-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:ce47f66801c20ec6c6632453bb5960fe38939e9306970b48b3a5a26de7745d94"},
+    {file = "cryptography-50.0.2-cp39-abi3-win_amd64.whl", hash = "sha256:4e81d95e5bafc2d6e34e4bed780e53e4d5b9a2f928573428aa4d35fbec1eb0de"},
+    {file = "cryptography-50.0.2-pp311-pypy311_pp73-manylinux_2_28_aarch64.whl", hash = "sha256:92e665960f25fcdc73725b9cec7a3824f279ba97a98653afe9ffac2e43668f67"},
+    {file = "cryptography-50.0.2-pp311-pypy311_pp73-manylinux_2_28_x86_64.whl", hash = "sha256:eef4c2f3423810b3070ab391f85436d2f8bbfcb286ac15cbc73190b3563b1f1a"},
+    {file = "cryptography-50.0.2-pp311-pypy311_pp73-manylinux_2_34_aarch64.whl", hash = "sha256:7c6d0330c472d96f6a6afe24d80dfdf15176c33096f0a4397ae4c60f3dd3be48"},
+    {file = "cryptography-50.0.2-pp311-pypy311_pp73-manylinux_2_34_x86_64.whl", hash = "sha256:1ba34f04897fcdaa73f74145c25f3ec146fbd56593853e88adc2e811303c5f42"},
+    {file = "cryptography-50.0.2-pp311-pypy311_pp80-macosx_11_0_arm64.whl", hash = "sha256:3dc4fd8058cea1644971207d530e1a03a184a805ffc8ebdddf0599d78a331b81"},
+    {file = "cryptography-50.0.2-pp311-pypy311_pp80-win_amd64.whl", hash = "sha256:7b75de3c8b3be1cdb1052747c929440c3eea46c1bc2cb8a6e3a48388e9b7b452"},
+    {file = "cryptography-50.0.2.tar.gz", hash = "sha256:7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5"},
+]
+markers = {main = "extra == \"encryption\""}
+
+[package.dependencies]
+cffi = {version = ">=2.0.0", markers = "platform_python_implementation != \"PyPy\""}
+typing-extensions = {version = ">=4.13.2", markers = "python_full_version < \"3.11.0\""}
+
+[package.extras]
+ssh = ["bcrypt (>=3.1.5)"]
+
+[[package]]
 name = "debugpy"
 version = "1.8.22"
 description = "An implementation of the Debug Adapter Protocol for Python"
@@ -1167,14 +1380,14 @@ files = [
 
 [[package]]
 name = "django"
-version = "5.2.19"
+version = "5.2.20"
 description = "A high-level Python web framework that encourages rapid development and clean, pragmatic design."
 optional = false
 python-versions = ">=3.10"
 groups = ["dev"]
 files = [
-    {file = "django-5.2.19-py3-none-any.whl", hash = "sha256:5965d974a5218a2b68a11dd1276434707f23886525c23f0598eccedaf4f4ca00"},
-    {file = "django-5.2.19.tar.gz", hash = "sha256:ad03d8abc51dbff95ebf34b27123cf0c26a3b62db7ba0cd520783686362533d1"},
+    {file = "django-5.2.20-py3-none-any.whl", hash = "sha256:3b06f7a4843dea6bc14e33daf2044a40dc6df8c2105765ea03a29c64b61be0e0"},
+    {file = "django-5.2.20.tar.gz", hash = "sha256:37a2895b4039ad388ffc8fb62603aba497b0c2fe884eb40ead3e8ad7a3ccad57"},
 ]
 
 [package.dependencies]
@@ -1583,6 +1796,268 @@ docs = ["Sphinx", "furo"]
 test = ["objgraph", "psutil", "setuptools"]
 
 [[package]]
+name = "grimp"
+version = "3.18"
+description = "Builds a queryable graph of the imports within one or more Python packages."
+optional = false
+python-versions = ">=3.10"
+groups = ["dev"]
+markers = "python_version < \"3.13\""
+files = [
+    {file = "grimp-3.18-cp310-cp310-macosx_10_12_x86_64.whl", hash = "sha256:dab055e5be32395646488733c71a0ae2fd5cde7d056968e5764b69438361961b"},
+    {file = "grimp-3.18-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:471c907f2def507e66d3a0141c9869d6cc71c6a044f32000e0798183cabe25d8"},
+    {file = "grimp-3.18-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1affae580e1753e9e4309e31c3cfdb63066462643722d1df1b0332ae09b2b712"},
+    {file = "grimp-3.18-cp310-cp310-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:13e3c4462f6f982bcaa4242cc0c42a4f70a88b1072ce764f6ebdc3a239d50ec9"},
+    {file = "grimp-3.18-cp310-cp310-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:f73b9b0fc56aa736c064affd286ae2546461a6348d7174af37d85ebf5e282cd5"},
+    {file = "grimp-3.18-cp310-cp310-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:ae82abfcb5899d8f533d749028d41ed34d5c3a160a3fc9b001ec01b5acf7d630"},
+    {file = "grimp-3.18-cp310-cp310-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:30701770d220ccf6b78fb986077d83252b038bd5fea8a0342718d77b433d21a8"},
+    {file = "grimp-3.18-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:e699e4739feab35de6879975ede63203dbbd0098bd5f3222363a6bf60667861b"},
+    {file = "grimp-3.18-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:2dcbb5e564e91f9f400ed6e82c665669f871675d3ac0513935a1d4240b1d3ffd"},
+    {file = "grimp-3.18-cp310-cp310-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:aec6ece10527df0faf90a58713b26dd3e8d722c2e0164cd9e4f358e4d0e5e069"},
+    {file = "grimp-3.18-cp310-cp310-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:cdd3c34b3f907d8f1bf936bc30ad93e486c25d143f12c30f504a4cb66af28c3e"},
+    {file = "grimp-3.18-cp310-cp310-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:e10e1ac562117bbe48b2833307bdfc2b954ed47b2527586da5b41d135464cd70"},
+    {file = "grimp-3.18-cp310-cp310-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:a603b6117b044232a9f62dcbb6e8fce379f8ab94dd42008bf3dc3c64dec3d838"},
+    {file = "grimp-3.18-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:7c1cb1bdf285ec9d39035400375ad91c381e99b4cabf9f6b34d9fe3560d2a88a"},
+    {file = "grimp-3.18-cp310-cp310-musllinux_1_2_aarch64.whl", hash = "sha256:f51866f2c475586caaf64a64b3658e122326f9c611b5e7533c94d3f00f18018a"},
+    {file = "grimp-3.18-cp310-cp310-musllinux_1_2_armv7l.whl", hash = "sha256:d89b8b86744f412c5256084fd18dae591bda5696ecc6db21829211a517ef6fb4"},
+    {file = "grimp-3.18-cp310-cp310-musllinux_1_2_i686.whl", hash = "sha256:29e37d82af9b685233dbe46bbdfb0ee4c8a4b07d12e199053095e7da6826ea5a"},
+    {file = "grimp-3.18-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:c27a748a945a65ba62bd1484b7a3c4a64d0a21ed18ee1d0c29ff71b0cc61044a"},
+    {file = "grimp-3.18-cp310-cp310-win32.whl", hash = "sha256:c2ccc9dc88e9b0de7862df57e66d820a418ed21932af7cf9f4e6329953288593"},
+    {file = "grimp-3.18-cp310-cp310-win_amd64.whl", hash = "sha256:9c9ac53edc63ffd77e739dbceb675b822402f6e2be7dcd4fb77419c0a073c006"},
+    {file = "grimp-3.18-cp311-cp311-macosx_10_12_x86_64.whl", hash = "sha256:fa55b7f9c61d6f3b541cb5902d7ac6ccfb96eaf3160043f8561e2f212991b74a"},
+    {file = "grimp-3.18-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:7e8ebb6c2c15b1134b1ab5f8a93276eb49912745e7186abac77a550a981c4d44"},
+    {file = "grimp-3.18-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:90854aad6ab70ddcdb3717604af63906be196ec3cc3da0b0ed9b215c82b6a7a2"},
+    {file = "grimp-3.18-cp311-cp311-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:80eb43bab85d0e45b6cdb02315bee1fdd76a131dae3b6491a2c9dacdd7390eeb"},
+    {file = "grimp-3.18-cp311-cp311-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:a3d88c8e9f005f14c1931c3f3a71fe54b4babbb3f27b54a353f2ce624ff0efef"},
+    {file = "grimp-3.18-cp311-cp311-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:48d1c17dd93c8a68beaf35dbb8f79da767b7a63b0ab86a5a02beafd0b54ae619"},
+    {file = "grimp-3.18-cp311-cp311-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:c4a66143bd591902d13d0b3f052bfe025faa3864494ad4c7bfba1d85fba73024"},
+    {file = "grimp-3.18-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:0171d8a516ed49d3dda228ec5e7a2ad64016d6f48ec6d15fc606173b39e18d1e"},
+    {file = "grimp-3.18-cp311-cp311-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:41d777c8b64a8d1e68522278d56b6857a021b10159d0c25e468fef0c0a82288e"},
+    {file = "grimp-3.18-cp311-cp311-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:4c759eac578bbef51285474e2c58dcbcb5bc2f7230080bb4b89bafce6d383006"},
+    {file = "grimp-3.18-cp311-cp311-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:cb8017c9577575e1b514318e46b3e6dc4c786f5fe2f0772998c791e794d74dea"},
+    {file = "grimp-3.18-cp311-cp311-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:484ddda543a7d1d6f88dc4039a6b3f8662e67d052eaeea9e3d95ae617186c5fa"},
+    {file = "grimp-3.18-cp311-cp311-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:9b2815f6cc16bd6fa9a8e204e81c69bd88d6d90a55001fb874d55c645cf58956"},
+    {file = "grimp-3.18-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:28cef55938723bb391fbcf0fa5e0ddf8a8e62b71b475baf54a5a735d12df6c8e"},
+    {file = "grimp-3.18-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:08b8950d933838e7a0e5cf2248eaceb9f4936ec50284811724319acc3d41b3b2"},
+    {file = "grimp-3.18-cp311-cp311-musllinux_1_2_armv7l.whl", hash = "sha256:55c5e86a133d3a48631e5307acb8c7184fa9a96d29a0338d7a0411a9adc99ffa"},
+    {file = "grimp-3.18-cp311-cp311-musllinux_1_2_i686.whl", hash = "sha256:80f7f1ef06fb4dfb3dcc85fbcc031843c33b0bcddd9b4543c734e3b9bbe68ec9"},
+    {file = "grimp-3.18-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:9c050be0ade2b9f3c59bf0b664ba28fb66b5cf8f770427400ce0a7ed5ddbd5d2"},
+    {file = "grimp-3.18-cp311-cp311-win32.whl", hash = "sha256:5655d875e40514ae4195a04eb96b6d9de188d6a520fc57e50a07d850e542b307"},
+    {file = "grimp-3.18-cp311-cp311-win_amd64.whl", hash = "sha256:55650ec3bfdbc46cf673a3282b801c1b3799865c1769769621a77cfbfac762a8"},
+    {file = "grimp-3.18-cp311-cp311-win_arm64.whl", hash = "sha256:a61173949e1dae14224f7084057caaf6ecf9c56cb39f73536aac094ff8cf0108"},
+    {file = "grimp-3.18-cp312-cp312-macosx_10_12_x86_64.whl", hash = "sha256:cad017a08dd7a7387b5208a640d4eee90a4152433080626aad09e6ce2d56a07d"},
+    {file = "grimp-3.18-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:4482b0551ff5596c5b578ae6820fd32a8e0db278c314eb24e7cfffd84f20cf06"},
+    {file = "grimp-3.18-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:43d38ab816a9e5d3ed5e8448468e6ed61bccc491007bdafb10f1b2e433fcd215"},
+    {file = "grimp-3.18-cp312-cp312-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:4d3bf444df87c4f3a2fe9a8d7ee95e6f28d37c961252821abc93ff872ee87097"},
+    {file = "grimp-3.18-cp312-cp312-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:26cec100e8af7e8c21bee1fb93c2c0e00ef468c5ceb42f03b4cd26f556e5ea67"},
+    {file = "grimp-3.18-cp312-cp312-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:c80ec28572574af7f867bc39b05a1768a295ffb3b73aa49ac6a188ae57b3c66d"},
+    {file = "grimp-3.18-cp312-cp312-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:3b855e27874b633fa3a52e357b5804507fbd877ff097468197a2a463fd2c81b7"},
+    {file = "grimp-3.18-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:c046c18afd7123ef20abe3052b971c7645b1483dbde0b527ff0636f87077a77a"},
+    {file = "grimp-3.18-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:4ca16afcf41957c89bf67970e08ffc69fbb339c1ebc84b6a728e2027914a0a9a"},
+    {file = "grimp-3.18-cp312-cp312-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:256a59bc8a8518dad521bcbd5d0d97398cb4e85304298a56950b504ce27a3818"},
+    {file = "grimp-3.18-cp312-cp312-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:5760ae67db4a230e34e37a743facee2daab407176b1de8ad7a3e5fe87de1315b"},
+    {file = "grimp-3.18-cp312-cp312-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:3a86f60ce34e923e4a78de33621a1d0210eb0c2023d273330adf071937aec96f"},
+    {file = "grimp-3.18-cp312-cp312-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:01ce8ac303b53c8042bbb01ff1b68e7f30e26ba43c86f0708b83de1bffdb7fce"},
+    {file = "grimp-3.18-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:89a1b57efd0b071ab7c30f1cb42db18255a7160f64ba800f8b15d854a6b4bd50"},
+    {file = "grimp-3.18-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:95d9363c23f3762eca01ce786253f238e50aff481727315e46b8c733b7cd22d2"},
+    {file = "grimp-3.18-cp312-cp312-musllinux_1_2_armv7l.whl", hash = "sha256:c11915eeb8cb33fff0aff7e5c2bd6e76805ff05fee5791482bf00dfa8b5a5704"},
+    {file = "grimp-3.18-cp312-cp312-musllinux_1_2_i686.whl", hash = "sha256:43509137a39e6c6967f3dcc5203b677b789363521179796c026a3a918e3c4040"},
+    {file = "grimp-3.18-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:1e4e8b25cefcd3ceccde8e2447144c7fbaa14647f6977401773b80e26212db15"},
+    {file = "grimp-3.18-cp312-cp312-win32.whl", hash = "sha256:d41e39388f960b8e2839a9749fc7163faedb8650d8cf6d5aed6067c5e0393757"},
+    {file = "grimp-3.18-cp312-cp312-win_amd64.whl", hash = "sha256:8bd7a38d3d7cf0844c1c786453726a8d35dee12e724b3ff8553f9cf38081b258"},
+    {file = "grimp-3.18-cp312-cp312-win_arm64.whl", hash = "sha256:eb85a21ea7fed7335b6fcc6adf7335fe904b7cef37243092104d4cf0380a4587"},
+    {file = "grimp-3.18-cp313-cp313-macosx_10_12_x86_64.whl", hash = "sha256:3965804099c7d87ca910f5215dd8b85abcb8ed19c4a1f111626b756b377d7416"},
+    {file = "grimp-3.18-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:4b791f9eadd965874682382214c4e3fd79b52476dea4e06b6043f4ecc3d6ef16"},
+    {file = "grimp-3.18-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:b3cdd4ab37d167faaed3fe4c4075e9598523d48c4e604ce36aec99147834a797"},
+    {file = "grimp-3.18-cp313-cp313-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:90a837d042a64500536bd99ee41cf04e1b16f2e4eb378b8750b9f9366bc8533e"},
+    {file = "grimp-3.18-cp313-cp313-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:4e20504afdd0faa2fac8941d4c72fad40863619748d96abe7073caa7cb4f13c2"},
+    {file = "grimp-3.18-cp313-cp313-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:64a250970137e097ce7b97b23014448856846af83934b054423a515d1bf87c35"},
+    {file = "grimp-3.18-cp313-cp313-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:a089f692d22fe5f5dba1e5c5c2cbd0c9f4b7ed420e0f3ed6e8efd2fc109ca137"},
+    {file = "grimp-3.18-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:4426c7c57ade9ae8e323765b37b4c785b6e2cb374038b42d6b36110a50c4af46"},
+    {file = "grimp-3.18-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:2c59b458c6e07d90594b25076d6887847957c3c189e38a9c6a81cbefaeb13c6e"},
+    {file = "grimp-3.18-cp313-cp313-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:d107902da5048aca9be26111b8379f50e02dbdad4dfe54775ec8a2cb365018ef"},
+    {file = "grimp-3.18-cp313-cp313-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:edf249c111e5e6e9fcc1bea1dc3f3e6069fac18bddda9b65ec8434da883948ab"},
+    {file = "grimp-3.18-cp313-cp313-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:8785c2ddd195f684f9b0adae6d800bd2ca817822d7f5d4ee10f58abf1fb6ae25"},
+    {file = "grimp-3.18-cp313-cp313-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:fc8e05fb0014ee401ae9af5360cd367679e822dcf68ef4bd63aca2e3c3e2d47b"},
+    {file = "grimp-3.18-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:035ea5851a421c46d77cd041c8d7a9be9e7a2a395c8e7b028a0f95fbb79322c0"},
+    {file = "grimp-3.18-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:ea3ccde88a5dd09488607a6819bd74c4ab5feca04a0c326c048ed4d06959114b"},
+    {file = "grimp-3.18-cp313-cp313-musllinux_1_2_armv7l.whl", hash = "sha256:515d69d7ca24d6d3ad09f9fe0c6a176165fc79948df0f9d75e5a1fbdb4a28f31"},
+    {file = "grimp-3.18-cp313-cp313-musllinux_1_2_i686.whl", hash = "sha256:92d5bebf41e1506f72b80500a335538022f702a5565d64765ba0c46ed15d00bf"},
+    {file = "grimp-3.18-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:69256958d3b8b7a0298e028ee4a9cb40e0baf0b01b99eecbf6e1f57bdec89da0"},
+    {file = "grimp-3.18-cp313-cp313-win32.whl", hash = "sha256:22f1be5207d1244d90f502285c6ee0304a025633c381e44a796e6bcd41b13771"},
+    {file = "grimp-3.18-cp313-cp313-win_amd64.whl", hash = "sha256:2aa75b562f134fab37d64b778b5152bef0be27549cdc2084feb5dae0329f3fff"},
+    {file = "grimp-3.18-cp313-cp313-win_arm64.whl", hash = "sha256:a2fe4fb3529b3e68e70cf1bb026effd129e6f3887f5236c6062b89680f9214bf"},
+    {file = "grimp-3.18-cp314-cp314-macosx_10_12_x86_64.whl", hash = "sha256:6e26c3020843ceeda2bb699ea09e27b6654f7823b51e779b9c607e204b34e1f4"},
+    {file = "grimp-3.18-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:7bc0587c8622e1275e217e924c27e54420f7a06db88d133f4adad18a0298b040"},
+    {file = "grimp-3.18-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:5083d474794a20d8b3d53c2955d9cc6e590fe3d55a467ec6e4940d2d1413e5d3"},
+    {file = "grimp-3.18-cp314-cp314-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:e3e101de453ba3a5ed7e6776857e12e75913a71254779240b952b00fb99be327"},
+    {file = "grimp-3.18-cp314-cp314-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:d5ca964848d32b871a6b5755ec9e2c8499945268fb07065805616c2f0ccc7b94"},
+    {file = "grimp-3.18-cp314-cp314-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:742661cf3af03b9cae83abbd47a86e3fee2e5241c9c0ca1506ee3a2d9d21c835"},
+    {file = "grimp-3.18-cp314-cp314-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:cc513ef2584df912b7bc165a7a1d549cf8f6032e80fc11cf947ca9c2fcf3c5a2"},
+    {file = "grimp-3.18-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:47ff6d75a2b8db5c0b98be66be74ff7d7ba6d603feca3b5cbe6684a849ffb08c"},
+    {file = "grimp-3.18-cp314-cp314-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:1453b4b00c324cdaabb5c70f57d45a84882dd877883cefbda859fd66b400bcd6"},
+    {file = "grimp-3.18-cp314-cp314-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:d2611d37e446eee05e6621a28e4ae7b612899715cae637037404e7a0d91f327b"},
+    {file = "grimp-3.18-cp314-cp314-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:438544f3e7aaed32ddc09d8a8f6685e67e7ce43f0931f7149426fb7b483a6df6"},
+    {file = "grimp-3.18-cp314-cp314-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:00f68805578f97941da62ea6f77c1df18e7b9e405cdc673c1f93450594b832aa"},
+    {file = "grimp-3.18-cp314-cp314-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:e639ff9e2fc9f0ad6c038f03746e61f671a1520eac1a8c0c7b35e2f047405e97"},
+    {file = "grimp-3.18-cp314-cp314-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:ca1231a495d685c91c4aabb28a515e7b57e10bc2a3e9b177d88182e038cdc0cc"},
+    {file = "grimp-3.18-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:e02c80058b07e63151a88d562cef78e128f6e3d3f0e82cbd4f41bfc4cd3016b0"},
+    {file = "grimp-3.18-cp314-cp314-musllinux_1_2_armv7l.whl", hash = "sha256:82e3eed4ce2488eacca6b32c57116ad2eeb9937320dadc1a8e75e1135afbe6ff"},
+    {file = "grimp-3.18-cp314-cp314-musllinux_1_2_i686.whl", hash = "sha256:026fb12839d4b6b7108b9684e234772f881026239945d94016eabe60a24ea405"},
+    {file = "grimp-3.18-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:15c97cd94795ebce57acd6190f25003d343e8cece486d9978df03b29dd53410c"},
+    {file = "grimp-3.18-cp314-cp314-win32.whl", hash = "sha256:3bfb79295c12fe96b9ec87590768c52eddde62382de1babc4c6e83f9deced86f"},
+    {file = "grimp-3.18-cp314-cp314-win_amd64.whl", hash = "sha256:103aa8031f3e08353716618f47f16ae9e91e7add2f64fff77d02cada62f04728"},
+    {file = "grimp-3.18-cp314-cp314-win_arm64.whl", hash = "sha256:932e992a798c4b69ad77957cc09517c22cd1aa3b07cc85aba41e14406cb1a42f"},
+    {file = "grimp-3.18-cp314-cp314t-macosx_10_12_x86_64.whl", hash = "sha256:73633cf2c822f34a38dd77e34e015afd6fc489998abeab8b91a7149fc63c1a1b"},
+    {file = "grimp-3.18-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:1d7418bc8b511a12e21099b43349588785254d3d38ecf0dac88aa927c91ebc47"},
+    {file = "grimp-3.18-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:34090d38fba4223a6a9a5cc8f5c7523fdd9db7dfaef80dd90376d45242e59704"},
+    {file = "grimp-3.18-cp314-cp314t-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:3463911ead5015eaa91da3721b84c900cdcaec22d149133827a76ea86d798cb1"},
+    {file = "grimp-3.18-cp314-cp314t-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:b989ad42e66d2ffb75dddfbc14bb980790fbbce6f58fdccc3df99cebf4661689"},
+    {file = "grimp-3.18-cp314-cp314t-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:4390a69445c586c1ad1c4aaab9e3ec44fcd3f662c04476dbb77b3b6dde5ed6ac"},
+    {file = "grimp-3.18-cp314-cp314t-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:a34f3414a8f944d1b30b958fe571f5ca07cd6fa8fd7dcffea89e995a6cd5ee0f"},
+    {file = "grimp-3.18-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:98e62116c9a323f00b580b6d9a4aade24d047bdf37b3a4f5098098aa055063be"},
+    {file = "grimp-3.18-cp314-cp314t-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:4ecaf989c284fbd0abc8710b79565b5ac2165b9d74e77ced52463c576e5b00a0"},
+    {file = "grimp-3.18-cp314-cp314t-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:07abd5b67a0d2b8d1809cdea9f18d83c8a92525dc54b50726a30cfe89eb66d55"},
+    {file = "grimp-3.18-cp314-cp314t-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:9a59c0727f35f765a93c20cc0141fbab5bad4ae58b5fb80c9b7ed4e7ac3b3554"},
+    {file = "grimp-3.18-cp314-cp314t-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:0040681a32586afc227016164ff3df7a20a628beec89b6ea61c2c0698a8dbfa7"},
+    {file = "grimp-3.18-cp314-cp314t-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:bb021eb3e3634d109aba8f4f06f702da1574de12eb9171fb115bcc77bca69f56"},
+    {file = "grimp-3.18-cp314-cp314t-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:4ba3160f9ee8a1c4c2be7ea7354930c0a8154a3eae543544d3a9acd098449b70"},
+    {file = "grimp-3.18-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:848f21c262f5090fe048857f0a35999516607dd54c588474200a311d337fc4fb"},
+    {file = "grimp-3.18-cp314-cp314t-musllinux_1_2_armv7l.whl", hash = "sha256:3b3f3d25fcb497c30f8c4d6ef076ddcd5214819ce7b15b5cd4a6038a3e2c4f51"},
+    {file = "grimp-3.18-cp314-cp314t-musllinux_1_2_i686.whl", hash = "sha256:8762c40283e9f24cfc58ccdb1b1416915b0c9e7abc20918850e5f690d740eb37"},
+    {file = "grimp-3.18-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:b855cffdb769994c54800286a72dfa3894d15728dc41eccb42315dce3e6f8232"},
+    {file = "grimp-3.18-cp314-cp314t-win32.whl", hash = "sha256:0c18c304540366f4da39fa16dd4fdce4fcf1f82ae812c4fb686defd399db6851"},
+    {file = "grimp-3.18-cp314-cp314t-win_amd64.whl", hash = "sha256:0461322a58d7fe66485cc2ddbf725f8bb6c2f3b805826746e208d78e5e4b17d6"},
+    {file = "grimp-3.18-cp314-cp314t-win_arm64.whl", hash = "sha256:a79cde5a2052c0c22dfd5ce0e3cb2fa0ef68625c480d779bd331f9d0bf3459f3"},
+    {file = "grimp-3.18-cp315-cp315-macosx_10_12_x86_64.whl", hash = "sha256:3a53760b5623c7a0a48caf5981355953f2c2a33c6d78593aad77f40c9070f526"},
+    {file = "grimp-3.18-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:18b0901afede6f7f630d285da0f68ec462830550d6e7760ad04dd3cfe94830fa"},
+    {file = "grimp-3.18-cp315-cp315-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:cd8e76d4e7df434abf383a9ec9aeffa20162b46944f0ba7a8854eaec604e97d5"},
+    {file = "grimp-3.18-cp315-cp315-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:4f0f47e58d205decaac5b2189b0225ba7a2c30f631cd57525f705f9e5193b30e"},
+    {file = "grimp-3.18-cp315-cp315-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:3586faa07635845a7d541844ea4969af365cebe9cfaa405e7a504f51a04a3b82"},
+    {file = "grimp-3.18-cp315-cp315-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:73d06cc1c29b3e96558e2f929a0253b4fc45e12a32d1b2dac0b950575fd7ff95"},
+    {file = "grimp-3.18-cp315-cp315-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:45dda7406194bd486b1f43674fbbdeaf5c6b66696647944652f4ef205aff1792"},
+    {file = "grimp-3.18-cp315-cp315-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:4647f81d393909e903b0cb4ce910b65c1f85c26bd20ea6addbd83c87eee5a1a7"},
+    {file = "grimp-3.18-cp315-cp315-win32.whl", hash = "sha256:fddfc9e1004238f5118389db8b4af28bb197846d2fb7f3d55000902aeb14e970"},
+    {file = "grimp-3.18-cp315-cp315-win_amd64.whl", hash = "sha256:9172763b79dfc1880a2833594d7b008b7afeff3236b2fa3c33ffd8f6cc6b3eae"},
+    {file = "grimp-3.18-cp315-cp315-win_arm64.whl", hash = "sha256:f52b5cce5bfa785f1e91c952124c8a264789acd25240a2478636db0c9b61dab3"},
+    {file = "grimp-3.18-cp315-cp315t-macosx_10_12_x86_64.whl", hash = "sha256:050332a3e09da40624d147d0b8521fad50a9d205ab228737965a388cd252eb56"},
+    {file = "grimp-3.18-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:be75ccc563e7452949c7330ed06d8d128eaaff4433fdc09dde363ecd35552219"},
+    {file = "grimp-3.18-cp315-cp315t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:a578687f1a54c9b114199d56574306599ca08f1b6a95b81f4ef0c60a7aede475"},
+    {file = "grimp-3.18-cp315-cp315t-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:2506958d0b6fe01759cb633d39489bd09f1fb0ce4b9a9228d9ce9ac00863cca1"},
+    {file = "grimp-3.18-cp315-cp315t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:eb12a7c3e3f0e5a60265e8264a71b35a5fb0db80fee55d4cc7a312e992fc1c36"},
+    {file = "grimp-3.18-cp315-cp315t-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:d91b8b9eaf74953133b9516715bcbc274ebbcf925c8b8ce17ad5f0a433a8a75d"},
+    {file = "grimp-3.18-cp315-cp315t-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:1bf220bf26eb007010772601b1143262d0faeb2d6161191ba2684abd5ccf5b4b"},
+    {file = "grimp-3.18-cp315-cp315t-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:d26b386fbb260be374bf8e4b5250ee608f4a0b0597c428b6ede3fdde6308b258"},
+    {file = "grimp-3.18-cp315-cp315t-win32.whl", hash = "sha256:a004d7cb708d784407d42073babb82e10dfe472652b4973e4706bb8ab36cd1c1"},
+    {file = "grimp-3.18-cp315-cp315t-win_amd64.whl", hash = "sha256:982d1720ae596243a9582c264838498ddc920f3f0d0be24b3d91288c14e5ffad"},
+    {file = "grimp-3.18-cp315-cp315t-win_arm64.whl", hash = "sha256:c0ec5074186acac4c6915b1557c12fd9594c7973a141c1f23edcdc6671fd341e"},
+    {file = "grimp-3.18.tar.gz", hash = "sha256:581d3f0cd09983bbffa4507791baec8c4b56daf84a423c4e19b2b6f4888fd71d"},
+]
+
+[[package]]
+name = "grimp"
+version = "3.20"
+description = "Builds a queryable graph of the imports within one or more Python packages."
+optional = false
+python-versions = ">=3.11"
+groups = ["dev"]
+markers = "python_version >= \"3.13\""
+files = [
+    {file = "grimp-3.20-cp311-cp311-macosx_10_12_x86_64.whl", hash = "sha256:6426a6529a771a11d8c4d1e8af982f35709de2ce506d2d4acaff9d5b38ed4998"},
+    {file = "grimp-3.20-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:32620f0f41b73fbaa1b2f63ea483a5ffbb32bdb8c2092781ad6e529dd3c8d647"},
+    {file = "grimp-3.20-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:876171ff6fc72602897cd8829c3da7d5b74d60f13a661ba4ce8ce400d059d036"},
+    {file = "grimp-3.20-cp311-cp311-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:0d571ab89b485d066eb828f0c1c375beea11ed6af1b7b531f53c85f6763595e7"},
+    {file = "grimp-3.20-cp311-cp311-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:02f226dd2958d456ae3cd04265fdaa0bd0d64aaea9a23cbefba343c431054871"},
+    {file = "grimp-3.20-cp311-cp311-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:84dffe49951a68d9dae83a5fc17f24efb7f83f609e7c84a4d9ace05588283d99"},
+    {file = "grimp-3.20-cp311-cp311-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:e33a8a9c7442ea8f88a2483e048100c1c9f573fc6ecd0f81fb8a8488bf8c1031"},
+    {file = "grimp-3.20-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:9638048d94b826b5fb9d960e3f72586bb0e51b2a79923f6d687160fef2263930"},
+    {file = "grimp-3.20-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:2cbd95c0dd3758b8d2e2c20bfc601cbcdf86da3cbd30cc8a63e0fdf7d16f51d9"},
+    {file = "grimp-3.20-cp311-cp311-musllinux_1_2_armv7l.whl", hash = "sha256:d330cc8826aa29aec2bf8d983102d2223de9b4146ee4374f9737c55511f9ae62"},
+    {file = "grimp-3.20-cp311-cp311-musllinux_1_2_i686.whl", hash = "sha256:2afe63230aa7195815bc903e4c0fa1db6f52212f934380f1145e9aaeb08a16d3"},
+    {file = "grimp-3.20-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:96d6362df53ce4c7f92f99b283f154ba6b28fd64b0cd10df8c290875be2ae4c1"},
+    {file = "grimp-3.20-cp311-cp311-win32.whl", hash = "sha256:bb69a725f0bf99034be2d5ed8474f1c9075d67f2e20dd0a66f1895f3bf9a997b"},
+    {file = "grimp-3.20-cp311-cp311-win_amd64.whl", hash = "sha256:6660cf5620bdcd7d44cad4cd53d77e28156a6dbdf8572a30776245a7d02bea27"},
+    {file = "grimp-3.20-cp311-cp311-win_arm64.whl", hash = "sha256:1a5cf0609112ccc59f4f3aee3fb149393bac80848b9a4dc365acfd2667fd0b70"},
+    {file = "grimp-3.20-cp312-cp312-macosx_10_12_x86_64.whl", hash = "sha256:96cfad40261de49394fcd4cea3aaf3100a2b1b74eadc42ec22937fb0b209a655"},
+    {file = "grimp-3.20-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:e8721f396c9e853b2807abd1e5a5757944d981829dddce8e4def94b116c7e6f3"},
+    {file = "grimp-3.20-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:5ed8fddaa9db627e57d9f3cc9cb694854712cd3b8988b420eac8db3845f7dee5"},
+    {file = "grimp-3.20-cp312-cp312-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:4ba157d97ea39e0d60c9cd7c417448f94ce9988d2f3024bc193beea25d769352"},
+    {file = "grimp-3.20-cp312-cp312-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:8b2d7944997473e52f91a4540fd094e6b9327f72840fb84cd72c9c7116d15687"},
+    {file = "grimp-3.20-cp312-cp312-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:d7009ae88882afd89f66bf800f184d8fce4ee362a30768a2046a007d047e13c7"},
+    {file = "grimp-3.20-cp312-cp312-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:5d0a36f0315efd095a3562261ad0f1bb9cec25104f1d258f636fcad4b1035112"},
+    {file = "grimp-3.20-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:b1a288f453839f93747864c4cab5e09dfb00f162e45294a8fc5c3634756b35c5"},
+    {file = "grimp-3.20-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:a34103f253057ba4d052ddb7cf0bb5ec4c254cb68355c0a6a41fa735434c5233"},
+    {file = "grimp-3.20-cp312-cp312-musllinux_1_2_armv7l.whl", hash = "sha256:e8e8124315e7640ecbf8c43596bedbe9bd2e98fb0657024af300700cfb41b243"},
+    {file = "grimp-3.20-cp312-cp312-musllinux_1_2_i686.whl", hash = "sha256:3584cd868cebb77d7993b2539575477bee4e156d7e8b9840644ccc491731a3c5"},
+    {file = "grimp-3.20-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:a309cdb1ef2f840305e3214e88ecb08da3651867a747d01f20fb93096d1f6f40"},
+    {file = "grimp-3.20-cp312-cp312-win32.whl", hash = "sha256:978a6cbddfa1c289988cf0dea19a831adf80b6b330911e8a3bb1b72d3401539b"},
+    {file = "grimp-3.20-cp312-cp312-win_amd64.whl", hash = "sha256:ab528f0b33485df38c12ff0906f6a7d719eb6e6027859f464cfd08abbd430b7f"},
+    {file = "grimp-3.20-cp312-cp312-win_arm64.whl", hash = "sha256:8d47c1e1d8a5659b1c35c9e3a43d0ccec6802ae5581924dc466f421314bb59b4"},
+    {file = "grimp-3.20-cp313-cp313-macosx_10_12_x86_64.whl", hash = "sha256:a5ad98fe1421c1007508a6bce595630385920340fbc2b43588c80ad73cefcb92"},
+    {file = "grimp-3.20-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:7da53af57d8f8789655e513f57332ab7604cd89b6c80c6e9ad4d8caa5f7ac630"},
+    {file = "grimp-3.20-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:b0f23e00bdbb0eed99c6696037fae5c62feec1f5af4ce041fbc575ed448d4ee0"},
+    {file = "grimp-3.20-cp313-cp313-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:6df4a0e4b2749f0eb66550d91107548ef9dfe7a3a9f03a3f925f25ebdb358187"},
+    {file = "grimp-3.20-cp313-cp313-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:082e69ababe4a63904aba4e234faa51e2861bfb627d2459fd4dee86954ca0141"},
+    {file = "grimp-3.20-cp313-cp313-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:fc03b7acba0c9eb273a0b2165046caf20576e26bf022a88dd458b6e1cfcb6a7f"},
+    {file = "grimp-3.20-cp313-cp313-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:633cca13858b41998dfa94e0208eb504ed5e956e0b5fcd1e8a4c9e47c5c76162"},
+    {file = "grimp-3.20-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:bb11c66536376d607bf166a475f24ba5f9462c8ed22958a5cd03816a1a83bd4f"},
+    {file = "grimp-3.20-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:ab94d8cacb6243d7c611f39cb41085e3d2649c017d6972b1decfce01ae532777"},
+    {file = "grimp-3.20-cp313-cp313-musllinux_1_2_armv7l.whl", hash = "sha256:e56041d766bebec55f57556768f15e3d19b41feb1c48d4ce44ff8d4dff8179f7"},
+    {file = "grimp-3.20-cp313-cp313-musllinux_1_2_i686.whl", hash = "sha256:8f965437ee431b8d9365ad1afe6ad2daf9840de828996fcd866324ba2a8dc532"},
+    {file = "grimp-3.20-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:7845cc11960e8c554d7861df28b494e851794943b7ebdde90d5ec61a3fbc79b8"},
+    {file = "grimp-3.20-cp313-cp313-win32.whl", hash = "sha256:14cffc84e41381bd7e1fd4a6081e269ea5fa14fd74f6e7341d3dbfac0afdf72a"},
+    {file = "grimp-3.20-cp313-cp313-win_amd64.whl", hash = "sha256:85f83e6a030c183693fbe29f40783743b2f1a57606859a262d6696ee6fd154ec"},
+    {file = "grimp-3.20-cp313-cp313-win_arm64.whl", hash = "sha256:525245aa57a5bc841bd3af154b4bd20c3f290386b4e03cc103da9d655ac58289"},
+    {file = "grimp-3.20-cp314-cp314-macosx_10_12_x86_64.whl", hash = "sha256:e6fac8ce1ee39208a23047695ca8d058eb70df563640ee15de68f2afaafa6fab"},
+    {file = "grimp-3.20-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:27dcc731204b9cdababe698676536e313499e8683ff72cf66e133c5e4813d759"},
+    {file = "grimp-3.20-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:4f4cf78fb13cfc4c47eb1985ba90c166613a55d6430de39b7eae0f16f822a7af"},
+    {file = "grimp-3.20-cp314-cp314-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:07f3874502d559a45bf4885e741bff26c82d386273b7adfd9e80634fec5aa0b0"},
+    {file = "grimp-3.20-cp314-cp314-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:b482ff3c5ffa1d00a116d8943446e68ecb1b71d9ce4d9769e305d41cd9eee0d5"},
+    {file = "grimp-3.20-cp314-cp314-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:b73181b538286336b1225a13ffd5440f4c0a2eb3a05fb8b7d35b9b874ecf3ff7"},
+    {file = "grimp-3.20-cp314-cp314-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:eedaccc6933402a8b0f85a68e608f946899f514b33f1ca7ac066b712358f5d47"},
+    {file = "grimp-3.20-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:5bd013cbb5c145cdb7759f28b73b39bc9ba75aa293bfe12e674c8c62f3311b91"},
+    {file = "grimp-3.20-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:29985c6e118019bfd0e0da16e7b27792a0b44fb44ce97af75b36949456935ade"},
+    {file = "grimp-3.20-cp314-cp314-musllinux_1_2_armv7l.whl", hash = "sha256:1021f210bdf83e59bb4a9aa08ff9cfb9210f9b099f730ed1511dc3302e5904d5"},
+    {file = "grimp-3.20-cp314-cp314-musllinux_1_2_i686.whl", hash = "sha256:bcc793720b606e767d72e47a0c84b6c1e1a7e90d8200ad96b6c1eadafcd7bfb9"},
+    {file = "grimp-3.20-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:965e0a162b6a8f99a3cbf3089d5975e5e82c47e59821b17609c16f24ee3b62bb"},
+    {file = "grimp-3.20-cp314-cp314-win32.whl", hash = "sha256:dd287407ea542e3f467b8673fd2bfe31b41a3f6e5cc31f8e0b4017c997f0839a"},
+    {file = "grimp-3.20-cp314-cp314-win_amd64.whl", hash = "sha256:df3b26d591417f305be9463e93f27fcc5b17e8c17529ef292886bc0bfe21f216"},
+    {file = "grimp-3.20-cp314-cp314-win_arm64.whl", hash = "sha256:bb07b50279b08d29ec91469f6b39930eee597a0690dccf911239ed5083a641e8"},
+    {file = "grimp-3.20-cp314-cp314t-macosx_10_12_x86_64.whl", hash = "sha256:1a2fcfb6db4cdb386e7df8b097f7c9566c36f90bb7cbcfff4950fd035f13191c"},
+    {file = "grimp-3.20-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:fc2f1836d001ac0ca7244c282e2e0a8114b31bfd2ef9ffec43cc3c3858543cb4"},
+    {file = "grimp-3.20-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:2fe5719edd628ca50c1c28332749da6e81fea163d7dec42d304ff93397b9a2db"},
+    {file = "grimp-3.20-cp314-cp314t-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:a47db007d8eed48071250af906d762ea41ae3e65673ae03cbc5aaae8aded3b12"},
+    {file = "grimp-3.20-cp314-cp314t-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:c9bf4965bf2f880ff722a635f027fa413aa226406d10b64b2da6a4f68c632f25"},
+    {file = "grimp-3.20-cp314-cp314t-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:1eb0945be387d9c597d18f35b386b64cda1b732c542ab1cc39f962d43c2c4518"},
+    {file = "grimp-3.20-cp314-cp314t-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:f494a4f10ceeb9de17d953b8df472e6a3f9db6d69b762c366fd48158257cb5ab"},
+    {file = "grimp-3.20-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:c8b0ad7e7842456a33188e4684d73083467f3399ea2b88b7ba06a0bed9a16139"},
+    {file = "grimp-3.20-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:bb9d6a147b8cba2105ce3c62fc487980e160bd48f875c59661cb6502c4f1d2d8"},
+    {file = "grimp-3.20-cp314-cp314t-musllinux_1_2_armv7l.whl", hash = "sha256:e159609e79adc28303b170940fc6377609ef2d477877616a3f66dbbe81531b00"},
+    {file = "grimp-3.20-cp314-cp314t-musllinux_1_2_i686.whl", hash = "sha256:e4f13e5138bc0cbe538075dc3df4883900386f87e1d17c251d1aa83c2504bab3"},
+    {file = "grimp-3.20-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:23423a85da1db067ca84c5b9393bff005478954043df65966cbe98d8b1e27289"},
+    {file = "grimp-3.20-cp314-cp314t-win32.whl", hash = "sha256:1a40343cb35b683bdd3f54f4597863a4647faa4cafcfa5e6b832b66af22c3897"},
+    {file = "grimp-3.20-cp314-cp314t-win_amd64.whl", hash = "sha256:db9cb40b4e1943f645982d8a6d697837d6b00b25d55b1781a2578ce9a1ae2c49"},
+    {file = "grimp-3.20-cp314-cp314t-win_arm64.whl", hash = "sha256:00b7421cfd0307e8ff6749a30fdd89502b74916c55c5c38c0e16f512a1b661eb"},
+    {file = "grimp-3.20-cp315-cp315-macosx_10_12_x86_64.whl", hash = "sha256:4a1248b328a9c47cd1cb193ff042f3de87c19f751f95280f82db5676d861ebfb"},
+    {file = "grimp-3.20-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:c704da65e15e805f0aaf49b6edf68587bf1941dfc53f873cf159c4097c263cd1"},
+    {file = "grimp-3.20-cp315-cp315-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:9bf3bfb6d19b5203f44bbd4dea60b708fb2e282caf19914862eff955a6ab0a44"},
+    {file = "grimp-3.20-cp315-cp315-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:41b85c0169ab65e3fe3ed6bc291732d21d1ef192a3eafc40c34b1095dba7d814"},
+    {file = "grimp-3.20-cp315-cp315-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:05441560b358a5456225d2e3aafc581001d748146372297153adf4ed49721307"},
+    {file = "grimp-3.20-cp315-cp315-win32.whl", hash = "sha256:50d8a07e0072dd7a65c5641080b2245920369eea1292a68c22ab9d67fb4e4045"},
+    {file = "grimp-3.20-cp315-cp315-win_amd64.whl", hash = "sha256:82563791b748df48d7f80b3ef65d9c25c24b7acff7507fcbd97f028e7fcc6cdb"},
+    {file = "grimp-3.20-cp315-cp315-win_arm64.whl", hash = "sha256:7d185ac1ed79b7fa5ddd7152b4a51c939b5ada823c0a160fea263b33c871d84e"},
+    {file = "grimp-3.20-cp315-cp315t-macosx_10_12_x86_64.whl", hash = "sha256:05fd41fdc55cb6b4067ca3d7f102ccc561af3324662dea2ef8266f2b246c9a7f"},
+    {file = "grimp-3.20-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:d05617879a3e92bd0be3ffdd909a4b45682fb4ca9c414b8b42b79ad35297db25"},
+    {file = "grimp-3.20-cp315-cp315t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:9db891fd3fa21b9a809db1d8f7cd053998ab3e57d21518bd806e47d07f4383f9"},
+    {file = "grimp-3.20-cp315-cp315t-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:2b11f90e86240ded60795668acc130e6a6bb9d4292d7cca260ecb65c2e278f5b"},
+    {file = "grimp-3.20-cp315-cp315t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:c208c8636f13063c31af8b9262decf70266b7d85f63e6205c1df7acf38fe129a"},
+    {file = "grimp-3.20-cp315-cp315t-win32.whl", hash = "sha256:24f6a94fb4846c0e472f017d1cec1f37bac7b3d901a49a3773ec70c1eebeb5a8"},
+    {file = "grimp-3.20-cp315-cp315t-win_amd64.whl", hash = "sha256:efecc5733468189a0a71cd4f1b2c54d9c3b5dcffd1b7630824bbcd7fdc696814"},
+    {file = "grimp-3.20-cp315-cp315t-win_arm64.whl", hash = "sha256:c56f80fdc44ff40a0b3d8bbebe5fbe47a345b237189c108d33d95444df19623a"},
+    {file = "grimp-3.20.tar.gz", hash = "sha256:f6e3052d9ce85af2d930ad5285d2ed5311ead2af1542add9f72e587ef679c25b"},
+]
+
+[[package]]
 name = "grpcio"
 version = "1.81.1"
 description = "HTTP/2-based RPC framework"
@@ -1663,6 +2138,28 @@ files = [
 
 [package.extras]
 all = ["mypy (>=1.11.2)", "pytest (>=8.3.2)", "ruff (>=0.6.2)"]
+
+[[package]]
+name = "import-linter"
+version = "2.15"
+description = "Lint your Python architecture"
+optional = false
+python-versions = ">=3.10"
+groups = ["dev"]
+files = [
+    {file = "import_linter-2.15-py3-none-any.whl", hash = "sha256:9aaf16a88ac1e99d5a464cd7f66b6a05f7060bfa761162e0ed441773a267ed3b"},
+    {file = "import_linter-2.15.tar.gz", hash = "sha256:1da912bea5e172a82a3ce617b5543f75cf64dc0d8f4d9b46c5578b68ccb81590"},
+]
+
+[package.dependencies]
+click = ">=6"
+grimp = ">=3.17"
+rich = ">=14.2.0"
+tomli = {version = ">=1.2.1", markers = "python_version < \"3.11\""}
+typing-extensions = ">=3.10.0.0"
+
+[package.extras]
+ui = ["fastapi (>=0.113)", "uvicorn (>=0.17.1)"]
 
 [[package]]
 name = "iniconfig"
@@ -1861,6 +2358,31 @@ files = [
 ]
 
 [[package]]
+name = "markdown-it-py"
+version = "4.3.0"
+description = "Python port of markdown-it. Markdown parsing, done right!"
+optional = false
+python-versions = ">=3.10"
+groups = ["dev"]
+files = [
+    {file = "markdown_it_py-4.3.0-py3-none-any.whl", hash = "sha256:7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa"},
+    {file = "markdown_it_py-4.3.0.tar.gz", hash = "sha256:91a58fa5b72c71a40cf7177250fd767480d7a2bb3ac426ccfb76fb90305fdaaa"},
+]
+
+[package.dependencies]
+mdurl = ">=0.1,<1.0"
+
+[package.extras]
+benchmarking = ["psutil", "pytest", "pytest-benchmark"]
+compare = ["markdown (>=3.4,<4.0)", "markdown-it-pyrs", "mistletoe (>=1.0,<2.0)", "mistune (>=3.0,<4.0)", "panflute (>=2.3,<3.0)"]
+coverage = ["coverage", "pytest-cov"]
+linkify = ["linkify-it-py (>=1,<3)"]
+plugins = ["mdit-py-plugins (>=0.5.0)"]
+profiling = ["gprof2dot"]
+rtd = ["ipykernel", "jupyter_sphinx", "mdit-py-plugins (>=0.5.0)", "myst-parser", "pyyaml", "sphinx", "sphinx-book-theme (>=1.0,<2.0)", "sphinx-copybutton", "sphinx-design"]
+testing = ["flit_core (>=3.4,<5)", "pytest", "pytest-regressions", "pytest-timeout", "requests"]
+
+[[package]]
 name = "markupsafe"
 version = "2.1.5"
 description = "Safely add untrusted strings to HTML/XML markup."
@@ -1940,6 +2462,18 @@ groups = ["dev"]
 files = [
     {file = "mccabe-0.7.0-py2.py3-none-any.whl", hash = "sha256:6c2d30ab6be0e4a46919781807b4f0d834ebdd6c6e3dca0bda5a15f863427b6e"},
     {file = "mccabe-0.7.0.tar.gz", hash = "sha256:348e0240c33b60bbdf4e523192ef919f28cb2c3d7d5c7794f74009290f236325"},
+]
+
+[[package]]
+name = "mdurl"
+version = "0.1.2"
+description = "Markdown URL utilities"
+optional = false
+python-versions = ">=3.7"
+groups = ["dev"]
+files = [
+    {file = "mdurl-0.1.2-py3-none-any.whl", hash = "sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8"},
+    {file = "mdurl-0.1.2.tar.gz", hash = "sha256:bb413d29f5eea38f31dd4754dd7377d4465116fb207585f97bf925588687c1ba"},
 ]
 
 [[package]]
@@ -2753,14 +3287,40 @@ files = [
 ]
 
 [[package]]
+name = "pycparser"
+version = "3.11"
+description = "C parser in Python"
+optional = false
+python-versions = ">=3.10"
+groups = ["main", "dev"]
+files = [
+    {file = "pycparser-3.11-py3-none-any.whl", hash = "sha256:51d5a8ba2be0bbe440b99d2112604c95bbbc3c2748a64260186c541e1729cd80"},
+    {file = "pycparser-3.11.tar.gz", hash = "sha256:d875f09c3507d00e1aba0eecc6dcadc1352f30fff09dc6bff2f1c2935e97c2bc"},
+]
+markers = {main = "extra == \"encryption\" and platform_python_implementation != \"PyPy\" and implementation_name != \"PyPy\" and python_version < \"3.13\"", dev = "platform_python_implementation != \"PyPy\" and implementation_name != \"PyPy\" and python_version < \"3.13\""}
+
+[[package]]
+name = "pycparser"
+version = "3.12"
+description = "C parser in Python"
+optional = false
+python-versions = ">=3.11"
+groups = ["main", "dev"]
+files = [
+    {file = "pycparser-3.12-py3-none-any.whl", hash = "sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"},
+    {file = "pycparser-3.12.tar.gz", hash = "sha256:f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6"},
+]
+markers = {main = "extra == \"encryption\" and platform_python_implementation != \"PyPy\" and implementation_name != \"PyPy\" and python_version >= \"3.13\"", dev = "platform_python_implementation != \"PyPy\" and implementation_name != \"PyPy\" and python_version >= \"3.13\""}
+
+[[package]]
 name = "pydevd-pycharm"
-version = "263.8311.32"
+version = "263.8311.121"
 description = "PyCharm Debugger (used in PyCharm and PyDev)"
 optional = false
 python-versions = "*"
 groups = ["test"]
 files = [
-    {file = "pydevd_pycharm-263.8311.32.tar.gz", hash = "sha256:5d03bd6b24ca1f9b21a6f0f7d42f3b00e2e6952ab2397a015af5281c250e23d4"},
+    {file = "pydevd_pycharm-263.8311.121.tar.gz", hash = "sha256:5ec789b8ee9507687198e6be4631e88125b54ac852edc6ed17f843d2c20175c9"},
 ]
 
 [[package]]
@@ -2781,7 +3341,7 @@ version = "2.21.0"
 description = "Pygments is a syntax highlighting package written in Python."
 optional = false
 python-versions = ">=3.9"
-groups = ["test"]
+groups = ["dev", "test"]
 files = [
     {file = "pygments-2.21.0-py3-none-any.whl", hash = "sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9"},
     {file = "pygments-2.21.0.tar.gz", hash = "sha256:610ca751c9bc2492b38eb9a38a7fbc93edbbb2d7182edaf34e66ae493dee5c8c"},
@@ -2999,6 +3559,53 @@ files = [
 ]
 
 [[package]]
+name = "rich"
+version = "15.0.0"
+description = "Render rich text, tables, progress bars, syntax highlighting, markdown and more to the terminal"
+optional = false
+python-versions = ">=3.9.0"
+groups = ["dev"]
+files = [
+    {file = "rich-15.0.0-py3-none-any.whl", hash = "sha256:33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb"},
+    {file = "rich-15.0.0.tar.gz", hash = "sha256:edd07a4824c6b40189fb7ac9bc4c52536e9780fbbfbddf6f1e2502c31b068c36"},
+]
+
+[package.dependencies]
+markdown-it-py = ">=2.2.0"
+pygments = ">=2.13.0,<3.0.0"
+
+[package.extras]
+jupyter = ["ipywidgets (>=7.5.1,<9)"]
+
+[[package]]
+name = "ruff"
+version = "0.17.6"
+description = "An extremely fast Python linter and code formatter, written in Rust."
+optional = false
+python-versions = ">=3.7"
+groups = ["dev"]
+files = [
+    {file = "ruff-0.17.6-py3-none-linux_armv6l.whl", hash = "sha256:084d9c8f5ec718e7eba007dba339e7cb4f7571d2f267558ae080bf428fb6a69b"},
+    {file = "ruff-0.17.6-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:9d44ef2140402043fd6f689ef541858b80883a8b0a02e38539ef0614ebe57d0c"},
+    {file = "ruff-0.17.6-py3-none-macosx_11_0_arm64.whl", hash = "sha256:9fbddc08577592e283c265d865e0182de6e33db185494db7b06290d989d888e5"},
+    {file = "ruff-0.17.6-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:435241c61af5909a022f76219d3d1bf24730dc1bf0acabb5ddf4b569ab3cbb30"},
+    {file = "ruff-0.17.6-py3-none-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:d006bbb2945edb17b0ce6a0c1b5f5a8d81ba11dbac294a0a925effa22ce34feb"},
+    {file = "ruff-0.17.6-py3-none-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:fd661702202a89c00a4c9d0339008805fa5876bfa1c57e165495c2e62230dfbf"},
+    {file = "ruff-0.17.6-py3-none-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:6a12c50a33936dc00db2be21ba25fb168a8b95c55eda2a3ac85005af69885e4b"},
+    {file = "ruff-0.17.6-py3-none-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:b5aba93b3db4b70c5697e4fee6e0d5b9c8452a9a3a03679611cadc25915a2173"},
+    {file = "ruff-0.17.6-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:aa3b08254a732acba246891089a152c47c5733dc36b8ecb76ce8602f8326e5e4"},
+    {file = "ruff-0.17.6-py3-none-manylinux_2_31_riscv64.whl", hash = "sha256:0692088e6b33455572fb18465e891b443f196e98dc1986825685c77ff6f4c5ac"},
+    {file = "ruff-0.17.6-py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:fb589e032806bb942e4fb526f30b80a1a64112147ed9f1d38cc3de2e255b6f45"},
+    {file = "ruff-0.17.6-py3-none-musllinux_1_2_armv7l.whl", hash = "sha256:1939b3d701c7b6981b7cf93473de5bf88b129b9ba84efaed5154cc517c44634d"},
+    {file = "ruff-0.17.6-py3-none-musllinux_1_2_i686.whl", hash = "sha256:1a0bea6aa1216e0ec4cd35d3dbccec0d772a7c2aad28ec9c6e82571dff2c20b0"},
+    {file = "ruff-0.17.6-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:3db61f5015600543a581b07fa7f6f64afa0eeedefe16034cadd88c4074087582"},
+    {file = "ruff-0.17.6-py3-none-win32.whl", hash = "sha256:c2f4af6670b7a0501904e881bb3f1f24bd0d964dec1eedbd85f0eb73786e1128"},
+    {file = "ruff-0.17.6-py3-none-win_amd64.whl", hash = "sha256:9cd2fd9923e9806b8b6b67a3469e2258e84bd4d21e45d5a1a690afdfb9c8e57d"},
+    {file = "ruff-0.17.6-py3-none-win_arm64.whl", hash = "sha256:d8b14e1473dc86ab9069cf7a2ba5041dc012f59110201844ed04cfddf07055a0"},
+    {file = "ruff-0.17.6.tar.gz", hash = "sha256:2b04276561331300325040bdca21460770029ec574d4c479099e39e8ad1ed43c"},
+]
+
+[[package]]
 name = "s3transfer"
 version = "0.19.0"
 description = "An Amazon S3 Transfer Manager"
@@ -3042,70 +3649,70 @@ files = [
 
 [[package]]
 name = "sqlalchemy"
-version = "2.0.58"
+version = "2.0.59"
 description = "Database Abstraction Library"
 optional = false
 python-versions = ">=3.7"
 groups = ["dev"]
 files = [
-    {file = "sqlalchemy-2.0.58-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:d701a78738b23697270e892924a9a6b56575945ed92f98a46acc3df182ed3e67"},
-    {file = "sqlalchemy-2.0.58-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:d97e138a4d7022e6e53ee02bee3e48381a63a2c2be5119796a29aaf2f39f4ec6"},
-    {file = "sqlalchemy-2.0.58-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:25901085e253690d1c2a5a43cc48d72d4ec1a27d40fe1fe4b2c071836d8d82a2"},
-    {file = "sqlalchemy-2.0.58-cp310-cp310-musllinux_1_2_aarch64.whl", hash = "sha256:e77d1c18bc6ccfbca3e457ccf105921bc978cff57726e4bc345e5dbcdb8bec08"},
-    {file = "sqlalchemy-2.0.58-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:081a1be9b42603144fd91072c00aaabe6a522f2f073b8ab41c70d70142120610"},
-    {file = "sqlalchemy-2.0.58-cp310-cp310-win32.whl", hash = "sha256:4819e628590777d98c2607d6b32e6179425356afb5fd5bcb76ae806ad93b94b0"},
-    {file = "sqlalchemy-2.0.58-cp310-cp310-win_amd64.whl", hash = "sha256:e8a5fa79eeee63905a774eb0358e92932ed1676ba3bb434589ec214ae70b8019"},
-    {file = "sqlalchemy-2.0.58-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:213bb891991c71286c7149df147c8dfbce2e228e1b2f5177bf2b67435a33db13"},
-    {file = "sqlalchemy-2.0.58-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:ec4785da1b73083bd36046af672bca430a739d13bbd359e5b0a0c42e76df9896"},
-    {file = "sqlalchemy-2.0.58-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:3be707b48a7aa68f987ed82b219dff32de67677402a0c05356a631ec0ed86e4d"},
-    {file = "sqlalchemy-2.0.58-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:cdf2c956130bc3570dd2312d81d93259976716d8e9fa002dd4952be05180c328"},
-    {file = "sqlalchemy-2.0.58-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:9d73d70d1ad20f54064c6f0473d365c850b5abe51bce4846656799b9a7759064"},
-    {file = "sqlalchemy-2.0.58-cp311-cp311-win32.whl", hash = "sha256:7c1f254be594c32a3ccf45f5ff630191faf79fd1e847c3a37ce4588e7f1329d9"},
-    {file = "sqlalchemy-2.0.58-cp311-cp311-win_amd64.whl", hash = "sha256:372e4cbf8b189ade90f8d88440f1c1f934fb99d20416dc562a35d7e628756467"},
-    {file = "sqlalchemy-2.0.58-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:852b9ead092376348d3f2e7600b8f4d388fef7d4d1c37b15d56456393c657f00"},
-    {file = "sqlalchemy-2.0.58-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:653c936876b581098c65b60a627706ce9566cbdf46d30ca0e3f839e88990a933"},
-    {file = "sqlalchemy-2.0.58-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:301f32a68df64c66226ade47a520e360595177ee77986fcc4e62abfe6e002b97"},
-    {file = "sqlalchemy-2.0.58-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:4e2a03aeee8eee6bb9b375628f64cac6ac13251fa985e2d062178fa8e9373705"},
-    {file = "sqlalchemy-2.0.58-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:c85243a35a10c977732ce164d96ff85558a79dd2f9547c9659dd438c3a42ad45"},
-    {file = "sqlalchemy-2.0.58-cp312-cp312-win32.whl", hash = "sha256:50d3b6cdfa8c32ebe308be885467d983bb3d4b7b01785049a94b179852ee4981"},
-    {file = "sqlalchemy-2.0.58-cp312-cp312-win_amd64.whl", hash = "sha256:1b1c331969dd007459569baa1030550875dc106da2a2b60dd159406e9f59f366"},
-    {file = "sqlalchemy-2.0.58-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:4a57e2c3251c9888957138dadda6d51e54b150d549e97410b0b4df49accefe07"},
-    {file = "sqlalchemy-2.0.58-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:950220a3e9ff4645e27b98a329c2513a2232803e16c11d751efe152925c62511"},
-    {file = "sqlalchemy-2.0.58-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:3590f4448b85c79c71d133de3f5dcc412cbad1c43c31576b0db123ff26e3e611"},
-    {file = "sqlalchemy-2.0.58-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:5db9d449fc2053a9993ea5a8aa9632f89bceb28fe7bcdd6e99ccbc0bf234d655"},
-    {file = "sqlalchemy-2.0.58-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:0f403c8f2e6c9739c70e122c18d4f4ea244f6477d7a76dc57f83ecb599c4b0e6"},
-    {file = "sqlalchemy-2.0.58-cp313-cp313-win32.whl", hash = "sha256:e7e161ddb7be8cb941991d5c9057bd70715cd71e0bc25ea68daf08361f85eb6b"},
-    {file = "sqlalchemy-2.0.58-cp313-cp313-win_amd64.whl", hash = "sha256:d789a5f5a8a1e062f9deb59c7736e32c2d6c9532a358919083a234cdf720cbf3"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:4c8be3acd308171a252399801bba6c4fbabe6c596d9adbd4ea8d698bb9248325"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:fde99c943328a004227abb5c72c45d072d6c4d877f2a4e560a6f743bfcb6f215"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:b08475f3bcbf5f6c10654874601c8a8ef5b50e2c8c944d8cbf6a4d81618c2ba1"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:824259061cabbc0e1a3c413667411a7f8b256e921a19bf8557cd26b427fd95b7"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:affe34a87f54ea099f6be8739c1b1b61b47f01abd2e04b72abcce946e1be5540"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314-win32.whl", hash = "sha256:2fbe18e6597f4853d49928f3e6faef549283863249bc53bf63b3fedb0165f3c9"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314-win_amd64.whl", hash = "sha256:004b0953665695f00e9c7f4f5c4a42e778477979ef5571a9321bfdd020dbce1a"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:a3ce7d6725cbc6e08bcb0930ec8f8f633a23f2cbbe116742606896cfb28e6660"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:da339dd11c63f7cd4c008eb559dfe5b62d649d552f9e682492da0566758dfcf1"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:580ab42500e9aee41e59ea0ab345876a2ba5d51998646d647b8de19882c7fb3f"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:fa33ecb306f0c7e03e318e373f75dc8960627dc1e05238fae4a702d14524bee5"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:a54cec4e1ca0cf64e57bc7ef07a23a578114bd9d4db65bc7b15c5e80904e5b32"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314t-win32.whl", hash = "sha256:8f35a02df719004e833d5ae98b30fd383932c45266bd3b41f7a629ba42d0ad4f"},
-    {file = "sqlalchemy-2.0.58-cp314-cp314t-win_amd64.whl", hash = "sha256:a2b57ca913808beb9c0217819e0189950f019ad5c704e250c850adc9bfc6edb1"},
-    {file = "sqlalchemy-2.0.58-cp38-cp38-macosx_11_0_arm64.whl", hash = "sha256:45ca315e6d20abd0854f39aba10ba25f36431603f647e14a31ac7c7a3e27091f"},
-    {file = "sqlalchemy-2.0.58-cp38-cp38-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:1fde84b4e3ff2c429dcffa745508622867515353416e2d2a3051aafda8288fbe"},
-    {file = "sqlalchemy-2.0.58-cp38-cp38-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:0fb011c9ceea545da3d9d87b721c8a0f0ee005a360802be5c9e7214b8e03b3ba"},
-    {file = "sqlalchemy-2.0.58-cp38-cp38-musllinux_1_2_aarch64.whl", hash = "sha256:ad2f560eac35d813b1be93859fbcc8455ab95c599bc2f7d1657f579dbb80bb80"},
-    {file = "sqlalchemy-2.0.58-cp38-cp38-musllinux_1_2_x86_64.whl", hash = "sha256:6d87eac93aa15ee72d77053cb2ecd2222218a5037cf7c9bb9d554dd3293e6845"},
-    {file = "sqlalchemy-2.0.58-cp38-cp38-win32.whl", hash = "sha256:e63647cc5bcf5d1bb0971fc11f406054de0557b33acf7cd9c2a65ad8b6267c6a"},
-    {file = "sqlalchemy-2.0.58-cp38-cp38-win_amd64.whl", hash = "sha256:3fd5807fc4742644fd598a39a0a019cd9aed51c542e7a461d407cdc9eeb126f5"},
-    {file = "sqlalchemy-2.0.58-cp39-cp39-macosx_11_0_arm64.whl", hash = "sha256:67289c14042b3498a8bcad43170b048458fb39448c8a3f76b7723f05d890b010"},
-    {file = "sqlalchemy-2.0.58-cp39-cp39-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:8dba008427bad2335516809557ff3fa05a956f9785d922d2dee60e75889f1bfb"},
-    {file = "sqlalchemy-2.0.58-cp39-cp39-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:3f3ed8ffc62e507907c1f06e2ff1586c30a0dde7c757eaf43c7ed39beff1ecc3"},
-    {file = "sqlalchemy-2.0.58-cp39-cp39-musllinux_1_2_aarch64.whl", hash = "sha256:244a413091a5b35561b4597a6a0a95d5e6eef4656668b7fb25d9a65a163a8648"},
-    {file = "sqlalchemy-2.0.58-cp39-cp39-musllinux_1_2_x86_64.whl", hash = "sha256:0d5e75d943af1feaa1f8486bd9de088780e0666ff977a54f52cd000c3c57f150"},
-    {file = "sqlalchemy-2.0.58-cp39-cp39-win32.whl", hash = "sha256:225c5ac70a6a40fa1f835dd346fad3c3497cff71c26ec567cfe8ba5e3e613fe7"},
-    {file = "sqlalchemy-2.0.58-cp39-cp39-win_amd64.whl", hash = "sha256:7f2abfe14193c42906f64ffd6ff67dd84a8c72e3b0081719d1ef25d5222eb90e"},
-    {file = "sqlalchemy-2.0.58-py3-none-any.whl", hash = "sha256:cc1b78ba0ed1f32156d1582f94ca4aca74633e4dcdde3eb1562dd4742493f594"},
-    {file = "sqlalchemy-2.0.58.tar.gz", hash = "sha256:2acdcec9836b7c1514a9ad426e7731669a1186d96481a2e82c50bf2aebb49061"},
+    {file = "sqlalchemy-2.0.59-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:17d9f54cec8060c16e9aacd7ffc56c86d00c4b6a48222ed955a0347b4e3023dc"},
+    {file = "sqlalchemy-2.0.59-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:3c218ac1e8a16a1f1af94073915eb72e711c85929ef06187a32bc2213e8ee547"},
+    {file = "sqlalchemy-2.0.59-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:b7d65dfd99f62a71bbad8ed11bf53e687df21e04102941ce0f02903a7560d142"},
+    {file = "sqlalchemy-2.0.59-cp310-cp310-musllinux_1_2_aarch64.whl", hash = "sha256:1f1a58f5b6f7f1f71298d44edcc29ff2e179ae00ccd1aae609979a704a17749a"},
+    {file = "sqlalchemy-2.0.59-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:66b048ea86141d4dbc548508ffe2c281781fbbb8ad8b961c4299425e09267413"},
+    {file = "sqlalchemy-2.0.59-cp310-cp310-win32.whl", hash = "sha256:07fa7f1059c196e392b182b0f34609ab16b9bbab4e0bbc38d2df87a0c36c9207"},
+    {file = "sqlalchemy-2.0.59-cp310-cp310-win_amd64.whl", hash = "sha256:1fe6e9d033e31d00e7f3ff9063bd9c7d9e0faabd2e205f1e6aedf2015ca58f83"},
+    {file = "sqlalchemy-2.0.59-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:4b6476174fba7f3354a5cc865468796b14fd8e08f0fa9b557ecd60019494cedf"},
+    {file = "sqlalchemy-2.0.59-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:3b3646e3fe7d7e0915a8db6b0512108bb3ed035d3d22eb97faadbd1f36517210"},
+    {file = "sqlalchemy-2.0.59-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:1fe19ae19033d2e517c51489c901cf90330bb06323d23cdc930f9d335a5ff84e"},
+    {file = "sqlalchemy-2.0.59-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:374d9fb03442324c4f652c2bd2a184d2500a594c8217648d87c70f15f56626ce"},
+    {file = "sqlalchemy-2.0.59-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:9a1a2ffdf6c1be8e1200692dbe58a9cc2102781825d0cf2f7282e96a6729f5bb"},
+    {file = "sqlalchemy-2.0.59-cp311-cp311-win32.whl", hash = "sha256:1d59c015bff59e17208e7fb59385f4abc2f9047f3df613bb86011f5fb0691de7"},
+    {file = "sqlalchemy-2.0.59-cp311-cp311-win_amd64.whl", hash = "sha256:d08de8735274e6dc6af60eb71e3534883c4d7419c00fa6e917489b7e28d4239f"},
+    {file = "sqlalchemy-2.0.59-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:c3fd21e1a313671611c9e6adbe5ac730492d929b8f4f94a452bb6ccc2ad4554e"},
+    {file = "sqlalchemy-2.0.59-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:efe43afca5f11fe8ca783eb0bdf71fd7427a2bf842d1b6f97d5b7d4f40dccfa9"},
+    {file = "sqlalchemy-2.0.59-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:9d1fc8f3293d286b0b37a1f454e4829b7a94df1a6084d959f17d216fbef93258"},
+    {file = "sqlalchemy-2.0.59-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:697c3bd7baf62a5b5ff1117e35fedfa090161e7bc4f1181bf360bfdc03626b10"},
+    {file = "sqlalchemy-2.0.59-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:14ad416d8ef77da23caac54a4549ac3741e76d83f7edd46a2ef1b9cf0ef6df4a"},
+    {file = "sqlalchemy-2.0.59-cp312-cp312-win32.whl", hash = "sha256:0a1de401c9cda09dfe627bf9d36ee50897fcf634c1ac0ac4a258b29fed4fb240"},
+    {file = "sqlalchemy-2.0.59-cp312-cp312-win_amd64.whl", hash = "sha256:1008b8c8cc231202543d26f62c72924173578c799e83f346f02d56a7b0033ea6"},
+    {file = "sqlalchemy-2.0.59-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:0ea2577d9e38616033b3f8de7d7936d67c1a91b208e168b9cd89223901cbe230"},
+    {file = "sqlalchemy-2.0.59-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:ec74a8d60510e287d079ac3f40e5659e767193605fd6c2e3fde1a4eae5a5d86a"},
+    {file = "sqlalchemy-2.0.59-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:2575064cf25c0860d9a49cb29bc732f465c696782014a892f5778c5cca2d9dc4"},
+    {file = "sqlalchemy-2.0.59-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:0346ce7f48fda5bfd1963e8a204eb8de9175d562205963ba08ddfdad70953864"},
+    {file = "sqlalchemy-2.0.59-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:17c07a352a134bc4be2451c3c5c3ac6f755f988072a390d3de8173d2d5a7164a"},
+    {file = "sqlalchemy-2.0.59-cp313-cp313-win32.whl", hash = "sha256:a525028aa25e5bc28f784b69d18ab11dc755585f11ad285a690673a7c0055737"},
+    {file = "sqlalchemy-2.0.59-cp313-cp313-win_amd64.whl", hash = "sha256:4a9f01525eff0f51ef188f9d8096d7816abf8e2533837a973b2b9c724c431b13"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:7bd9d476556e1782ffa866a6aaeaf41f5032933a9984e715c5616a6f6e7ce8ea"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:bc515863f2dc937de7d6bf62afd11fcfd03dcb4c514fc368df3fdf8370961ef0"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:9a63ea6b887e39b8f60c49198df5484cf4b6d1b5091c61983edfdeeee0ac4a95"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:7d7f9d57c6a2c3f6c46929db434268471cb5bd62a043710eaa0cab6f99323a3d"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:70e95ea8858783dae8a0d9efa646760b7d49106a9f86f57b3def49a26c569859"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314-win32.whl", hash = "sha256:eed71897ea8e2156866a7ada477fab194f02287497da7f02320dc65a3f1d38c5"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314-win_amd64.whl", hash = "sha256:182e2f6d7ef32eb9728006a37be6ab9bbe6c2d4c179d0ba5ae5c58e9515aa5d1"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:626f4100cf994d10b2591e8cb6a3c9c2bea2f00cf651c78108a1c4f3ce69791d"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:bf2463f7077be6788367b9e10fc3733f69b7675baf8bacae67e6c2fdef634e49"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:4040be28ced77f4e80563a7bc49db9686ab9b77654a5195e9b2e7da7a302d419"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:74d09485c17cc55e52b0bacfc47ca0eefd9af26930244c3b6f1788dfb9d834c9"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:45571540f4f8ae551317c73f93fe198e4544d0cbb48a1ea8e5e48cdad9f4a4c7"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314t-win32.whl", hash = "sha256:24e41eb4953b4b341ef885c8539cae6215ce19c4d9d79561417028c79b1ba0e6"},
+    {file = "sqlalchemy-2.0.59-cp314-cp314t-win_amd64.whl", hash = "sha256:e7beedf157a698a19ae58d72e6a69d9c49e50e5c8524afa4dd546c9252320ff6"},
+    {file = "sqlalchemy-2.0.59-cp38-cp38-macosx_11_0_arm64.whl", hash = "sha256:9155eaa7e1ffb6343da07db264c6b60237fda3bc51f98034ae2b042dcd4eda3e"},
+    {file = "sqlalchemy-2.0.59-cp38-cp38-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:7f8218d962ef38fa7e0615cbaeac4c364fd03de9a9ec1be7a4d2782ebbe250fc"},
+    {file = "sqlalchemy-2.0.59-cp38-cp38-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:ce4dbb2986a5f167e0f95906bbf1008c386301386675a554c828af96137b5ba1"},
+    {file = "sqlalchemy-2.0.59-cp38-cp38-musllinux_1_2_aarch64.whl", hash = "sha256:d025cd41760b74b65edc6bae42fae4701ffa475428d5c3c2257e59835b2da532"},
+    {file = "sqlalchemy-2.0.59-cp38-cp38-musllinux_1_2_x86_64.whl", hash = "sha256:29a5c05c9d132d0c686dc04901c5fca379f56453922ecb7bc78fb61354b7a4fa"},
+    {file = "sqlalchemy-2.0.59-cp38-cp38-win32.whl", hash = "sha256:a765ab224793596b7d38dddf188f5c21c75963377291426ddcc3a5d6d40f2986"},
+    {file = "sqlalchemy-2.0.59-cp38-cp38-win_amd64.whl", hash = "sha256:1a38201d9f32de89dc457f0804b7fd07d52268f4a2f1984abc2429c486a35110"},
+    {file = "sqlalchemy-2.0.59-cp39-cp39-macosx_11_0_arm64.whl", hash = "sha256:42df04ee27b5db959934581a6c95b2234061e209b6047af3e70c36d9712412b5"},
+    {file = "sqlalchemy-2.0.59-cp39-cp39-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:2df725fc52ea6fedeb352bd4372cee6ec8511aba2e4a7633175cb89263d00f20"},
+    {file = "sqlalchemy-2.0.59-cp39-cp39-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:9e391a38c428ad0f6ca39b7df20ad850b33c66fcc544d195d58ce6f0072ef50e"},
+    {file = "sqlalchemy-2.0.59-cp39-cp39-musllinux_1_2_aarch64.whl", hash = "sha256:e3f2d1d29f661488264b47ab99e08a2e59d987e283c6eddc0a4bf2766a4d7c35"},
+    {file = "sqlalchemy-2.0.59-cp39-cp39-musllinux_1_2_x86_64.whl", hash = "sha256:d6f85699e8ddbd29e8a1940f818f534bf5169cc9e7a533301462d790f0b29ed0"},
+    {file = "sqlalchemy-2.0.59-cp39-cp39-win32.whl", hash = "sha256:87e8f7a07e1a35b5ca1adae8c9f3216f986f436014d6c82625286b2112549e9c"},
+    {file = "sqlalchemy-2.0.59-cp39-cp39-win_amd64.whl", hash = "sha256:aad333f25b84ddb81bf94f6a741d5ba504f26b86136a979b165e36e9b8914d19"},
+    {file = "sqlalchemy-2.0.59-py3-none-any.whl", hash = "sha256:134fce1b81b3ab31bd9f29006ab864a761dfdd172fadfc6bface07a1a9f98f7e"},
+    {file = "sqlalchemy-2.0.59.tar.gz", hash = "sha256:9dd42e979a9ca2a71cf827b9bda61a8322ab4e3be28ec68a6166a9c839064784"},
 ]
 
 [package.dependencies]
@@ -3136,6 +3743,24 @@ postgresql-psycopg2cffi = ["psycopg2cffi"]
 postgresql-psycopgbinary = ["psycopg[binary] (>=3.0.7)"]
 pymysql = ["pymysql"]
 sqlcipher = ["sqlcipher3_binary"]
+
+[[package]]
+name = "sqlglot"
+version = "30.38.0"
+description = "An easily customizable SQL parser and transpiler"
+optional = false
+python-versions = ">=3.9"
+groups = ["main", "dev"]
+files = [
+    {file = "sqlglot-30.38.0-py3-none-any.whl", hash = "sha256:14821a4d618c2882fee96dd10cf96ec04b6a6acc34eba01ed83292a06b47feb1"},
+    {file = "sqlglot-30.38.0.tar.gz", hash = "sha256:ceb92eb0718d698417327b3b00c5490f20ba5e3f2915a1835f55d1d4d35fcf30"},
+]
+markers = {main = "extra == \"encryption\""}
+
+[package.extras]
+c = ["sqlglotc (==30.38.0) ; python_version >= \"3.10\""]
+dev = ["duckdb (>=0.6)", "mypy (>=2.4.0) ; python_version >= \"3.10\"", "mypy ; python_version < \"3.10\"", "pandas", "pandas-stubs", "pdoc", "pre-commit", "pyperf", "python-dateutil", "pytz", "ruff (==0.15.6)", "setuptools_scm (>=10.2)", "types-python-dateutil", "types-pytz", "typing_extensions"]
+rs = ["sqlglotc (==30.38.0) ; python_version >= \"3.10\"", "sqlglotrs (==0.13.0)"]
 
 [[package]]
 name = "sqlparse"
@@ -3211,14 +3836,14 @@ requests = "*"
 
 [[package]]
 name = "types-aws-xray-sdk"
-version = "2.16.0.20261122"
+version = "2.16.0.20261204"
 description = "Typing stubs for aws-xray-sdk"
 optional = false
 python-versions = ">=3.10"
 groups = ["dev"]
 files = [
-    {file = "types_aws_xray_sdk-2.16.0.20261122-py3-none-any.whl", hash = "sha256:9d24139a452fcb9135cb398bd968b47846e175044329536da74c551370ce33b7"},
-    {file = "types_aws_xray_sdk-2.16.0.20261122.tar.gz", hash = "sha256:56ec5b2baf8e4b2545fc706431a69eaeb4963285d2d0ee34a9ca3c5718096872"},
+    {file = "types_aws_xray_sdk-2.16.0.20261204-py3-none-any.whl", hash = "sha256:2c0270cc3d190ca5fb8866e1968a7ad1ff49047a0eadb73ccb788b61ce181cf4"},
+    {file = "types_aws_xray_sdk-2.16.0.20261204.tar.gz", hash = "sha256:517f788ee0da8943e23c94b804812f62dbc2c416b2ad66ee96a1140d7d2e70e9"},
 ]
 
 [[package]]
@@ -3235,14 +3860,14 @@ files = [
 
 [[package]]
 name = "types-boto3"
-version = "1.44.12"
-description = "Type annotations for boto3 1.44.12 generated with mypy-boto3-builder 8.12.0"
+version = "1.44.19"
+description = "Type annotations for boto3 1.44.19 generated with mypy-boto3-builder 8.12.0"
 optional = false
 python-versions = ">=3.9"
 groups = ["test"]
 files = [
-    {file = "types_boto3-1.44.12-py3-none-any.whl", hash = "sha256:4cee9cc8930fcd696bc0c5e5401f084960259e471281d23bd0a6bc9f5f1ba807"},
-    {file = "types_boto3-1.44.12.tar.gz", hash = "sha256:fded619ab26d600077d506f3c59e3b96e79ba8a82b5aef6c9c5fb9244ccd679c"},
+    {file = "types_boto3-1.44.19-py3-none-any.whl", hash = "sha256:062526505ca0f6113806e1b419783a43e066ad60ac0a9536765dc5b8939f3760"},
+    {file = "types_boto3-1.44.19.tar.gz", hash = "sha256:fae8c2082976a20f8488eedef0422841dca43ae4be32efc279f751ed46bc161b"},
 ]
 
 [package.dependencies]
@@ -3262,16 +3887,18 @@ agent-discovery = ["types-boto3-agent-discovery (>=1.44.0,<1.45.0)"]
 agent-registry = ["types-boto3-agent-registry (>=1.44.0,<1.45.0)"]
 agent-registry-control = ["types-boto3-agent-registry-control (>=1.44.0,<1.45.0)"]
 aiops = ["types-boto3-aiops (>=1.44.0,<1.45.0)"]
-all = ["types-boto3-abuse-signal (>=1.44.0,<1.45.0)", "types-boto3-accessanalyzer (>=1.44.0,<1.45.0)", "types-boto3-account (>=1.44.0,<1.45.0)", "types-boto3-account-access (>=1.44.0,<1.45.0)", "types-boto3-account-access-runtime (>=1.44.0,<1.45.0)", "types-boto3-acm (>=1.44.0,<1.45.0)", "types-boto3-acm-pca (>=1.44.0,<1.45.0)", "types-boto3-agent-discovery (>=1.44.0,<1.45.0)", "types-boto3-agent-registry (>=1.44.0,<1.45.0)", "types-boto3-agent-registry-control (>=1.44.0,<1.45.0)", "types-boto3-aiops (>=1.44.0,<1.45.0)", "types-boto3-amp (>=1.44.0,<1.45.0)", "types-boto3-amplify (>=1.44.0,<1.45.0)", "types-boto3-amplifybackend (>=1.44.0,<1.45.0)", "types-boto3-amplifyuibuilder (>=1.44.0,<1.45.0)", "types-boto3-apigateway (>=1.44.0,<1.45.0)", "types-boto3-apigatewaymanagementapi (>=1.44.0,<1.45.0)", "types-boto3-apigatewayv2 (>=1.44.0,<1.45.0)", "types-boto3-apiportal (>=1.44.0,<1.45.0)", "types-boto3-appconfig (>=1.44.0,<1.45.0)", "types-boto3-appconfigdata (>=1.44.0,<1.45.0)", "types-boto3-appfabric (>=1.44.0,<1.45.0)", "types-boto3-appflow (>=1.44.0,<1.45.0)", "types-boto3-appintegrations (>=1.44.0,<1.45.0)", "types-boto3-application-autoscaling (>=1.44.0,<1.45.0)", "types-boto3-application-insights (>=1.44.0,<1.45.0)", "types-boto3-application-signals (>=1.44.0,<1.45.0)", "types-boto3-applicationcostprofiler (>=1.44.0,<1.45.0)", "types-boto3-appmesh (>=1.44.0,<1.45.0)", "types-boto3-apprunner (>=1.44.0,<1.45.0)", "types-boto3-appstream (>=1.44.0,<1.45.0)", "types-boto3-appsync (>=1.44.0,<1.45.0)", "types-boto3-arc-region-switch (>=1.44.0,<1.45.0)", "types-boto3-arc-zonal-shift (>=1.44.0,<1.45.0)", "types-boto3-artifact (>=1.44.0,<1.45.0)", "types-boto3-athena (>=1.44.0,<1.45.0)", "types-boto3-auditmanager (>=1.44.0,<1.45.0)", "types-boto3-autoscaling (>=1.44.0,<1.45.0)", "types-boto3-autoscaling-plans (>=1.44.0,<1.45.0)", "types-boto3-b2bi (>=1.44.0,<1.45.0)", "types-boto3-backup (>=1.44.0,<1.45.0)", "types-boto3-backup-gateway (>=1.44.0,<1.45.0)", "types-boto3-backupsearch (>=1.44.0,<1.45.0)", "types-boto3-batch (>=1.44.0,<1.45.0)", "types-boto3-bcm-dashboards (>=1.44.0,<1.45.0)", "types-boto3-bcm-data-exports (>=1.44.0,<1.45.0)", "types-boto3-bcm-pricing-calculator (>=1.44.0,<1.45.0)", "types-boto3-bcm-recommended-actions (>=1.44.0,<1.45.0)", "types-boto3-bedrock (>=1.44.0,<1.45.0)", "types-boto3-bedrock-agent (>=1.44.0,<1.45.0)", "types-boto3-bedrock-agent-runtime (>=1.44.0,<1.45.0)", "types-boto3-bedrock-agentcore (>=1.44.0,<1.45.0)", "types-boto3-bedrock-agentcore-control (>=1.44.0,<1.45.0)", "types-boto3-bedrock-data-automation (>=1.44.0,<1.45.0)", "types-boto3-bedrock-data-automation-runtime (>=1.44.0,<1.45.0)", "types-boto3-bedrock-runtime (>=1.44.0,<1.45.0)", "types-boto3-billing (>=1.44.0,<1.45.0)", "types-boto3-billingconductor (>=1.44.0,<1.45.0)", "types-boto3-braket (>=1.44.0,<1.45.0)", "types-boto3-budgets (>=1.44.0,<1.45.0)", "types-boto3-ce (>=1.44.0,<1.45.0)", "types-boto3-chatbot (>=1.44.0,<1.45.0)", "types-boto3-chime (>=1.44.0,<1.45.0)", "types-boto3-chime-sdk-identity (>=1.44.0,<1.45.0)", "types-boto3-chime-sdk-media-pipelines (>=1.44.0,<1.45.0)", "types-boto3-chime-sdk-meetings (>=1.44.0,<1.45.0)", "types-boto3-chime-sdk-messaging (>=1.44.0,<1.45.0)", "types-boto3-chime-sdk-voice (>=1.44.0,<1.45.0)", "types-boto3-cleanrooms (>=1.44.0,<1.45.0)", "types-boto3-cleanroomsml (>=1.44.0,<1.45.0)", "types-boto3-cloud9 (>=1.44.0,<1.45.0)", "types-boto3-cloudcontrol (>=1.44.0,<1.45.0)", "types-boto3-clouddirectory (>=1.44.0,<1.45.0)", "types-boto3-cloudformation (>=1.44.0,<1.45.0)", "types-boto3-cloudfront (>=1.44.0,<1.45.0)", "types-boto3-cloudfront-keyvaluestore (>=1.44.0,<1.45.0)", "types-boto3-cloudhsm (>=1.44.0,<1.45.0)", "types-boto3-cloudhsmv2 (>=1.44.0,<1.45.0)", "types-boto3-cloudsearch (>=1.44.0,<1.45.0)", "types-boto3-cloudsearchdomain (>=1.44.0,<1.45.0)", "types-boto3-cloudtrail (>=1.44.0,<1.45.0)", "types-boto3-cloudtrail-data (>=1.44.0,<1.45.0)", "types-boto3-cloudwatch (>=1.44.0,<1.45.0)", "types-boto3-cloudwatchomni (>=1.44.0,<1.45.0)", "types-boto3-codeartifact (>=1.44.0,<1.45.0)", "types-boto3-codebuild (>=1.44.0,<1.45.0)", "types-boto3-codecatalyst (>=1.44.0,<1.45.0)", "types-boto3-codecommit (>=1.44.0,<1.45.0)", "types-boto3-codeconnections (>=1.44.0,<1.45.0)", "types-boto3-codedeploy (>=1.44.0,<1.45.0)", "types-boto3-codeguru-reviewer (>=1.44.0,<1.45.0)", "types-boto3-codeguru-security (>=1.44.0,<1.45.0)", "types-boto3-codeguruprofiler (>=1.44.0,<1.45.0)", "types-boto3-codepipeline (>=1.44.0,<1.45.0)", "types-boto3-codestar-connections (>=1.44.0,<1.45.0)", "types-boto3-codestar-notifications (>=1.44.0,<1.45.0)", "types-boto3-cognito-identity (>=1.44.0,<1.45.0)", "types-boto3-cognito-idp (>=1.44.0,<1.45.0)", "types-boto3-cognito-sync (>=1.44.0,<1.45.0)", "types-boto3-comprehend (>=1.44.0,<1.45.0)", "types-boto3-comprehendmedical (>=1.44.0,<1.45.0)", "types-boto3-compute-optimizer (>=1.44.0,<1.45.0)", "types-boto3-compute-optimizer-automation (>=1.44.0,<1.45.0)", "types-boto3-config (>=1.44.0,<1.45.0)", "types-boto3-connect (>=1.44.0,<1.45.0)", "types-boto3-connect-contact-lens (>=1.44.0,<1.45.0)", "types-boto3-connectcampaigns (>=1.44.0,<1.45.0)", "types-boto3-connectcampaignsv2 (>=1.44.0,<1.45.0)", "types-boto3-connectcases (>=1.44.0,<1.45.0)", "types-boto3-connecthealth (>=1.44.0,<1.45.0)", "types-boto3-connectparticipant (>=1.44.0,<1.45.0)", "types-boto3-connectscheduling (>=1.44.0,<1.45.0)", "types-boto3-continuum (>=1.44.0,<1.45.0)", "types-boto3-controlcatalog (>=1.44.0,<1.45.0)", "types-boto3-controltower (>=1.44.0,<1.45.0)", "types-boto3-cost-optimization-hub (>=1.44.0,<1.45.0)", "types-boto3-cur (>=1.44.0,<1.45.0)", "types-boto3-customer-profiles (>=1.44.0,<1.45.0)", "types-boto3-databrew (>=1.44.0,<1.45.0)", "types-boto3-dataexchange (>=1.44.0,<1.45.0)", "types-boto3-datapipeline (>=1.44.0,<1.45.0)", "types-boto3-datasync (>=1.44.0,<1.45.0)", "types-boto3-datazone (>=1.44.0,<1.45.0)", "types-boto3-dax (>=1.44.0,<1.45.0)", "types-boto3-deadline (>=1.44.0,<1.45.0)", "types-boto3-detective (>=1.44.0,<1.45.0)", "types-boto3-devicefarm (>=1.44.0,<1.45.0)", "types-boto3-devops-agent (>=1.44.0,<1.45.0)", "types-boto3-devops-guru (>=1.44.0,<1.45.0)", "types-boto3-directconnect (>=1.44.0,<1.45.0)", "types-boto3-discovery (>=1.44.0,<1.45.0)", "types-boto3-dlm (>=1.44.0,<1.45.0)", "types-boto3-dms (>=1.44.0,<1.45.0)", "types-boto3-docdb (>=1.44.0,<1.45.0)", "types-boto3-docdb-elastic (>=1.44.0,<1.45.0)", "types-boto3-drs (>=1.44.0,<1.45.0)", "types-boto3-ds (>=1.44.0,<1.45.0)", "types-boto3-ds-data (>=1.44.0,<1.45.0)", "types-boto3-dsql (>=1.44.0,<1.45.0)", "types-boto3-dynamodb (>=1.44.0,<1.45.0)", "types-boto3-dynamodbstreams (>=1.44.0,<1.45.0)", "types-boto3-ebs (>=1.44.0,<1.45.0)", "types-boto3-ec2 (>=1.44.0,<1.45.0)", "types-boto3-ec2-instance-connect (>=1.44.0,<1.45.0)", "types-boto3-ecr (>=1.44.0,<1.45.0)", "types-boto3-ecr-public (>=1.44.0,<1.45.0)", "types-boto3-ecs (>=1.44.0,<1.45.0)", "types-boto3-efs (>=1.44.0,<1.45.0)", "types-boto3-eks (>=1.44.0,<1.45.0)", "types-boto3-eks-auth (>=1.44.0,<1.45.0)", "types-boto3-elasticache (>=1.44.0,<1.45.0)", "types-boto3-elasticbeanstalk (>=1.44.0,<1.45.0)", "types-boto3-elb (>=1.44.0,<1.45.0)", "types-boto3-elb-proxy (>=1.44.0,<1.45.0)", "types-boto3-elbv2 (>=1.44.0,<1.45.0)", "types-boto3-elementalinference (>=1.44.0,<1.45.0)", "types-boto3-emr (>=1.44.0,<1.45.0)", "types-boto3-emr-containers (>=1.44.0,<1.45.0)", "types-boto3-emr-serverless (>=1.44.0,<1.45.0)", "types-boto3-endusermessaging (>=1.44.0,<1.45.0)", "types-boto3-entityresolution (>=1.44.0,<1.45.0)", "types-boto3-es (>=1.44.0,<1.45.0)", "types-boto3-eventbridgev2 (>=1.44.0,<1.45.0)", "types-boto3-events (>=1.44.0,<1.45.0)", "types-boto3-evs (>=1.44.0,<1.45.0)", "types-boto3-firehose (>=1.44.0,<1.45.0)", "types-boto3-fis (>=1.44.0,<1.45.0)", "types-boto3-fms (>=1.44.0,<1.45.0)", "types-boto3-forecast (>=1.44.0,<1.45.0)", "types-boto3-forecastquery (>=1.44.0,<1.45.0)", "types-boto3-frauddetector (>=1.44.0,<1.45.0)", "types-boto3-freetier (>=1.44.0,<1.45.0)", "types-boto3-fsx (>=1.44.0,<1.45.0)", "types-boto3-gamelift (>=1.44.0,<1.45.0)", "types-boto3-gameliftstreams (>=1.44.0,<1.45.0)", "types-boto3-geo-maps (>=1.44.0,<1.45.0)", "types-boto3-geo-places (>=1.44.0,<1.45.0)", "types-boto3-geo-routes (>=1.44.0,<1.45.0)", "types-boto3-glacier (>=1.44.0,<1.45.0)", "types-boto3-globalaccelerator (>=1.44.0,<1.45.0)", "types-boto3-glue (>=1.44.0,<1.45.0)", "types-boto3-grafana (>=1.44.0,<1.45.0)", "types-boto3-greengrass (>=1.44.0,<1.45.0)", "types-boto3-greengrassv2 (>=1.44.0,<1.45.0)", "types-boto3-groundstation (>=1.44.0,<1.45.0)", "types-boto3-guardduty (>=1.44.0,<1.45.0)", "types-boto3-health (>=1.44.0,<1.45.0)", "types-boto3-healthlake (>=1.44.0,<1.45.0)", "types-boto3-iam (>=1.44.0,<1.45.0)", "types-boto3-iam-toolbox (>=1.44.0,<1.45.0)", "types-boto3-identitystore (>=1.44.0,<1.45.0)", "types-boto3-imagebuilder (>=1.44.0,<1.45.0)", "types-boto3-importexport (>=1.44.0,<1.45.0)", "types-boto3-inspector (>=1.44.0,<1.45.0)", "types-boto3-inspector-scan (>=1.44.0,<1.45.0)", "types-boto3-inspector2 (>=1.44.0,<1.45.0)", "types-boto3-interconnect (>=1.44.0,<1.45.0)", "types-boto3-internetmonitor (>=1.44.0,<1.45.0)", "types-boto3-invoicing (>=1.44.0,<1.45.0)", "types-boto3-iot (>=1.44.0,<1.45.0)", "types-boto3-iot-data (>=1.44.0,<1.45.0)", "types-boto3-iot-jobs-data (>=1.44.0,<1.45.0)", "types-boto3-iot-managed-integrations (>=1.44.0,<1.45.0)", "types-boto3-iotdeviceadvisor (>=1.44.0,<1.45.0)", "types-boto3-iotfleetwise (>=1.44.0,<1.45.0)", "types-boto3-iotsecuretunneling (>=1.44.0,<1.45.0)", "types-boto3-iotsitewise (>=1.44.0,<1.45.0)", "types-boto3-iotthingsgraph (>=1.44.0,<1.45.0)", "types-boto3-iottwinmaker (>=1.44.0,<1.45.0)", "types-boto3-iotwireless (>=1.44.0,<1.45.0)", "types-boto3-ivs (>=1.44.0,<1.45.0)", "types-boto3-ivs-realtime (>=1.44.0,<1.45.0)", "types-boto3-ivschat (>=1.44.0,<1.45.0)", "types-boto3-kafka (>=1.44.0,<1.45.0)", "types-boto3-kafkaconnect (>=1.44.0,<1.45.0)", "types-boto3-kendra (>=1.44.0,<1.45.0)", "types-boto3-kendra-ranking (>=1.44.0,<1.45.0)", "types-boto3-keyspaces (>=1.44.0,<1.45.0)", "types-boto3-keyspacesstreams (>=1.44.0,<1.45.0)", "types-boto3-kinesis (>=1.44.0,<1.45.0)", "types-boto3-kinesis-video-archived-media (>=1.44.0,<1.45.0)", "types-boto3-kinesis-video-media (>=1.44.0,<1.45.0)", "types-boto3-kinesis-video-signaling (>=1.44.0,<1.45.0)", "types-boto3-kinesis-video-webrtc-storage (>=1.44.0,<1.45.0)", "types-boto3-kinesisanalytics (>=1.44.0,<1.45.0)", "types-boto3-kinesisanalyticsv2 (>=1.44.0,<1.45.0)", "types-boto3-kinesisvideo (>=1.44.0,<1.45.0)", "types-boto3-kms (>=1.44.0,<1.45.0)", "types-boto3-lakeformation (>=1.44.0,<1.45.0)", "types-boto3-lambda (>=1.44.0,<1.45.0)", "types-boto3-lambda-core (>=1.44.0,<1.45.0)", "types-boto3-lambda-microvms (>=1.44.0,<1.45.0)", "types-boto3-lambda-web (>=1.44.0,<1.45.0)", "types-boto3-launch-wizard (>=1.44.0,<1.45.0)", "types-boto3-lex-models (>=1.44.0,<1.45.0)", "types-boto3-lex-runtime (>=1.44.0,<1.45.0)", "types-boto3-lexv2-models (>=1.44.0,<1.45.0)", "types-boto3-lexv2-runtime (>=1.44.0,<1.45.0)", "types-boto3-license-manager (>=1.44.0,<1.45.0)", "types-boto3-license-manager-linux-subscriptions (>=1.44.0,<1.45.0)", "types-boto3-license-manager-user-subscriptions (>=1.44.0,<1.45.0)", "types-boto3-lightsail (>=1.44.0,<1.45.0)", "types-boto3-location (>=1.44.0,<1.45.0)", "types-boto3-logs (>=1.44.0,<1.45.0)", "types-boto3-lookoutequipment (>=1.44.0,<1.45.0)", "types-boto3-m2 (>=1.44.0,<1.45.0)", "types-boto3-machinelearning (>=1.44.0,<1.45.0)", "types-boto3-macie2 (>=1.44.0,<1.45.0)", "types-boto3-mailmanager (>=1.44.0,<1.45.0)", "types-boto3-managedblockchain (>=1.44.0,<1.45.0)", "types-boto3-managedblockchain-query (>=1.44.0,<1.45.0)", "types-boto3-marketplace-agreement (>=1.44.0,<1.45.0)", "types-boto3-marketplace-catalog (>=1.44.0,<1.45.0)", "types-boto3-marketplace-deployment (>=1.44.0,<1.45.0)", "types-boto3-marketplace-discovery (>=1.44.0,<1.45.0)", "types-boto3-marketplace-entitlement (>=1.44.0,<1.45.0)", "types-boto3-marketplace-reporting (>=1.44.0,<1.45.0)", "types-boto3-marketplacecommerceanalytics (>=1.44.0,<1.45.0)", "types-boto3-mediaconnect (>=1.44.0,<1.45.0)", "types-boto3-mediaconvert (>=1.44.0,<1.45.0)", "types-boto3-medialive (>=1.44.0,<1.45.0)", "types-boto3-mediapackage (>=1.44.0,<1.45.0)", "types-boto3-mediapackage-vod (>=1.44.0,<1.45.0)", "types-boto3-mediapackagev2 (>=1.44.0,<1.45.0)", "types-boto3-mediastore (>=1.44.0,<1.45.0)", "types-boto3-mediastore-data (>=1.44.0,<1.45.0)", "types-boto3-mediatailor (>=1.44.0,<1.45.0)", "types-boto3-medical-imaging (>=1.44.0,<1.45.0)", "types-boto3-memorydb (>=1.44.0,<1.45.0)", "types-boto3-meteringmarketplace (>=1.44.0,<1.45.0)", "types-boto3-mgh (>=1.44.0,<1.45.0)", "types-boto3-mgn (>=1.44.0,<1.45.0)", "types-boto3-migration-hub-refactor-spaces (>=1.44.0,<1.45.0)", "types-boto3-migrationhub-config (>=1.44.0,<1.45.0)", "types-boto3-migrationhuborchestrator (>=1.44.0,<1.45.0)", "types-boto3-migrationhubstrategy (>=1.44.0,<1.45.0)", "types-boto3-mpa (>=1.44.0,<1.45.0)", "types-boto3-mq (>=1.44.0,<1.45.0)", "types-boto3-mturk (>=1.44.0,<1.45.0)", "types-boto3-mwaa (>=1.44.0,<1.45.0)", "types-boto3-mwaa-serverless (>=1.44.0,<1.45.0)", "types-boto3-neptune (>=1.44.0,<1.45.0)", "types-boto3-neptune-graph (>=1.44.0,<1.45.0)", "types-boto3-neptunedata (>=1.44.0,<1.45.0)", "types-boto3-network-firewall (>=1.44.0,<1.45.0)", "types-boto3-network-security-manager (>=1.44.0,<1.45.0)", "types-boto3-networkflowmonitor (>=1.44.0,<1.45.0)", "types-boto3-networkmanager (>=1.44.0,<1.45.0)", "types-boto3-networkmonitor (>=1.44.0,<1.45.0)", "types-boto3-notifications (>=1.44.0,<1.45.0)", "types-boto3-notificationscontacts (>=1.44.0,<1.45.0)", "types-boto3-nova-act (>=1.44.0,<1.45.0)", "types-boto3-oam (>=1.44.0,<1.45.0)", "types-boto3-observabilityadmin (>=1.44.0,<1.45.0)", "types-boto3-odb (>=1.44.0,<1.45.0)", "types-boto3-omics (>=1.44.0,<1.45.0)", "types-boto3-opensearch (>=1.44.0,<1.45.0)", "types-boto3-opensearchmemory (>=1.44.0,<1.45.0)", "types-boto3-opensearchserverless (>=1.44.0,<1.45.0)", "types-boto3-organizations (>=1.44.0,<1.45.0)", "types-boto3-osis (>=1.44.0,<1.45.0)", "types-boto3-outposts (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-account (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-benefits (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-channel (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-marketing (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-revenue-measurement (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-selling (>=1.44.0,<1.45.0)", "types-boto3-payment-cryptography (>=1.44.0,<1.45.0)", "types-boto3-payment-cryptography-data (>=1.44.0,<1.45.0)", "types-boto3-payments (>=1.44.0,<1.45.0)", "types-boto3-pca-connector-ad (>=1.44.0,<1.45.0)", "types-boto3-pca-connector-scep (>=1.44.0,<1.45.0)", "types-boto3-pcs (>=1.44.0,<1.45.0)", "types-boto3-personalize (>=1.44.0,<1.45.0)", "types-boto3-personalize-events (>=1.44.0,<1.45.0)", "types-boto3-personalize-runtime (>=1.44.0,<1.45.0)", "types-boto3-pi (>=1.44.0,<1.45.0)", "types-boto3-pinpoint (>=1.44.0,<1.45.0)", "types-boto3-pinpoint-email (>=1.44.0,<1.45.0)", "types-boto3-pinpoint-sms-voice (>=1.44.0,<1.45.0)", "types-boto3-pinpoint-sms-voice-v2 (>=1.44.0,<1.45.0)", "types-boto3-pipes (>=1.44.0,<1.45.0)", "types-boto3-polly (>=1.44.0,<1.45.0)", "types-boto3-pricing (>=1.44.0,<1.45.0)", "types-boto3-pricing-plan-manager (>=1.44.0,<1.45.0)", "types-boto3-proton (>=1.44.0,<1.45.0)", "types-boto3-qapps (>=1.44.0,<1.45.0)", "types-boto3-qbusiness (>=1.44.0,<1.45.0)", "types-boto3-qconnect (>=1.44.0,<1.45.0)", "types-boto3-quicksight (>=1.44.0,<1.45.0)", "types-boto3-ram (>=1.44.0,<1.45.0)", "types-boto3-rbin (>=1.44.0,<1.45.0)", "types-boto3-rds (>=1.44.0,<1.45.0)", "types-boto3-rds-data (>=1.44.0,<1.45.0)", "types-boto3-redshift (>=1.44.0,<1.45.0)", "types-boto3-redshift-data (>=1.44.0,<1.45.0)", "types-boto3-redshift-serverless (>=1.44.0,<1.45.0)", "types-boto3-rekognition (>=1.44.0,<1.45.0)", "types-boto3-repostspace (>=1.44.0,<1.45.0)", "types-boto3-resiliencehub (>=1.44.0,<1.45.0)", "types-boto3-resiliencehubv2 (>=1.44.0,<1.45.0)", "types-boto3-resource-explorer-2 (>=1.44.0,<1.45.0)", "types-boto3-resource-groups (>=1.44.0,<1.45.0)", "types-boto3-resourcegroupstaggingapi (>=1.44.0,<1.45.0)", "types-boto3-rolesanywhere (>=1.44.0,<1.45.0)", "types-boto3-route53 (>=1.44.0,<1.45.0)", "types-boto3-route53-recovery-cluster (>=1.44.0,<1.45.0)", "types-boto3-route53-recovery-control-config (>=1.44.0,<1.45.0)", "types-boto3-route53-recovery-readiness (>=1.44.0,<1.45.0)", "types-boto3-route53domains (>=1.44.0,<1.45.0)", "types-boto3-route53globalresolver (>=1.44.0,<1.45.0)", "types-boto3-route53profiles (>=1.44.0,<1.45.0)", "types-boto3-route53resolver (>=1.44.0,<1.45.0)", "types-boto3-rtbfabric (>=1.44.0,<1.45.0)", "types-boto3-rum (>=1.44.0,<1.45.0)", "types-boto3-s3 (>=1.44.0,<1.45.0)", "types-boto3-s3control (>=1.44.0,<1.45.0)", "types-boto3-s3files (>=1.44.0,<1.45.0)", "types-boto3-s3outposts (>=1.44.0,<1.45.0)", "types-boto3-s3tables (>=1.44.0,<1.45.0)", "types-boto3-s3vectors (>=1.44.0,<1.45.0)", "types-boto3-sagemaker (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-a2i-runtime (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-edge (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-featurestore-runtime (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-gateway-runtime (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-geospatial (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-inference-router-runtime (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-metrics (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-runtime (>=1.44.0,<1.45.0)", "types-boto3-sagemakerjobruntime (>=1.44.0,<1.45.0)", "types-boto3-sagemakertrainingsessionruntime (>=1.44.0,<1.45.0)", "types-boto3-savingsplans (>=1.44.0,<1.45.0)", "types-boto3-scheduler (>=1.44.0,<1.45.0)", "types-boto3-schemas (>=1.44.0,<1.45.0)", "types-boto3-sdb (>=1.44.0,<1.45.0)", "types-boto3-secretsmanager (>=1.44.0,<1.45.0)", "types-boto3-security-ir (>=1.44.0,<1.45.0)", "types-boto3-securityagent (>=1.44.0,<1.45.0)", "types-boto3-securityhub (>=1.44.0,<1.45.0)", "types-boto3-securitylake (>=1.44.0,<1.45.0)", "types-boto3-serverlessrepo (>=1.44.0,<1.45.0)", "types-boto3-service-quotas (>=1.44.0,<1.45.0)", "types-boto3-servicecatalog (>=1.44.0,<1.45.0)", "types-boto3-servicecatalog-appregistry (>=1.44.0,<1.45.0)", "types-boto3-servicediscovery (>=1.44.0,<1.45.0)", "types-boto3-ses (>=1.44.0,<1.45.0)", "types-boto3-sesv2 (>=1.44.0,<1.45.0)", "types-boto3-shield (>=1.44.0,<1.45.0)", "types-boto3-signer (>=1.44.0,<1.45.0)", "types-boto3-signer-data (>=1.44.0,<1.45.0)", "types-boto3-signin (>=1.44.0,<1.45.0)", "types-boto3-simpledbv2 (>=1.44.0,<1.45.0)", "types-boto3-snow-device-management (>=1.44.0,<1.45.0)", "types-boto3-snowball (>=1.44.0,<1.45.0)", "types-boto3-sns (>=1.44.0,<1.45.0)", "types-boto3-socialmessaging (>=1.44.0,<1.45.0)", "types-boto3-sqs (>=1.44.0,<1.45.0)", "types-boto3-ssm (>=1.44.0,<1.45.0)", "types-boto3-ssm-contacts (>=1.44.0,<1.45.0)", "types-boto3-ssm-guiconnect (>=1.44.0,<1.45.0)", "types-boto3-ssm-incidents (>=1.44.0,<1.45.0)", "types-boto3-ssm-quicksetup (>=1.44.0,<1.45.0)", "types-boto3-ssm-sap (>=1.44.0,<1.45.0)", "types-boto3-sso (>=1.44.0,<1.45.0)", "types-boto3-sso-admin (>=1.44.0,<1.45.0)", "types-boto3-sso-oidc (>=1.44.0,<1.45.0)", "types-boto3-stepfunctions (>=1.44.0,<1.45.0)", "types-boto3-storagegateway (>=1.44.0,<1.45.0)", "types-boto3-sts (>=1.44.0,<1.45.0)", "types-boto3-supplychain (>=1.44.0,<1.45.0)", "types-boto3-support (>=1.44.0,<1.45.0)", "types-boto3-support-app (>=1.44.0,<1.45.0)", "types-boto3-supportauthz (>=1.44.0,<1.45.0)", "types-boto3-sustainability (>=1.44.0,<1.45.0)", "types-boto3-swf (>=1.44.0,<1.45.0)", "types-boto3-synthetics (>=1.44.0,<1.45.0)", "types-boto3-taxsettings (>=1.44.0,<1.45.0)", "types-boto3-textract (>=1.44.0,<1.45.0)", "types-boto3-timestream-influxdb (>=1.44.0,<1.45.0)", "types-boto3-timestream-query (>=1.44.0,<1.45.0)", "types-boto3-timestream-write (>=1.44.0,<1.45.0)", "types-boto3-transcribe (>=1.44.0,<1.45.0)", "types-boto3-transfer (>=1.44.0,<1.45.0)", "types-boto3-translate (>=1.44.0,<1.45.0)", "types-boto3-trustedadvisor (>=1.44.0,<1.45.0)", "types-boto3-uxc (>=1.44.0,<1.45.0)", "types-boto3-verifiedpermissions (>=1.44.0,<1.45.0)", "types-boto3-voice-id (>=1.44.0,<1.45.0)", "types-boto3-vpc-lattice (>=1.44.0,<1.45.0)", "types-boto3-waf (>=1.44.0,<1.45.0)", "types-boto3-waf-regional (>=1.44.0,<1.45.0)", "types-boto3-wafv2 (>=1.44.0,<1.45.0)", "types-boto3-wellarchitected (>=1.44.0,<1.45.0)", "types-boto3-wickr (>=1.44.0,<1.45.0)", "types-boto3-wisdom (>=1.44.0,<1.45.0)", "types-boto3-workdocs (>=1.44.0,<1.45.0)", "types-boto3-workmail (>=1.44.0,<1.45.0)", "types-boto3-workmailmessageflow (>=1.44.0,<1.45.0)", "types-boto3-workspaces (>=1.44.0,<1.45.0)", "types-boto3-workspaces-instances (>=1.44.0,<1.45.0)", "types-boto3-workspaces-thin-client (>=1.44.0,<1.45.0)", "types-boto3-workspaces-web (>=1.44.0,<1.45.0)", "types-boto3-xray (>=1.44.0,<1.45.0)"]
+all = ["types-boto3-abuse-signal (>=1.44.0,<1.45.0)", "types-boto3-accessanalyzer (>=1.44.0,<1.45.0)", "types-boto3-account (>=1.44.0,<1.45.0)", "types-boto3-account-access (>=1.44.0,<1.45.0)", "types-boto3-account-access-runtime (>=1.44.0,<1.45.0)", "types-boto3-acm (>=1.44.0,<1.45.0)", "types-boto3-acm-pca (>=1.44.0,<1.45.0)", "types-boto3-agent-discovery (>=1.44.0,<1.45.0)", "types-boto3-agent-registry (>=1.44.0,<1.45.0)", "types-boto3-agent-registry-control (>=1.44.0,<1.45.0)", "types-boto3-aiops (>=1.44.0,<1.45.0)", "types-boto3-amp (>=1.44.0,<1.45.0)", "types-boto3-amplify (>=1.44.0,<1.45.0)", "types-boto3-amplifybackend (>=1.44.0,<1.45.0)", "types-boto3-amplifygen3 (>=1.44.0,<1.45.0)", "types-boto3-amplifyuibuilder (>=1.44.0,<1.45.0)", "types-boto3-apigateway (>=1.44.0,<1.45.0)", "types-boto3-apigatewaymanagementapi (>=1.44.0,<1.45.0)", "types-boto3-apigatewayv2 (>=1.44.0,<1.45.0)", "types-boto3-apiportal (>=1.44.0,<1.45.0)", "types-boto3-appconfig (>=1.44.0,<1.45.0)", "types-boto3-appconfigcloudextension (>=1.44.0,<1.45.0)", "types-boto3-appconfigdata (>=1.44.0,<1.45.0)", "types-boto3-appfabric (>=1.44.0,<1.45.0)", "types-boto3-appflow (>=1.44.0,<1.45.0)", "types-boto3-appintegrations (>=1.44.0,<1.45.0)", "types-boto3-application-autoscaling (>=1.44.0,<1.45.0)", "types-boto3-application-insights (>=1.44.0,<1.45.0)", "types-boto3-application-signals (>=1.44.0,<1.45.0)", "types-boto3-applicationcostprofiler (>=1.44.0,<1.45.0)", "types-boto3-appmesh (>=1.44.0,<1.45.0)", "types-boto3-appmonetization (>=1.44.0,<1.45.0)", "types-boto3-apprunner (>=1.44.0,<1.45.0)", "types-boto3-appstream (>=1.44.0,<1.45.0)", "types-boto3-appsync (>=1.44.0,<1.45.0)", "types-boto3-arc-region-switch (>=1.44.0,<1.45.0)", "types-boto3-arc-zonal-shift (>=1.44.0,<1.45.0)", "types-boto3-artifact (>=1.44.0,<1.45.0)", "types-boto3-assurance (>=1.44.0,<1.45.0)", "types-boto3-athena (>=1.44.0,<1.45.0)", "types-boto3-auditmanager (>=1.44.0,<1.45.0)", "types-boto3-autoscaling (>=1.44.0,<1.45.0)", "types-boto3-autoscaling-plans (>=1.44.0,<1.45.0)", "types-boto3-b2bi (>=1.44.0,<1.45.0)", "types-boto3-backup (>=1.44.0,<1.45.0)", "types-boto3-backup-external (>=1.44.0,<1.45.0)", "types-boto3-backup-gateway (>=1.44.0,<1.45.0)", "types-boto3-backupsearch (>=1.44.0,<1.45.0)", "types-boto3-batch (>=1.44.0,<1.45.0)", "types-boto3-bcm-dashboards (>=1.44.0,<1.45.0)", "types-boto3-bcm-data-exports (>=1.44.0,<1.45.0)", "types-boto3-bcm-pricing-calculator (>=1.44.0,<1.45.0)", "types-boto3-bcm-recommended-actions (>=1.44.0,<1.45.0)", "types-boto3-bedrock (>=1.44.0,<1.45.0)", "types-boto3-bedrock-agent (>=1.44.0,<1.45.0)", "types-boto3-bedrock-agent-runtime (>=1.44.0,<1.45.0)", "types-boto3-bedrock-agentcore (>=1.44.0,<1.45.0)", "types-boto3-bedrock-agentcore-control (>=1.44.0,<1.45.0)", "types-boto3-bedrock-data-automation (>=1.44.0,<1.45.0)", "types-boto3-bedrock-data-automation-runtime (>=1.44.0,<1.45.0)", "types-boto3-bedrock-runtime (>=1.44.0,<1.45.0)", "types-boto3-billing (>=1.44.0,<1.45.0)", "types-boto3-billingconductor (>=1.44.0,<1.45.0)", "types-boto3-braket (>=1.44.0,<1.45.0)", "types-boto3-budgets (>=1.44.0,<1.45.0)", "types-boto3-ce (>=1.44.0,<1.45.0)", "types-boto3-chatbot (>=1.44.0,<1.45.0)", "types-boto3-chime (>=1.44.0,<1.45.0)", "types-boto3-chime-sdk-identity (>=1.44.0,<1.45.0)", "types-boto3-chime-sdk-media-pipelines (>=1.44.0,<1.45.0)", "types-boto3-chime-sdk-meetings (>=1.44.0,<1.45.0)", "types-boto3-chime-sdk-messaging (>=1.44.0,<1.45.0)", "types-boto3-chime-sdk-voice (>=1.44.0,<1.45.0)", "types-boto3-cleanrooms (>=1.44.0,<1.45.0)", "types-boto3-cleanroomsml (>=1.44.0,<1.45.0)", "types-boto3-cloud9 (>=1.44.0,<1.45.0)", "types-boto3-cloudcontrol (>=1.44.0,<1.45.0)", "types-boto3-clouddirectory (>=1.44.0,<1.45.0)", "types-boto3-cloudextensions (>=1.44.0,<1.45.0)", "types-boto3-cloudformation (>=1.44.0,<1.45.0)", "types-boto3-cloudfront (>=1.44.0,<1.45.0)", "types-boto3-cloudfront-keyvaluestore (>=1.44.0,<1.45.0)", "types-boto3-cloudhsm (>=1.44.0,<1.45.0)", "types-boto3-cloudhsmv2 (>=1.44.0,<1.45.0)", "types-boto3-cloudsearch (>=1.44.0,<1.45.0)", "types-boto3-cloudsearchdomain (>=1.44.0,<1.45.0)", "types-boto3-cloudtrail (>=1.44.0,<1.45.0)", "types-boto3-cloudtrail-data (>=1.44.0,<1.45.0)", "types-boto3-cloudwatch (>=1.44.0,<1.45.0)", "types-boto3-cloudwatchomni (>=1.44.0,<1.45.0)", "types-boto3-codeartifact (>=1.44.0,<1.45.0)", "types-boto3-codebuild (>=1.44.0,<1.45.0)", "types-boto3-codecatalyst (>=1.44.0,<1.45.0)", "types-boto3-codecommit (>=1.44.0,<1.45.0)", "types-boto3-codeconnections (>=1.44.0,<1.45.0)", "types-boto3-codedeploy (>=1.44.0,<1.45.0)", "types-boto3-codeguru-reviewer (>=1.44.0,<1.45.0)", "types-boto3-codeguru-security (>=1.44.0,<1.45.0)", "types-boto3-codeguruprofiler (>=1.44.0,<1.45.0)", "types-boto3-codepipeline (>=1.44.0,<1.45.0)", "types-boto3-codestar-connections (>=1.44.0,<1.45.0)", "types-boto3-codestar-notifications (>=1.44.0,<1.45.0)", "types-boto3-cognito-identity (>=1.44.0,<1.45.0)", "types-boto3-cognito-idp (>=1.44.0,<1.45.0)", "types-boto3-cognito-sync (>=1.44.0,<1.45.0)", "types-boto3-comprehend (>=1.44.0,<1.45.0)", "types-boto3-comprehendmedical (>=1.44.0,<1.45.0)", "types-boto3-compute-optimizer (>=1.44.0,<1.45.0)", "types-boto3-compute-optimizer-automation (>=1.44.0,<1.45.0)", "types-boto3-config (>=1.44.0,<1.45.0)", "types-boto3-connect (>=1.44.0,<1.45.0)", "types-boto3-connect-contact-lens (>=1.44.0,<1.45.0)", "types-boto3-connectcampaigns (>=1.44.0,<1.45.0)", "types-boto3-connectcampaignsv2 (>=1.44.0,<1.45.0)", "types-boto3-connectcases (>=1.44.0,<1.45.0)", "types-boto3-connecthealth (>=1.44.0,<1.45.0)", "types-boto3-connectparticipant (>=1.44.0,<1.45.0)", "types-boto3-connectscheduling (>=1.44.0,<1.45.0)", "types-boto3-context (>=1.44.0,<1.45.0)", "types-boto3-continuum (>=1.44.0,<1.45.0)", "types-boto3-controlcatalog (>=1.44.0,<1.45.0)", "types-boto3-controltower (>=1.44.0,<1.45.0)", "types-boto3-cost-optimization-hub (>=1.44.0,<1.45.0)", "types-boto3-credentialbroker (>=1.44.0,<1.45.0)", "types-boto3-credentialbroker-control (>=1.44.0,<1.45.0)", "types-boto3-cur (>=1.44.0,<1.45.0)", "types-boto3-customer-profiles (>=1.44.0,<1.45.0)", "types-boto3-databrew (>=1.44.0,<1.45.0)", "types-boto3-dataexchange (>=1.44.0,<1.45.0)", "types-boto3-datapipeline (>=1.44.0,<1.45.0)", "types-boto3-datasync (>=1.44.0,<1.45.0)", "types-boto3-datazone (>=1.44.0,<1.45.0)", "types-boto3-dax (>=1.44.0,<1.45.0)", "types-boto3-deadline (>=1.44.0,<1.45.0)", "types-boto3-detective (>=1.44.0,<1.45.0)", "types-boto3-devicefarm (>=1.44.0,<1.45.0)", "types-boto3-devops-agent (>=1.44.0,<1.45.0)", "types-boto3-devops-guru (>=1.44.0,<1.45.0)", "types-boto3-directconnect (>=1.44.0,<1.45.0)", "types-boto3-discovery (>=1.44.0,<1.45.0)", "types-boto3-dlm (>=1.44.0,<1.45.0)", "types-boto3-dms (>=1.44.0,<1.45.0)", "types-boto3-docdb (>=1.44.0,<1.45.0)", "types-boto3-docdb-elastic (>=1.44.0,<1.45.0)", "types-boto3-drs (>=1.44.0,<1.45.0)", "types-boto3-ds (>=1.44.0,<1.45.0)", "types-boto3-ds-data (>=1.44.0,<1.45.0)", "types-boto3-dsql (>=1.44.0,<1.45.0)", "types-boto3-dynamodb (>=1.44.0,<1.45.0)", "types-boto3-dynamodbstreams (>=1.44.0,<1.45.0)", "types-boto3-ebs (>=1.44.0,<1.45.0)", "types-boto3-ec2 (>=1.44.0,<1.45.0)", "types-boto3-ec2-instance-connect (>=1.44.0,<1.45.0)", "types-boto3-ecr (>=1.44.0,<1.45.0)", "types-boto3-ecr-public (>=1.44.0,<1.45.0)", "types-boto3-ecs (>=1.44.0,<1.45.0)", "types-boto3-efs (>=1.44.0,<1.45.0)", "types-boto3-eks (>=1.44.0,<1.45.0)", "types-boto3-eks-auth (>=1.44.0,<1.45.0)", "types-boto3-elasticache (>=1.44.0,<1.45.0)", "types-boto3-elasticbeanstalk (>=1.44.0,<1.45.0)", "types-boto3-elb (>=1.44.0,<1.45.0)", "types-boto3-elb-proxy (>=1.44.0,<1.45.0)", "types-boto3-elbv2 (>=1.44.0,<1.45.0)", "types-boto3-elementalinference (>=1.44.0,<1.45.0)", "types-boto3-emr (>=1.44.0,<1.45.0)", "types-boto3-emr-containers (>=1.44.0,<1.45.0)", "types-boto3-emr-serverless (>=1.44.0,<1.45.0)", "types-boto3-endusermessaging (>=1.44.0,<1.45.0)", "types-boto3-entityresolution (>=1.44.0,<1.45.0)", "types-boto3-es (>=1.44.0,<1.45.0)", "types-boto3-eventbridgev2 (>=1.44.0,<1.45.0)", "types-boto3-events (>=1.44.0,<1.45.0)", "types-boto3-evs (>=1.44.0,<1.45.0)", "types-boto3-firehose (>=1.44.0,<1.45.0)", "types-boto3-fis (>=1.44.0,<1.45.0)", "types-boto3-fms (>=1.44.0,<1.45.0)", "types-boto3-forecast (>=1.44.0,<1.45.0)", "types-boto3-forecastquery (>=1.44.0,<1.45.0)", "types-boto3-frauddetector (>=1.44.0,<1.45.0)", "types-boto3-freetier (>=1.44.0,<1.45.0)", "types-boto3-fsx (>=1.44.0,<1.45.0)", "types-boto3-gamelift (>=1.44.0,<1.45.0)", "types-boto3-gameliftstreams (>=1.44.0,<1.45.0)", "types-boto3-geo-maps (>=1.44.0,<1.45.0)", "types-boto3-geo-places (>=1.44.0,<1.45.0)", "types-boto3-geo-routes (>=1.44.0,<1.45.0)", "types-boto3-glacier (>=1.44.0,<1.45.0)", "types-boto3-globalaccelerator (>=1.44.0,<1.45.0)", "types-boto3-glue (>=1.44.0,<1.45.0)", "types-boto3-grafana (>=1.44.0,<1.45.0)", "types-boto3-greengrass (>=1.44.0,<1.45.0)", "types-boto3-greengrassv2 (>=1.44.0,<1.45.0)", "types-boto3-groundstation (>=1.44.0,<1.45.0)", "types-boto3-guardduty (>=1.44.0,<1.45.0)", "types-boto3-health (>=1.44.0,<1.45.0)", "types-boto3-healthlake (>=1.44.0,<1.45.0)", "types-boto3-iam (>=1.44.0,<1.45.0)", "types-boto3-iam-toolbox (>=1.44.0,<1.45.0)", "types-boto3-identitystore (>=1.44.0,<1.45.0)", "types-boto3-imagebuilder (>=1.44.0,<1.45.0)", "types-boto3-importexport (>=1.44.0,<1.45.0)", "types-boto3-inspector (>=1.44.0,<1.45.0)", "types-boto3-inspector-scan (>=1.44.0,<1.45.0)", "types-boto3-inspector2 (>=1.44.0,<1.45.0)", "types-boto3-interconnect (>=1.44.0,<1.45.0)", "types-boto3-internetmonitor (>=1.44.0,<1.45.0)", "types-boto3-invoicing (>=1.44.0,<1.45.0)", "types-boto3-iot (>=1.44.0,<1.45.0)", "types-boto3-iot-data (>=1.44.0,<1.45.0)", "types-boto3-iot-jobs-data (>=1.44.0,<1.45.0)", "types-boto3-iot-managed-integrations (>=1.44.0,<1.45.0)", "types-boto3-iotdeviceadvisor (>=1.44.0,<1.45.0)", "types-boto3-iotfleetwise (>=1.44.0,<1.45.0)", "types-boto3-iotsecuretunneling (>=1.44.0,<1.45.0)", "types-boto3-iotsitewise (>=1.44.0,<1.45.0)", "types-boto3-iotthingsgraph (>=1.44.0,<1.45.0)", "types-boto3-iottwinmaker (>=1.44.0,<1.45.0)", "types-boto3-iotwireless (>=1.44.0,<1.45.0)", "types-boto3-ivs (>=1.44.0,<1.45.0)", "types-boto3-ivs-realtime (>=1.44.0,<1.45.0)", "types-boto3-ivschat (>=1.44.0,<1.45.0)", "types-boto3-kafka (>=1.44.0,<1.45.0)", "types-boto3-kafkaconnect (>=1.44.0,<1.45.0)", "types-boto3-kendra (>=1.44.0,<1.45.0)", "types-boto3-kendra-ranking (>=1.44.0,<1.45.0)", "types-boto3-keyspaces (>=1.44.0,<1.45.0)", "types-boto3-keyspacesstreams (>=1.44.0,<1.45.0)", "types-boto3-kinesis (>=1.44.0,<1.45.0)", "types-boto3-kinesis-video-archived-media (>=1.44.0,<1.45.0)", "types-boto3-kinesis-video-media (>=1.44.0,<1.45.0)", "types-boto3-kinesis-video-signaling (>=1.44.0,<1.45.0)", "types-boto3-kinesis-video-webrtc-storage (>=1.44.0,<1.45.0)", "types-boto3-kinesisanalytics (>=1.44.0,<1.45.0)", "types-boto3-kinesisanalyticsv2 (>=1.44.0,<1.45.0)", "types-boto3-kinesisvideo (>=1.44.0,<1.45.0)", "types-boto3-kms (>=1.44.0,<1.45.0)", "types-boto3-lakeformation (>=1.44.0,<1.45.0)", "types-boto3-lambda (>=1.44.0,<1.45.0)", "types-boto3-lambda-core (>=1.44.0,<1.45.0)", "types-boto3-lambda-microvms (>=1.44.0,<1.45.0)", "types-boto3-lambda-web (>=1.44.0,<1.45.0)", "types-boto3-launch-wizard (>=1.44.0,<1.45.0)", "types-boto3-lex-models (>=1.44.0,<1.45.0)", "types-boto3-lex-runtime (>=1.44.0,<1.45.0)", "types-boto3-lexv2-models (>=1.44.0,<1.45.0)", "types-boto3-lexv2-runtime (>=1.44.0,<1.45.0)", "types-boto3-license-manager (>=1.44.0,<1.45.0)", "types-boto3-license-manager-linux-subscriptions (>=1.44.0,<1.45.0)", "types-boto3-license-manager-user-subscriptions (>=1.44.0,<1.45.0)", "types-boto3-lightsail (>=1.44.0,<1.45.0)", "types-boto3-location (>=1.44.0,<1.45.0)", "types-boto3-logs (>=1.44.0,<1.45.0)", "types-boto3-lookoutequipment (>=1.44.0,<1.45.0)", "types-boto3-m2 (>=1.44.0,<1.45.0)", "types-boto3-machinelearning (>=1.44.0,<1.45.0)", "types-boto3-macie2 (>=1.44.0,<1.45.0)", "types-boto3-mailmanager (>=1.44.0,<1.45.0)", "types-boto3-managedblockchain (>=1.44.0,<1.45.0)", "types-boto3-managedblockchain-query (>=1.44.0,<1.45.0)", "types-boto3-marketplace-agreement (>=1.44.0,<1.45.0)", "types-boto3-marketplace-catalog (>=1.44.0,<1.45.0)", "types-boto3-marketplace-deployment (>=1.44.0,<1.45.0)", "types-boto3-marketplace-discovery (>=1.44.0,<1.45.0)", "types-boto3-marketplace-entitlement (>=1.44.0,<1.45.0)", "types-boto3-marketplace-reporting (>=1.44.0,<1.45.0)", "types-boto3-marketplacecommerceanalytics (>=1.44.0,<1.45.0)", "types-boto3-mediaconnect (>=1.44.0,<1.45.0)", "types-boto3-mediaconvert (>=1.44.0,<1.45.0)", "types-boto3-medialive (>=1.44.0,<1.45.0)", "types-boto3-mediapackage (>=1.44.0,<1.45.0)", "types-boto3-mediapackage-vod (>=1.44.0,<1.45.0)", "types-boto3-mediapackagev2 (>=1.44.0,<1.45.0)", "types-boto3-mediastore (>=1.44.0,<1.45.0)", "types-boto3-mediastore-data (>=1.44.0,<1.45.0)", "types-boto3-mediatailor (>=1.44.0,<1.45.0)", "types-boto3-medical-imaging (>=1.44.0,<1.45.0)", "types-boto3-memorydb (>=1.44.0,<1.45.0)", "types-boto3-meteringmarketplace (>=1.44.0,<1.45.0)", "types-boto3-mgh (>=1.44.0,<1.45.0)", "types-boto3-mgn (>=1.44.0,<1.45.0)", "types-boto3-migration-hub-refactor-spaces (>=1.44.0,<1.45.0)", "types-boto3-migrationhub-config (>=1.44.0,<1.45.0)", "types-boto3-migrationhuborchestrator (>=1.44.0,<1.45.0)", "types-boto3-migrationhubstrategy (>=1.44.0,<1.45.0)", "types-boto3-mpa (>=1.44.0,<1.45.0)", "types-boto3-mq (>=1.44.0,<1.45.0)", "types-boto3-mturk (>=1.44.0,<1.45.0)", "types-boto3-mwaa (>=1.44.0,<1.45.0)", "types-boto3-mwaa-serverless (>=1.44.0,<1.45.0)", "types-boto3-neptune (>=1.44.0,<1.45.0)", "types-boto3-neptune-graph (>=1.44.0,<1.45.0)", "types-boto3-neptunedata (>=1.44.0,<1.45.0)", "types-boto3-network-firewall (>=1.44.0,<1.45.0)", "types-boto3-network-security-manager (>=1.44.0,<1.45.0)", "types-boto3-networkflowmonitor (>=1.44.0,<1.45.0)", "types-boto3-networkmanager (>=1.44.0,<1.45.0)", "types-boto3-networkmonitor (>=1.44.0,<1.45.0)", "types-boto3-notifications (>=1.44.0,<1.45.0)", "types-boto3-notificationscontacts (>=1.44.0,<1.45.0)", "types-boto3-nova-act (>=1.44.0,<1.45.0)", "types-boto3-oam (>=1.44.0,<1.45.0)", "types-boto3-observabilityadmin (>=1.44.0,<1.45.0)", "types-boto3-odb (>=1.44.0,<1.45.0)", "types-boto3-omics (>=1.44.0,<1.45.0)", "types-boto3-opensearch (>=1.44.0,<1.45.0)", "types-boto3-opensearchmemory (>=1.44.0,<1.45.0)", "types-boto3-opensearchserverless (>=1.44.0,<1.45.0)", "types-boto3-organizations (>=1.44.0,<1.45.0)", "types-boto3-osis (>=1.44.0,<1.45.0)", "types-boto3-outposts (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-account (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-analytics (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-benefits (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-channel (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-marketing (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-revenue-measurement (>=1.44.0,<1.45.0)", "types-boto3-partnercentral-selling (>=1.44.0,<1.45.0)", "types-boto3-payment-cryptography (>=1.44.0,<1.45.0)", "types-boto3-payment-cryptography-data (>=1.44.0,<1.45.0)", "types-boto3-payments (>=1.44.0,<1.45.0)", "types-boto3-pca-connector-ad (>=1.44.0,<1.45.0)", "types-boto3-pca-connector-scep (>=1.44.0,<1.45.0)", "types-boto3-pcs (>=1.44.0,<1.45.0)", "types-boto3-personalize (>=1.44.0,<1.45.0)", "types-boto3-personalize-events (>=1.44.0,<1.45.0)", "types-boto3-personalize-runtime (>=1.44.0,<1.45.0)", "types-boto3-pi (>=1.44.0,<1.45.0)", "types-boto3-pinpoint (>=1.44.0,<1.45.0)", "types-boto3-pinpoint-email (>=1.44.0,<1.45.0)", "types-boto3-pinpoint-sms-voice (>=1.44.0,<1.45.0)", "types-boto3-pinpoint-sms-voice-v2 (>=1.44.0,<1.45.0)", "types-boto3-pipes (>=1.44.0,<1.45.0)", "types-boto3-polly (>=1.44.0,<1.45.0)", "types-boto3-pricing (>=1.44.0,<1.45.0)", "types-boto3-pricing-plan-manager (>=1.44.0,<1.45.0)", "types-boto3-proton (>=1.44.0,<1.45.0)", "types-boto3-qapps (>=1.44.0,<1.45.0)", "types-boto3-qbusiness (>=1.44.0,<1.45.0)", "types-boto3-qconnect (>=1.44.0,<1.45.0)", "types-boto3-quicksight (>=1.44.0,<1.45.0)", "types-boto3-ram (>=1.44.0,<1.45.0)", "types-boto3-rbin (>=1.44.0,<1.45.0)", "types-boto3-rds (>=1.44.0,<1.45.0)", "types-boto3-rds-data (>=1.44.0,<1.45.0)", "types-boto3-redshift (>=1.44.0,<1.45.0)", "types-boto3-redshift-data (>=1.44.0,<1.45.0)", "types-boto3-redshift-serverless (>=1.44.0,<1.45.0)", "types-boto3-rekognition (>=1.44.0,<1.45.0)", "types-boto3-repostspace (>=1.44.0,<1.45.0)", "types-boto3-resiliencehub (>=1.44.0,<1.45.0)", "types-boto3-resiliencehubv2 (>=1.44.0,<1.45.0)", "types-boto3-resource-explorer-2 (>=1.44.0,<1.45.0)", "types-boto3-resource-groups (>=1.44.0,<1.45.0)", "types-boto3-resourcegroupstaggingapi (>=1.44.0,<1.45.0)", "types-boto3-rolesanywhere (>=1.44.0,<1.45.0)", "types-boto3-route53 (>=1.44.0,<1.45.0)", "types-boto3-route53-recovery-cluster (>=1.44.0,<1.45.0)", "types-boto3-route53-recovery-control-config (>=1.44.0,<1.45.0)", "types-boto3-route53-recovery-readiness (>=1.44.0,<1.45.0)", "types-boto3-route53domains (>=1.44.0,<1.45.0)", "types-boto3-route53globalresolver (>=1.44.0,<1.45.0)", "types-boto3-route53profiles (>=1.44.0,<1.45.0)", "types-boto3-route53resolver (>=1.44.0,<1.45.0)", "types-boto3-rtbfabric (>=1.44.0,<1.45.0)", "types-boto3-rum (>=1.44.0,<1.45.0)", "types-boto3-s3 (>=1.44.0,<1.45.0)", "types-boto3-s3control (>=1.44.0,<1.45.0)", "types-boto3-s3files (>=1.44.0,<1.45.0)", "types-boto3-s3outposts (>=1.44.0,<1.45.0)", "types-boto3-s3tables (>=1.44.0,<1.45.0)", "types-boto3-s3vectors (>=1.44.0,<1.45.0)", "types-boto3-sagemaker (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-a2i-runtime (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-edge (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-featurestore-runtime (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-gateway-runtime (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-geospatial (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-inference-router-runtime (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-metrics (>=1.44.0,<1.45.0)", "types-boto3-sagemaker-runtime (>=1.44.0,<1.45.0)", "types-boto3-sagemakerjobruntime (>=1.44.0,<1.45.0)", "types-boto3-sagemakertrainingsessionruntime (>=1.44.0,<1.45.0)", "types-boto3-savingsplans (>=1.44.0,<1.45.0)", "types-boto3-scheduler (>=1.44.0,<1.45.0)", "types-boto3-schemas (>=1.44.0,<1.45.0)", "types-boto3-sdb (>=1.44.0,<1.45.0)", "types-boto3-secretsmanager (>=1.44.0,<1.45.0)", "types-boto3-security-ir (>=1.44.0,<1.45.0)", "types-boto3-securityagent (>=1.44.0,<1.45.0)", "types-boto3-securityhub (>=1.44.0,<1.45.0)", "types-boto3-securitylake (>=1.44.0,<1.45.0)", "types-boto3-serverlessrepo (>=1.44.0,<1.45.0)", "types-boto3-service-quotas (>=1.44.0,<1.45.0)", "types-boto3-servicecatalog (>=1.44.0,<1.45.0)", "types-boto3-servicecatalog-appregistry (>=1.44.0,<1.45.0)", "types-boto3-servicediscovery (>=1.44.0,<1.45.0)", "types-boto3-ses (>=1.44.0,<1.45.0)", "types-boto3-sesv2 (>=1.44.0,<1.45.0)", "types-boto3-shield (>=1.44.0,<1.45.0)", "types-boto3-signer (>=1.44.0,<1.45.0)", "types-boto3-signer-data (>=1.44.0,<1.45.0)", "types-boto3-signin (>=1.44.0,<1.45.0)", "types-boto3-simpledbv2 (>=1.44.0,<1.45.0)", "types-boto3-snow-device-management (>=1.44.0,<1.45.0)", "types-boto3-snowball (>=1.44.0,<1.45.0)", "types-boto3-sns (>=1.44.0,<1.45.0)", "types-boto3-socialmessaging (>=1.44.0,<1.45.0)", "types-boto3-sqs (>=1.44.0,<1.45.0)", "types-boto3-ssm (>=1.44.0,<1.45.0)", "types-boto3-ssm-contacts (>=1.44.0,<1.45.0)", "types-boto3-ssm-guiconnect (>=1.44.0,<1.45.0)", "types-boto3-ssm-incidents (>=1.44.0,<1.45.0)", "types-boto3-ssm-quicksetup (>=1.44.0,<1.45.0)", "types-boto3-ssm-sap (>=1.44.0,<1.45.0)", "types-boto3-sso (>=1.44.0,<1.45.0)", "types-boto3-sso-admin (>=1.44.0,<1.45.0)", "types-boto3-sso-oidc (>=1.44.0,<1.45.0)", "types-boto3-stepfunctions (>=1.44.0,<1.45.0)", "types-boto3-storagegateway (>=1.44.0,<1.45.0)", "types-boto3-sts (>=1.44.0,<1.45.0)", "types-boto3-supplychain (>=1.44.0,<1.45.0)", "types-boto3-support (>=1.44.0,<1.45.0)", "types-boto3-support-app (>=1.44.0,<1.45.0)", "types-boto3-supportauthz (>=1.44.0,<1.45.0)", "types-boto3-sustainability (>=1.44.0,<1.45.0)", "types-boto3-swf (>=1.44.0,<1.45.0)", "types-boto3-synthetics (>=1.44.0,<1.45.0)", "types-boto3-taxsettings (>=1.44.0,<1.45.0)", "types-boto3-textract (>=1.44.0,<1.45.0)", "types-boto3-timestream-influxdb (>=1.44.0,<1.45.0)", "types-boto3-timestream-query (>=1.44.0,<1.45.0)", "types-boto3-timestream-write (>=1.44.0,<1.45.0)", "types-boto3-transcribe (>=1.44.0,<1.45.0)", "types-boto3-transfer (>=1.44.0,<1.45.0)", "types-boto3-translate (>=1.44.0,<1.45.0)", "types-boto3-trustedadvisor (>=1.44.0,<1.45.0)", "types-boto3-uxc (>=1.44.0,<1.45.0)", "types-boto3-verifiedpermissions (>=1.44.0,<1.45.0)", "types-boto3-voice-id (>=1.44.0,<1.45.0)", "types-boto3-vpc-lattice (>=1.44.0,<1.45.0)", "types-boto3-waf (>=1.44.0,<1.45.0)", "types-boto3-waf-regional (>=1.44.0,<1.45.0)", "types-boto3-wafv2 (>=1.44.0,<1.45.0)", "types-boto3-wellarchitected (>=1.44.0,<1.45.0)", "types-boto3-wickr (>=1.44.0,<1.45.0)", "types-boto3-wisdom (>=1.44.0,<1.45.0)", "types-boto3-workdocs (>=1.44.0,<1.45.0)", "types-boto3-workmail (>=1.44.0,<1.45.0)", "types-boto3-workmailmessageflow (>=1.44.0,<1.45.0)", "types-boto3-workspaces (>=1.44.0,<1.45.0)", "types-boto3-workspaces-instances (>=1.44.0,<1.45.0)", "types-boto3-workspaces-thin-client (>=1.44.0,<1.45.0)", "types-boto3-workspaces-web (>=1.44.0,<1.45.0)", "types-boto3-xray (>=1.44.0,<1.45.0)"]
 amp = ["types-boto3-amp (>=1.44.0,<1.45.0)"]
 amplify = ["types-boto3-amplify (>=1.44.0,<1.45.0)"]
 amplifybackend = ["types-boto3-amplifybackend (>=1.44.0,<1.45.0)"]
+amplifygen3 = ["types-boto3-amplifygen3 (>=1.44.0,<1.45.0)"]
 amplifyuibuilder = ["types-boto3-amplifyuibuilder (>=1.44.0,<1.45.0)"]
 apigateway = ["types-boto3-apigateway (>=1.44.0,<1.45.0)"]
 apigatewaymanagementapi = ["types-boto3-apigatewaymanagementapi (>=1.44.0,<1.45.0)"]
 apigatewayv2 = ["types-boto3-apigatewayv2 (>=1.44.0,<1.45.0)"]
 apiportal = ["types-boto3-apiportal (>=1.44.0,<1.45.0)"]
 appconfig = ["types-boto3-appconfig (>=1.44.0,<1.45.0)"]
+appconfigcloudextension = ["types-boto3-appconfigcloudextension (>=1.44.0,<1.45.0)"]
 appconfigdata = ["types-boto3-appconfigdata (>=1.44.0,<1.45.0)"]
 appfabric = ["types-boto3-appfabric (>=1.44.0,<1.45.0)"]
 appflow = ["types-boto3-appflow (>=1.44.0,<1.45.0)"]
@@ -3281,18 +3908,21 @@ application-insights = ["types-boto3-application-insights (>=1.44.0,<1.45.0)"]
 application-signals = ["types-boto3-application-signals (>=1.44.0,<1.45.0)"]
 applicationcostprofiler = ["types-boto3-applicationcostprofiler (>=1.44.0,<1.45.0)"]
 appmesh = ["types-boto3-appmesh (>=1.44.0,<1.45.0)"]
+appmonetization = ["types-boto3-appmonetization (>=1.44.0,<1.45.0)"]
 apprunner = ["types-boto3-apprunner (>=1.44.0,<1.45.0)"]
 appstream = ["types-boto3-appstream (>=1.44.0,<1.45.0)"]
 appsync = ["types-boto3-appsync (>=1.44.0,<1.45.0)"]
 arc-region-switch = ["types-boto3-arc-region-switch (>=1.44.0,<1.45.0)"]
 arc-zonal-shift = ["types-boto3-arc-zonal-shift (>=1.44.0,<1.45.0)"]
 artifact = ["types-boto3-artifact (>=1.44.0,<1.45.0)"]
+assurance = ["types-boto3-assurance (>=1.44.0,<1.45.0)"]
 athena = ["types-boto3-athena (>=1.44.0,<1.45.0)"]
 auditmanager = ["types-boto3-auditmanager (>=1.44.0,<1.45.0)"]
 autoscaling = ["types-boto3-autoscaling (>=1.44.0,<1.45.0)"]
 autoscaling-plans = ["types-boto3-autoscaling-plans (>=1.44.0,<1.45.0)"]
 b2bi = ["types-boto3-b2bi (>=1.44.0,<1.45.0)"]
 backup = ["types-boto3-backup (>=1.44.0,<1.45.0)"]
+backup-external = ["types-boto3-backup-external (>=1.44.0,<1.45.0)"]
 backup-gateway = ["types-boto3-backup-gateway (>=1.44.0,<1.45.0)"]
 backupsearch = ["types-boto3-backupsearch (>=1.44.0,<1.45.0)"]
 batch = ["types-boto3-batch (>=1.44.0,<1.45.0)"]
@@ -3310,7 +3940,7 @@ bedrock-data-automation-runtime = ["types-boto3-bedrock-data-automation-runtime 
 bedrock-runtime = ["types-boto3-bedrock-runtime (>=1.44.0,<1.45.0)"]
 billing = ["types-boto3-billing (>=1.44.0,<1.45.0)"]
 billingconductor = ["types-boto3-billingconductor (>=1.44.0,<1.45.0)"]
-boto3 = ["boto3 (==1.44.12)"]
+boto3 = ["boto3 (==1.44.19)"]
 braket = ["types-boto3-braket (>=1.44.0,<1.45.0)"]
 budgets = ["types-boto3-budgets (>=1.44.0,<1.45.0)"]
 ce = ["types-boto3-ce (>=1.44.0,<1.45.0)"]
@@ -3326,6 +3956,7 @@ cleanroomsml = ["types-boto3-cleanroomsml (>=1.44.0,<1.45.0)"]
 cloud9 = ["types-boto3-cloud9 (>=1.44.0,<1.45.0)"]
 cloudcontrol = ["types-boto3-cloudcontrol (>=1.44.0,<1.45.0)"]
 clouddirectory = ["types-boto3-clouddirectory (>=1.44.0,<1.45.0)"]
+cloudextensions = ["types-boto3-cloudextensions (>=1.44.0,<1.45.0)"]
 cloudformation = ["types-boto3-cloudformation (>=1.44.0,<1.45.0)"]
 cloudfront = ["types-boto3-cloudfront (>=1.44.0,<1.45.0)"]
 cloudfront-keyvaluestore = ["types-boto3-cloudfront-keyvaluestore (>=1.44.0,<1.45.0)"]
@@ -3365,10 +3996,13 @@ connectcases = ["types-boto3-connectcases (>=1.44.0,<1.45.0)"]
 connecthealth = ["types-boto3-connecthealth (>=1.44.0,<1.45.0)"]
 connectparticipant = ["types-boto3-connectparticipant (>=1.44.0,<1.45.0)"]
 connectscheduling = ["types-boto3-connectscheduling (>=1.44.0,<1.45.0)"]
+context = ["types-boto3-context (>=1.44.0,<1.45.0)"]
 continuum = ["types-boto3-continuum (>=1.44.0,<1.45.0)"]
 controlcatalog = ["types-boto3-controlcatalog (>=1.44.0,<1.45.0)"]
 controltower = ["types-boto3-controltower (>=1.44.0,<1.45.0)"]
 cost-optimization-hub = ["types-boto3-cost-optimization-hub (>=1.44.0,<1.45.0)"]
+credentialbroker = ["types-boto3-credentialbroker (>=1.44.0,<1.45.0)"]
+credentialbroker-control = ["types-boto3-credentialbroker-control (>=1.44.0,<1.45.0)"]
 cur = ["types-boto3-cur (>=1.44.0,<1.45.0)"]
 customer-profiles = ["types-boto3-customer-profiles (>=1.44.0,<1.45.0)"]
 databrew = ["types-boto3-databrew (>=1.44.0,<1.45.0)"]
@@ -3558,6 +4192,7 @@ organizations = ["types-boto3-organizations (>=1.44.0,<1.45.0)"]
 osis = ["types-boto3-osis (>=1.44.0,<1.45.0)"]
 outposts = ["types-boto3-outposts (>=1.44.0,<1.45.0)"]
 partnercentral-account = ["types-boto3-partnercentral-account (>=1.44.0,<1.45.0)"]
+partnercentral-analytics = ["types-boto3-partnercentral-analytics (>=1.44.0,<1.45.0)"]
 partnercentral-benefits = ["types-boto3-partnercentral-benefits (>=1.44.0,<1.45.0)"]
 partnercentral-channel = ["types-boto3-partnercentral-channel (>=1.44.0,<1.45.0)"]
 partnercentral-marketing = ["types-boto3-partnercentral-marketing (>=1.44.0,<1.45.0)"]
@@ -4001,7 +4636,10 @@ idna = ">=2.0"
 multidict = ">=4.0"
 propcache = ">=0.2.1"
 
+[extras]
+encryption = ["cryptography", "sqlglot"]
+
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.10.0"
-content-hash = "7e7c22d4a338ce64153f32009989b79d2bec995189830d6441d6e22a5c9f1a4e"
+content-hash = "2df3e498568c61e2e00a55f26034e058b2f241490e2cef2be74437d3d2c46480"

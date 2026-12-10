@@ -39,6 +39,7 @@ from aws_advanced_python_wrapper.hostinfo import HostRole
 from aws_advanced_python_wrapper.utils.messages import Messages
 from .database_engine import DatabaseEngine
 from .database_engine_deployment import DatabaseEngineDeployment
+from .driver_helper import DriverHelper
 from .test_driver import TestDriver
 from .test_environment import TestEnvironment
 
@@ -94,6 +95,7 @@ def create_async_engine_for_driver(
         driver_scheme = "postgresql+aws_wrapper_psycopg"
     elif test_driver == TestDriver.MYSQL_ASYNC:
         driver_scheme = "mysql+aws_wrapper_aiomysql"
+        engine_kwargs.setdefault("connect_args", {})["ssl"] = DriverHelper.get_aiomysql_ssl_context()
     else:
         raise UnsupportedOperationError(
             Messages.get_formatted(

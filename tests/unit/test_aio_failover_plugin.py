@@ -275,7 +275,7 @@ def test_reader_failover_uses_service_host_list_provider():
     aurora = MagicMock()
     aurora.force_refresh = AsyncMock(return_value=(w, r))
     svc.host_list_provider = aurora
-    plugin._failover_reader = AsyncMock()  # type: ignore[method-assign]
+    plugin._failover_reader = AsyncMock()
 
     asyncio.run(plugin._do_failover(driver_dialect=driver_dialect))
 
@@ -513,7 +513,7 @@ def test_failover_raises_transaction_unknown_when_mid_transaction():
     # this while the connection was healthy).
     svc._is_in_transaction = True
 
-    plugin._do_failover = AsyncMock()  # type: ignore[method-assign]
+    plugin._do_failover = AsyncMock()
 
     async def _raising():
         raise Exception("network failure")
@@ -531,7 +531,7 @@ def test_failover_raises_failover_success_when_not_in_transaction():
     svc.is_read_only_connection_exception = MagicMock(return_value=False)
     svc._is_in_transaction = False  # not mid-transaction
 
-    plugin._do_failover = AsyncMock()  # type: ignore[method-assign]
+    plugin._do_failover = AsyncMock()
 
     async def _raising():
         raise Exception("network failure")
@@ -551,7 +551,7 @@ def test_failover_raises_failover_success_when_dialect_reports_not_in_transactio
     svc._current_connection = MagicMock(name="old_conn")
     driver_dialect.is_in_transaction = AsyncMock(return_value=False)
 
-    plugin._do_failover = AsyncMock()  # type: ignore[method-assign]
+    plugin._do_failover = AsyncMock()
 
     async def _raising():
         raise Exception("network failure")
@@ -570,7 +570,7 @@ def test_failover_txn_probe_errors_treated_as_not_in_txn():
     svc._current_connection = MagicMock(name="old_conn")
     driver_dialect.is_in_transaction = AsyncMock(side_effect=RuntimeError("probe broke"))
 
-    plugin._do_failover = AsyncMock()  # type: ignore[method-assign]
+    plugin._do_failover = AsyncMock()
 
     async def _raising():
         raise Exception("network failure")
@@ -586,7 +586,7 @@ def test_failover_no_current_connection_treated_as_not_in_txn():
     svc.is_read_only_connection_exception = MagicMock(return_value=False)
 
     # No current_connection seeded.
-    plugin._do_failover = AsyncMock()  # type: ignore[method-assign]
+    plugin._do_failover = AsyncMock()
 
     async def _raising():
         raise Exception("network failure")
@@ -664,7 +664,7 @@ def test_reader_failover_uses_configured_strategy():
     svc.get_host_info_by_strategy = MagicMock(return_value=reader)
     # Role probe must succeed as READER (a failed probe now DROPS the
     # candidate, sync failover_v2:288-289).
-    svc.get_host_role = AsyncMock(return_value=HostRole.READER)  # type: ignore[method-assign]
+    svc.get_host_role = AsyncMock(return_value=HostRole.READER)
     plugin._open_connection = AsyncMock(return_value=MagicMock())
 
     asyncio.run(plugin._do_failover(driver_dialect=dd))
@@ -703,7 +703,7 @@ def test_reader_failover_cycles_through_candidates():
     svc.get_host_info_by_strategy = MagicMock(side_effect=[r1, r2])
     # Role probe must succeed as READER (a failed probe now DROPS the
     # candidate, sync failover_v2:288-289).
-    svc.get_host_role = AsyncMock(return_value=HostRole.READER)  # type: ignore[method-assign]
+    svc.get_host_role = AsyncMock(return_value=HostRole.READER)
 
     attempts = []
 
@@ -713,7 +713,7 @@ def test_reader_failover_cycles_through_candidates():
             raise OSError("r1 down")
         return MagicMock()
 
-    plugin._open_connection = _open  # type: ignore[method-assign]
+    plugin._open_connection = _open
 
     asyncio.run(plugin._do_failover(driver_dialect=dd))
 
@@ -747,7 +747,7 @@ def test_reader_failover_falls_back_to_original_writer_in_reader_or_writer_mode(
     svc.get_host_info_by_strategy = MagicMock(side_effect=[r1, None])
     # The original-writer probe must succeed (a failed probe now moves on
     # without accepting, sync failover_v2:307-308). READER = demoted writer.
-    svc.get_host_role = AsyncMock(return_value=HostRole.READER)  # type: ignore[method-assign]
+    svc.get_host_role = AsyncMock(return_value=HostRole.READER)
 
     attempts = []
 
@@ -757,7 +757,7 @@ def test_reader_failover_falls_back_to_original_writer_in_reader_or_writer_mode(
             raise OSError("r1 down")
         return MagicMock()
 
-    plugin._open_connection = _open  # type: ignore[method-assign]
+    plugin._open_connection = _open
 
     asyncio.run(plugin._do_failover(driver_dialect=dd))
 
@@ -776,7 +776,7 @@ def test_reader_failover_leaves_unreachable_reader_candidates_available():
     svc._all_hosts = (w, r1, r2)
     svc._current_host_info = r1
     # Select like the random selector: only readers marked available.
-    svc.get_host_info_by_strategy = (  # type: ignore[method-assign]
+    svc.get_host_info_by_strategy = (
         lambda role, strategy, hosts=None: next(
             (h for h in hosts if h.role == role
              and h.get_availability() == HostAvailability.AVAILABLE), None))
@@ -789,7 +789,7 @@ def test_reader_failover_leaves_unreachable_reader_candidates_available():
             raise OSError(f"{target.host} unreachable")
         return MagicMock()
 
-    plugin._open_connection = _open  # type: ignore[method-assign]
+    plugin._open_connection = _open
 
     asyncio.run(plugin._do_failover(driver_dialect=driver_dialect))
 
@@ -811,7 +811,7 @@ def test_reader_failover_leaves_unreachable_original_writer_available():
     async def _open(target, _driver_dialect):
         raise OSError(f"{target.host} unreachable")
 
-    plugin._open_connection = _open  # type: ignore[method-assign]
+    plugin._open_connection = _open
 
     with pytest.raises(FailoverFailedError):
         asyncio.run(plugin._do_failover(driver_dialect=driver_dialect))
@@ -895,7 +895,7 @@ def test_failover_emits_writer_triggered_counter_on_writer_path():
     plugin, svc, _, driver_dialect, counters = _build_plugin_with_counters(
         mode="strict_writer")
     # Force a successful writer reconnect.
-    plugin._open_connection = AsyncMock(  # type: ignore[method-assign]
+    plugin._open_connection = AsyncMock(
         return_value=MagicMock(name="new_conn"))
 
     asyncio.run(plugin._do_failover(driver_dialect=driver_dialect))
@@ -915,7 +915,7 @@ def test_failover_emits_reader_triggered_counter_on_reader_path():
     svc.get_host_info_by_strategy = MagicMock(return_value=reader_host)
     # STRICT_READER data-plane-verifies the candidate role (sync parity).
     svc.get_host_role = AsyncMock(return_value=HostRole.READER)
-    plugin._open_connection = AsyncMock(  # type: ignore[method-assign]
+    plugin._open_connection = AsyncMock(
         return_value=MagicMock(name="new_conn"))
 
     asyncio.run(plugin._do_failover(driver_dialect=driver_dialect))
@@ -929,7 +929,7 @@ def test_failover_emits_writer_failed_counter_on_exhausted_deadline():
     plugin, svc, hlp, driver_dialect, counters = _build_plugin_with_counters(
         mode="strict_writer")
     # Make every open fail so we hit the FailoverFailedError path.
-    plugin._open_connection = AsyncMock(  # type: ignore[method-assign]
+    plugin._open_connection = AsyncMock(
         side_effect=OSError("refused"))
 
     with pytest.raises(FailoverFailedError):
@@ -982,7 +982,7 @@ def test_failover_does_not_hang_when_open_connection_blocks():
     async def _hang(*args: Any, **kwargs: Any) -> Any:
         await asyncio.sleep(30)
 
-    plugin._open_connection = _hang  # type: ignore[method-assign]
+    plugin._open_connection = _hang
 
     start = time.monotonic()
     with pytest.raises(FailoverFailedError):
@@ -1011,7 +1011,7 @@ def test_strict_reader_rejects_promoted_writer_and_accepts_demoted_original_writ
         async def _open(host, _dd):
             return conns[host.host]
 
-        plugin._open_connection = _open  # type: ignore[method-assign]
+        plugin._open_connection = _open
         svc.get_host_info_by_strategy = MagicMock(return_value=stale_reader)
 
         async def _role(conn):
@@ -1019,8 +1019,8 @@ def test_strict_reader_rejects_promoted_writer_and_accepts_demoted_original_writ
             # was demoted (probes READER).
             return HostRole.WRITER if conn is reader_conn else HostRole.READER
 
-        svc.get_host_role = _role  # type: ignore[method-assign]
-        svc.set_current_connection = AsyncMock()  # type: ignore[method-assign]
+        svc.get_host_role = _role
+        svc.set_current_connection = AsyncMock()
 
         await plugin._do_failover(driver_dialect=driver_dialect)
 
@@ -1046,11 +1046,11 @@ def test_strict_reader_gives_up_when_original_writer_is_still_writer():
             mode="strict_reader", topology=(writer, stale_reader),
             timeout_sec=0.5)
 
-        plugin._open_connection = AsyncMock(  # type: ignore[method-assign]
+        plugin._open_connection = AsyncMock(
             return_value=MagicMock(name="conn"))
         svc.get_host_info_by_strategy = MagicMock(return_value=stale_reader)
         svc.get_host_role = AsyncMock(return_value=HostRole.WRITER)
-        svc.set_current_connection = AsyncMock()  # type: ignore[method-assign]
+        svc.set_current_connection = AsyncMock()
 
         with pytest.raises(FailoverFailedError):
             await plugin._do_failover(driver_dialect=driver_dialect)
@@ -1080,7 +1080,7 @@ def test_connect_time_failover_on_failover_worthy_connect_error():
         async def _fake_failover(driver_dialect=None, **_kw):
             svc._current_connection = failover_conn
 
-        plugin._do_failover = _fake_failover  # type: ignore[method-assign]
+        plugin._do_failover = _fake_failover
 
         async def _dial():
             raise ConnectionError("boom")
@@ -1112,7 +1112,7 @@ def test_connect_time_failover_skips_dial_for_known_unavailable_host():
         async def _fake_failover(driver_dialect=None, **_kw):
             svc._current_connection = failover_conn
 
-        plugin._do_failover = _fake_failover  # type: ignore[method-assign]
+        plugin._do_failover = _fake_failover
         dialed = {"n": 0}
 
         async def _dial():

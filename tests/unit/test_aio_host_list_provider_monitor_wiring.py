@@ -62,7 +62,7 @@ def test_force_refresh_goes_through_the_monitor() -> None:
         monitor = provider._get_or_create_monitor()
         assert isinstance(monitor, AsyncClusterTopologyMonitor)
         spy = AsyncMock(wraps=monitor.force_refresh_with_connection)
-        monitor.force_refresh_with_connection = spy  # type: ignore[method-assign]
+        monitor.force_refresh_with_connection = spy
 
         topology = await provider.force_refresh(object())
 
@@ -151,11 +151,11 @@ def test_force_refresh_falls_back_to_a_direct_query_when_the_monitor_raises() ->
 
         def _broken_monitor():
             monitor = real_get_monitor()
-            monitor.force_refresh_with_connection = AsyncMock(  # type: ignore[method-assign]
+            monitor.force_refresh_with_connection = AsyncMock(
                 side_effect=RuntimeError("monitor boom"))
             return monitor
 
-        provider._get_or_create_monitor = _broken_monitor  # type: ignore[method-assign]
+        provider._get_or_create_monitor = _broken_monitor
         topology = await provider.force_refresh(object())
         assert len(topology) == 1
 

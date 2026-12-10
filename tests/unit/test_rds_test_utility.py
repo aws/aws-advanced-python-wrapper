@@ -69,6 +69,17 @@ def clock(mocker):
 
 
 @pytest.fixture
+def isolated_aws_env(monkeypatch, tmp_path):
+    for name in ("AWS_RETRY_MODE", "AWS_MAX_ATTEMPTS", "AWS_PROFILE", "AWS_DEFAULT_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "missing-config"))
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "missing-credentials"))
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test-access-key-id")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test-secret-access-key")
+    monkeypatch.setattr(rds_test_utility.boto3, "DEFAULT_SESSION", None)
+
+
+@pytest.fixture
 def utility(mocker, clock):
     mocker.patch.object(rds_test_utility.boto3, "client")
     env = mocker.patch.object(rds_test_utility, "TestEnvironment").get_current.return_value
@@ -100,17 +111,6 @@ def container_on_sys_path(monkeypatch):
     yield
     for name in [name for name in sys.modules if name == "container" or name.startswith("container.")]:
         del sys.modules[name]
-
-
-@pytest.fixture
-def isolated_aws_env(monkeypatch, tmp_path):
-    for name in ("AWS_RETRY_MODE", "AWS_MAX_ATTEMPTS", "AWS_PROFILE", "AWS_DEFAULT_PROFILE"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "missing-config"))
-    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "missing-credentials"))
-    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test-access-key-id")
-    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test-secret-access-key")
-    monkeypatch.setattr(rds_test_utility.boto3, "DEFAULT_SESSION", None)
 
 
 def _writer_after_each_failover(target, env, mocker, writer_ids):

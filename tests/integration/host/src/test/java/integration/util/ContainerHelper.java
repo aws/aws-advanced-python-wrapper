@@ -49,16 +49,8 @@ import org.testcontainers.utility.TestEnvironment;
 
 public class ContainerHelper {
 
-  private static final String MYSQL_CONTAINER_IMAGE_NAME = "mysql:lts";
-  private static final String POSTGRES_CONTAINER_IMAGE_NAME = "postgres:latest";
-  private static final DockerImageName TOXIPROXY_IMAGE =
-      DockerImageName.parse("ghcr.io/shopify/toxiproxy:2.12.0");
-
   private static final int PROXY_CONTROL_PORT = 8474;
   private static final int PROXY_PORT = 8666;
-
-  private static final String XRAY_TELEMETRY_IMAGE_NAME = "amazon/aws-xray-daemon";
-  private static final String OTLP_TELEMETRY_IMAGE_NAME = "amazon/aws-otel-collector";
 
   public void runTest(GenericContainer<?> container, String testFolder, String primaryInfo, TestEnvironmentConfiguration config)
       throws IOException, InterruptedException {
@@ -71,8 +63,10 @@ public class ContainerHelper {
 
     String reportSetting = String.format(
         "--html=./tests/integration/container/reports/%s.html", primaryInfo);
+    String junitReportSetting = String.format(
+        "--junitxml=./tests/integration/container/reports/%s.xml", primaryInfo);
     Long exitCode = execInContainer(container, consumer,
-        "poetry", "run", "pytest", "-vvvvv", reportSetting, "-k", config.testFilter,
+        "poetry", "run", "pytest", "-vvvvv", reportSetting, junitReportSetting, "-k", config.testFilter,
         "--timeout=600", "--tb=long", "--timeout-method=thread", "-p", "no:logging",
         "--capture=tee-sys",testFolder);
 
@@ -136,7 +130,7 @@ public class ContainerHelper {
         new ImageFromDockerfile("xray-daemon", true)
             .withDockerfileFromBuilder(
                 builder -> builder
-                    .from(XRAY_TELEMETRY_IMAGE_NAME)
+                    .from(ContainerImages.xrayDaemon())
                     .entryPoint("/xray",
                         "-t", "0.0.0.0:2000",
                         "-b", "0.0.0.0:2000",
@@ -155,7 +149,7 @@ public class ContainerHelper {
       Network network,
       String networkAlias) {
 
-    return new FixedExposedPortContainer<>(DockerImageName.parse(OTLP_TELEMETRY_IMAGE_NAME))
+    return new FixedExposedPortContainer<>(ContainerImages.otelCollector())
         .withExposedPort(2000)
         .withExposedPort(1777)
         .withExposedPort(4317)
@@ -303,7 +297,7 @@ public class ContainerHelper {
   public MySQLContainer<?> createMysqlContainer(
       Network network, String networkAlias, String testDbName, String username, String password) {
 
-    return new MySQLContainer<>(MYSQL_CONTAINER_IMAGE_NAME)
+    return new MySQLContainer<>(ContainerImages.mysql())
         .withNetwork(network)
         .withNetworkAliases(networkAlias)
         .withDatabaseName(testDbName)
@@ -324,14 +318,39 @@ public class ContainerHelper {
   }
 
   public PostgreSQLContainer<?> createPostgresContainer(
-      Network network, String networkAlias, String testDbName, String username, String password) {
+      Network network,
+      String networkAlias,
+      String testDbName,
+      String username,
+      String password,
+      boolean logStatements) {
 
-    return new PostgreSQLContainer<>(POSTGRES_CONTAINER_IMAGE_NAME)
+    final PostgreSQLContainer<?> container = new PostgreSQLContainer<>(ContainerImages.postgres())
         .withNetwork(network)
         .withNetworkAliases(networkAlias)
         .withDatabaseName(testDbName)
         .withUsername(username)
         .withPassword(password);
+    if (logStatements) {
+      // The logging collector writes the server log to a file that tests read over SQL, never rotated by size, so
+      // a test's scan finds its start marker in the current file. The collector also takes the
+      // "ready to accept connections" lines that the default wait strategy reads from the container output,
+      // so wait until the server accepts TCP connections; the server that initializes the database accepts none.
+      container
+          .withCommand("postgres", "-c", "fsync=off", "-c", "logging_collector=on", "-c", "log_statement=all",
+              "-c", "log_rotation_size=0")
+          .waitingFor(Wait.forSuccessfulCommand("pg_isready -h 127.0.0.1 -p 5432"));
+    }
+    return container;
+  }
+
+  // No exposed port: only containers on the test network reach LocalStack.
+  public GenericContainer<?> createLocalStackContainer(Network network, String networkAlias) {
+    return new GenericContainer<>(ContainerImages.localStack())
+        .withNetwork(network)
+        .withNetworkAliases(networkAlias)
+        .withEnv("SERVICES", "kms")
+        .waitingFor(Wait.forLogMessage(".*Ready\\.\\s*", 1));
   }
 
   public ToxiproxyContainer createAndStartProxyContainer(
@@ -341,7 +360,7 @@ public class ContainerHelper {
       String hostname,
       int port) throws IOException {
     final ToxiproxyContainer container =
-        new ToxiproxyContainer(TOXIPROXY_IMAGE)
+        new ToxiproxyContainer(ContainerImages.toxiproxy())
             .withNetwork(network)
             .withNetworkAliases(networkAlias, networkUrl);
     container.start();
@@ -362,7 +381,7 @@ public class ContainerHelper {
 
   public ToxiproxyContainer createProxyContainer(
       final Network network, TestInstanceInfo instance, String proxyDomainNameSuffix) {
-    return new ToxiproxyContainer(TOXIPROXY_IMAGE)
+    return new ToxiproxyContainer(ContainerImages.toxiproxy())
         .withNetwork(network)
         .withNetworkAliases(
             "proxy-instance-" + instance.getInstanceId(),

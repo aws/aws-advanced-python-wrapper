@@ -154,7 +154,7 @@ def test_execute_swallows_refresh_failures():
     """A refresh failure must not break the query (sync wraps the refresh
     in try/except and passes through)."""
     plugin, svc, _ = _build()
-    svc.refresh_host_list = AsyncMock(  # type: ignore[method-assign]
+    svc.refresh_host_list = AsyncMock(
         side_effect=RuntimeError("refresh-down"))
 
     async def _work():

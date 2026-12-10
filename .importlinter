@@ -1,0 +1,27 @@
+[importlinter]
+root_package = aws_advanced_python_wrapper
+
+[importlinter:contract:aio-is-protected]
+name = Only the aio tree and the async SQLAlchemy dialects import aio
+type = protected
+protected_modules =
+    aws_advanced_python_wrapper.aio
+allowed_importers =
+    aws_advanced_python_wrapper.aio
+    aws_advanced_python_wrapper.sqlalchemy_dialects
+ignore_imports =
+    aws_advanced_python_wrapper.database_dialect -> aws_advanced_python_wrapper.aio.host_list_provider
+    aws_advanced_python_wrapper.dialect_verifier -> aws_advanced_python_wrapper.aio.dialect_utils
+
+[importlinter:contract:core-not-integrations]
+name = Core does not import the Django or SQLAlchemy integrations
+type = forbidden
+source_modules =
+    aws_advanced_python_wrapper.plugin_service
+    aws_advanced_python_wrapper.wrapper
+    aws_advanced_python_wrapper.aio.plugin_service
+    aws_advanced_python_wrapper.aio.wrapper
+forbidden_modules =
+    aws_advanced_python_wrapper.django
+    aws_advanced_python_wrapper.sqlalchemy_dialects
+    aws_advanced_python_wrapper.sqlalchemy

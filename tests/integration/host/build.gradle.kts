@@ -28,6 +28,9 @@ dependencies {
     testImplementation("software.amazon.awssdk:rds:2.30.10")
     testImplementation("software.amazon.awssdk:ec2:2.30.10")
     testImplementation("software.amazon.awssdk:secretsmanager:2.30.10")
+    testImplementation("software.amazon.awssdk:kms:2.30.10")
+    testImplementation("software.amazon.awssdk:iam:2.30.10")
+    testImplementation("software.amazon.awssdk:sts:2.30.10")
     // Note: all org.testcontainers dependencies should have the same version
     testImplementation("org.testcontainers:testcontainers:2.0.3")
     testImplementation("org.testcontainers:testcontainers-mysql:2.0.3")
@@ -42,6 +45,8 @@ dependencies {
 tasks.test {
     filter.excludeTestsMatching("integration.*")
 }
+
+val usingEcrImages = System.getenv("TEST_CONTAINER_REGISTRY")?.trim().equals("ecr", ignoreCase = true)
 
 tasks.withType<Test> {
     useJUnitPlatform()
@@ -69,6 +74,13 @@ tasks.withType<Test> {
         if (key.startsWith("exclude-")) {
             systemProperty(key, v.toString())
         }
+    }
+
+    // Ryuk has no ECR Public image, and the Testcontainers startup check pulls alpine from Docker Hub,
+    // so both would still hit the Docker Hub pull limit that the ECR images avoid.
+    if (usingEcrImages) {
+        if (System.getenv("TESTCONTAINERS_RYUK_DISABLED") == null) environment("TESTCONTAINERS_RYUK_DISABLED", "true")
+        if (System.getenv("TESTCONTAINERS_CHECKS_DISABLE") == null) environment("TESTCONTAINERS_CHECKS_DISABLE", "true")
     }
 }
 
@@ -434,6 +446,73 @@ tasks.register<Test>("test-autoscaling") {
     }
 }
 
+tasks.register<Test>("test-kms-encryption-docker") {
+    group = "verification"
+    filter.includeTestsMatching("integration.host.TestRunner.runTests")
+    doFirst {
+        systemProperty("test-kms-encryption", "true")
+        systemProperty("exclude-multi-az-cluster", "true")
+        systemProperty("exclude-multi-az-instance", "true")
+        systemProperty("exclude-bg", "true")
+        systemProperty("exclude-performance", "true")
+        systemProperty("exclude-async-drivers", "true")
+        systemProperty("exclude-traces-telemetry", "true")
+        systemProperty("exclude-metrics-telemetry", "true")
+        systemProperty("exclude-python-3-10", "true")
+        systemProperty("exclude-python-3-11", "true")
+        systemProperty("exclude-python-3-13", "true")
+        systemProperty("exclude-python-3-14", "true")
+        systemProperty("exclude-aurora", "true")
+        systemProperty("exclude-secrets-manager", "true")
+    }
+}
+
+tasks.register<Test>("test-kms-encryption-docker-kms") {
+    group = "verification"
+    filter.includeTestsMatching("integration.host.TestRunner.runTests")
+    doFirst {
+        systemProperty("test-kms-encryption", "true")
+        systemProperty("exclude-multi-az-cluster", "true")
+        systemProperty("exclude-multi-az-instance", "true")
+        systemProperty("exclude-bg", "true")
+        systemProperty("exclude-performance", "true")
+        systemProperty("exclude-async-drivers", "true")
+        systemProperty("exclude-traces-telemetry", "true")
+        systemProperty("exclude-metrics-telemetry", "true")
+        systemProperty("exclude-python-3-10", "true")
+        systemProperty("exclude-python-3-11", "true")
+        systemProperty("exclude-python-3-13", "true")
+        systemProperty("exclude-python-3-14", "true")
+        systemProperty("exclude-aurora", "true")
+        systemProperty("exclude-secrets-manager", "true")
+        systemProperty("exclude-kms-localstack", "true")
+    }
+}
+
+tasks.register<Test>("test-kms-encryption-aurora") {
+    group = "verification"
+    filter.includeTestsMatching("integration.host.TestRunner.runTests")
+    doFirst {
+        systemProperty("test-kms-encryption", "true")
+        systemProperty("exclude-multi-az-cluster", "true")
+        systemProperty("exclude-multi-az-instance", "true")
+        systemProperty("exclude-bg", "true")
+        systemProperty("exclude-performance", "true")
+        systemProperty("exclude-async-drivers", "true")
+        systemProperty("exclude-traces-telemetry", "true")
+        systemProperty("exclude-metrics-telemetry", "true")
+        systemProperty("exclude-python-3-10", "true")
+        systemProperty("exclude-python-3-11", "true")
+        systemProperty("exclude-python-3-13", "true")
+        systemProperty("exclude-python-3-14", "true")
+        systemProperty("exclude-docker", "true")
+        systemProperty("exclude-kms-localstack", "true")
+        systemProperty("exclude-instances-1", "true")
+        systemProperty("exclude-instances-3", "true")
+        systemProperty("exclude-instances-5", "true")
+    }
+}
+
 tasks.register<Test>("test-pg-aurora-performance") {
     group = "verification"
     filter.includeTestsMatching("integration.host.TestRunner.runTests")
@@ -541,6 +620,112 @@ tasks.register<Test>("test-bgd-pg-aurora") {
         systemProperty("exclude-multi-az-cluster", "true")
         systemProperty("test-bg-only", "true")
 
+    }
+}
+
+// One environment and one Blue/Green deployment each: a deployment switches over once.
+
+tasks.register<Test>("test-bgd-mysql-aurora-sync") {
+    group = "verification"
+    filter.includeTestsMatching("integration.host.TestRunner.runTests")
+    environment("FILTER", "test_switchover and not test_switchover_async")
+    doFirst {
+        systemProperty("exclude-docker", "true")
+        systemProperty("exclude-performance", "true")
+        systemProperty("exclude-pg-driver", "true")
+        systemProperty("exclude-pg-engine", "true")
+        systemProperty("exclude-multi-az-instance", "true")
+        systemProperty("exclude-failover", "true")
+        systemProperty("exclude-secrets-manager", "true")
+        systemProperty("exclude-instances-1", "true")
+        systemProperty("exclude-instances-3", "true")
+        systemProperty("exclude-instances-5", "true")
+        systemProperty("exclude-multi-az-cluster", "true")
+        systemProperty("exclude-python-3-10", "true")
+        systemProperty("exclude-python-3-11", "true")
+        systemProperty("exclude-python-3-13", "true")
+        systemProperty("exclude-python-3-14", "true")
+        systemProperty("exclude-traces-telemetry", "true")
+        systemProperty("exclude-metrics-telemetry", "true")
+        systemProperty("exclude-async-drivers", "true")
+        systemProperty("test-bg-only", "true")
+    }
+}
+
+tasks.register<Test>("test-bgd-mysql-aurora-async") {
+    group = "verification"
+    filter.includeTestsMatching("integration.host.TestRunner.runTests")
+    environment("FILTER", "test_switchover_async")
+    doFirst {
+        systemProperty("exclude-docker", "true")
+        systemProperty("exclude-performance", "true")
+        systemProperty("exclude-pg-driver", "true")
+        systemProperty("exclude-pg-engine", "true")
+        systemProperty("exclude-multi-az-instance", "true")
+        systemProperty("exclude-failover", "true")
+        systemProperty("exclude-secrets-manager", "true")
+        systemProperty("exclude-instances-1", "true")
+        systemProperty("exclude-instances-3", "true")
+        systemProperty("exclude-instances-5", "true")
+        systemProperty("exclude-multi-az-cluster", "true")
+        systemProperty("exclude-python-3-10", "true")
+        systemProperty("exclude-python-3-11", "true")
+        systemProperty("exclude-python-3-13", "true")
+        systemProperty("exclude-python-3-14", "true")
+        systemProperty("exclude-traces-telemetry", "true")
+        systemProperty("exclude-metrics-telemetry", "true")
+        systemProperty("exclude-sync-drivers", "true")
+        systemProperty("test-bg-only", "true")
+    }
+}
+
+tasks.register<Test>("test-bgd-pg-aurora-sync") {
+    group = "verification"
+    filter.includeTestsMatching("integration.host.TestRunner.runTests")
+    environment("FILTER", "test_switchover and not test_switchover_async")
+    doFirst {
+        systemProperty("exclude-docker", "true")
+        systemProperty("exclude-performance", "true")
+        systemProperty("exclude-mysql-driver", "true")
+        systemProperty("exclude-mysql-engine", "true")
+        systemProperty("exclude-multi-az-instance", "true")
+        systemProperty("exclude-failover", "true")
+        systemProperty("exclude-secrets-manager", "true")
+        systemProperty("exclude-instances-1", "true")
+        systemProperty("exclude-instances-3", "true")
+        systemProperty("exclude-instances-5", "true")
+        systemProperty("exclude-multi-az-cluster", "true")
+        systemProperty("exclude-python-3-10", "true")
+        systemProperty("exclude-python-3-11", "true")
+        systemProperty("exclude-python-3-13", "true")
+        systemProperty("exclude-python-3-14", "true")
+        systemProperty("exclude-async-drivers", "true")
+        systemProperty("test-bg-only", "true")
+    }
+}
+
+tasks.register<Test>("test-bgd-pg-aurora-async") {
+    group = "verification"
+    filter.includeTestsMatching("integration.host.TestRunner.runTests")
+    environment("FILTER", "test_switchover_async")
+    doFirst {
+        systemProperty("exclude-docker", "true")
+        systemProperty("exclude-performance", "true")
+        systemProperty("exclude-mysql-driver", "true")
+        systemProperty("exclude-mysql-engine", "true")
+        systemProperty("exclude-multi-az-instance", "true")
+        systemProperty("exclude-failover", "true")
+        systemProperty("exclude-secrets-manager", "true")
+        systemProperty("exclude-instances-1", "true")
+        systemProperty("exclude-instances-3", "true")
+        systemProperty("exclude-instances-5", "true")
+        systemProperty("exclude-multi-az-cluster", "true")
+        systemProperty("exclude-python-3-10", "true")
+        systemProperty("exclude-python-3-11", "true")
+        systemProperty("exclude-python-3-13", "true")
+        systemProperty("exclude-python-3-14", "true")
+        systemProperty("exclude-sync-drivers", "true")
+        systemProperty("test-bg-only", "true")
     }
 }
 

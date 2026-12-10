@@ -27,6 +27,7 @@ Future: ``AsyncAiomysqlDriverDialect``, ``AsyncAsyncmyDriverDialect``,
 
 from __future__ import annotations
 
+import asyncio
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, Set
 
@@ -146,6 +147,18 @@ class AsyncDriverDialect(ABC):
     @abstractmethod
     async def abort_connection(self, conn: Any) -> None:
         raise NotImplementedError
+
+    async def close_connection(self, conn: Any) -> None:
+        """Close ``conn`` gracefully, telling the server first when the driver supports it.
+
+        Unlike :meth:`abort_connection`, which interrupts an in-flight call,
+        this is the normal teardown of an idle connection. The default calls
+        ``close()`` and awaits it when the driver returns a coroutine, as
+        psycopg's ``AsyncConnection.close()`` does.
+        """
+        result = conn.close()
+        if asyncio.iscoroutine(result):
+            await result
 
     @abstractmethod
     async def is_in_transaction(self, conn: Any) -> bool:

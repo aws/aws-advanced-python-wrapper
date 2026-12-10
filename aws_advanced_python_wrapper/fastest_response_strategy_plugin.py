@@ -279,6 +279,7 @@ class HostResponseTimeMonitor:
                 except Exception:
                     # Do nothing
                     pass
+                self._monitoring_conn = None
 
             if context is not None:
                 context.close_context()

@@ -594,7 +594,7 @@ def test_set_read_only_true_falls_back_to_current_when_no_reader():
     dd.is_in_transaction = AsyncMock(return_value=False)
     dd.is_closed = AsyncMock(return_value=False)  # current connection still usable
     # No reader can be opened.
-    plugin._switch_to_reader = AsyncMock(  # type: ignore[method-assign]
+    plugin._switch_to_reader = AsyncMock(
         side_effect=ReadWriteSplittingError("Could not open a reader connection"))
 
     async def _run():
@@ -614,7 +614,7 @@ def test_set_read_only_true_propagates_when_current_also_dead():
     plugin, svc, hlp, dd, _ = _build()
     dd.is_in_transaction = AsyncMock(return_value=False)
     dd.is_closed = AsyncMock(return_value=True)  # current connection is dead too
-    plugin._switch_to_reader = AsyncMock(  # type: ignore[method-assign]
+    plugin._switch_to_reader = AsyncMock(
         side_effect=ReadWriteSplittingError("Could not open a reader connection"))
 
     async def _run():
@@ -803,7 +803,7 @@ def test_swap_to_reader_releases_provider_pooled_writer_conn():
     provider_manager.get_connection_provider = MagicMock(
         return_value=MagicMock(name="pooled_provider"))
     provider_manager.default_provider = MagicMock(name="default_provider")
-    svc.get_connection_provider_manager = MagicMock(  # type: ignore[method-assign]
+    svc.get_connection_provider_manager = MagicMock(
         return_value=provider_manager)
 
     svc.get_host_info_by_strategy = MagicMock(return_value=reader)
@@ -892,7 +892,7 @@ def _build_with_counters(topology=None):
     writer_conn = MagicMock(name="writer_conn")
     svc._current_connection = writer_conn
     svc.set_target_driver_func(MagicMock(name="target_driver_func"))
-    svc.get_host_info_by_strategy = MagicMock(  # type: ignore[method-assign]
+    svc.get_host_info_by_strategy = MagicMock(
         side_effect=lambda role, strategy, candidates: (
             next((h for h in (candidates or ()) if h.role == role), None)))
 

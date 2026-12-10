@@ -102,14 +102,39 @@ def test_masked_props_covers_every_credential_bearing_key(key):
 
 
 @pytest.mark.parametrize("key", [
+    "pwd",
+    "PWD",
+    "db_credential",
+    "db_secret",
+    "api_token",
+    "KEY",
     "secrets_manager_secret_id",
     "secrets_manager_region",
     "secrets_manager_endpoint",
     "iam_token_expiration",
 ])
+def test_masked_props_covers_every_secret_name_marker(key):
+    masked = PropertiesUtils.mask_properties(Properties({"user": "postgres", key: "s3cret"}))
+    assert masked[key] == "***"
+    assert masked["user"] == "postgres"
+
+
+def test_masked_props_masks_allowed_master_key_arns():
+    arn = "arn:aws:kms:us-east-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+    masked = PropertiesUtils.mask_properties(Properties({"encryption_allowed_master_key_arns": arn}))
+    assert masked["encryption_allowed_master_key_arns"] == "***"
+
+
+@pytest.mark.parametrize("key", [
+    "user",
+    "host",
+    "database",
+    "iam_region",
+    "aws_profile",
+])
 def test_masked_props_keeps_non_secret_metadata_readable(key):
-    """These name or locate a secret but are not themselves credentials; masking
-    them would remove what is needed to diagnose a misconfigured secret."""
+    """These names hold no secret name marker and no secret, so masking them
+    would only hide what helps diagnose a connection."""
     masked = PropertiesUtils.mask_properties(Properties({key: "visible-value"}))
     assert masked[key] == "visible-value"
 

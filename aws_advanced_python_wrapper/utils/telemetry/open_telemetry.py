@@ -46,7 +46,7 @@ class OpenTelemetryContext(TelemetryContext):
         self._meter: Meter
         self._token: Optional[object] = None
 
-        current_span: Span = trace.get_current_span()  # type: ignore[assignment]
+        current_span: trace_api.Span = trace.get_current_span()
         is_root = (current_span is None or current_span == trace.INVALID_SPAN)
 
         if is_root and trace_level == TelemetryTraceLevel.NESTED:

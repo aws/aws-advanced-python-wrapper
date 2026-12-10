@@ -62,7 +62,7 @@ class HostInfo:
         self.last_update_time = last_update_time
 
     def __eq__(self, other: object):
-        if self is object:
+        if self is other:
             return True
         if not isinstance(other, HostInfo):
             return False

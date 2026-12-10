@@ -12,7 +12,7 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-"""Central spec for the integration-test suite's failover-related timings.
+"""Central spec for the integration-test suite's timings.
 
 These constants are *test-tuning* knobs — they exist to absorb Aurora's
 control-plane lag and DNS-rotation races without flaking. Each one has a
@@ -135,3 +135,93 @@ SLOW_FAILOVER_SEC: float = 120
 # with extra topology-refresh polling, so 900 s is a sensible ceiling
 # that catches genuine hangs without hiding real timeouts.
 FAILOVER_WITHIN_TRANSACTION_PYTEST_TIMEOUT_SEC: int = 900
+
+# ───── Blue/Green switchover tests ─────────────────────────────────────
+# The plugin holds a call it suspends in IN_PROGRESS for at most
+# ``bg_connect_timeout_ms`` (30 s by default) per pass, so a correct call
+# returns within two of those.
+BG_SUSPENDED_CALL_MAX_SEC: float = 60
+# A suspended call waits on the plugin's status in 50 ms steps, which uses
+# far less of its thread's CPU than this.
+BG_SUSPENDED_CALL_MAX_CPU_SEC: float = 1.0
+# The plugin publishes each phase for at least 1.7 s, so the test's status
+# observer sees every phase at this poll rate.
+BG_PLUGIN_STATUS_POLL_SEC: float = 0.02
+# How long a test thread sleeps between two checks of what it waits for.
+BG_WAIT_STEP_SEC: float = 0.5
+# How long the sync test waits for the plugin to give the blue cluster
+# endpoint its SOURCE role before it chooses the probes' host.
+BG_PROBE_HOST_ROLE_WAIT_SEC: float = 20
+# Connect attempts, and the connect timeout of each, for a probe connection.
+# POST lasts 23 to 26 s.
+BG_PROBE_CONNECT_ATTEMPTS: int = 3
+BG_PROBE_CONNECT_TIMEOUT_SEC: int = 10
+# How long the async test waits for its probe to connect. That connection
+# owns the status provider, so the other threads start after it.
+BG_ASYNC_PROBE_CONNECT_WAIT_SEC: float = 30
+# Ends an async probe execute that never returns, past
+# BG_SUSPENDED_CALL_MAX_SEC, so the probe's loop can stop the status provider.
+BG_ASYNC_EXECUTE_TIMEOUT_SEC: float = 75
+# From thread start: the trigger waits for the other threads to be ready,
+# then 30 s, before it requests the switchover.
+BG_SWITCHOVER_REQUEST_WAIT_SEC: float = 150
+# From the request: the plugin published COMPLETED 41 to 45 s after it.
+BG_SWITCHOVER_WAIT_SEC: float = 240
+# From the request: the RDS API reported SWITCHOVER_COMPLETED 68 to 73 s
+# after it.
+BG_API_STATUS_WAIT_SEC: float = 300
+BG_API_STATUS_POLL_INTERVAL_SEC: float = 5
+# How long the main thread waits for the trigger thread after it stopped
+# waiting for the request.
+BG_TRIGGER_JOIN_SEC: float = 5
+# One deadline for every test thread to stop.
+BG_THREAD_JOIN_SEC: float = 20
+# The switchover tests' marker overrides the harness's 600 s ``--timeout``.
+# pytest-timeout's thread method counts the setup hook as well. Worst case:
+# setup + 30 s (async probe connect; the sync role wait is 20 s) + 150 s
+# (latest request) + 300 s (RDS API wait from the request) + 20 s (thread
+# stop) = setup + 500 s, so a run fits when setup takes under 400 s. Setup
+# takes about a minute on a healthy cluster; its own waits allow up to
+# 1500 s (cluster status 600 s, instances 300 s and 300 s, DNS 300 s).
+BG_SWITCHOVER_PYTEST_TIMEOUT_SEC: int = 900
+
+# ───── KMS Encryption Plugin tests ─────────────────────────────────────
+# A plugin connection with ``encryption_metadata_cache_refresh_interval_sec=1``
+# reloads the metadata about once a second; 15 s absorbs a slow refresh
+# thread on a loaded runner, polled every 0.25 s.
+KMS_METADATA_REFRESH_WAIT_SEC: float = 15
+KMS_METADATA_REFRESH_POLL_SEC: float = 0.25
+
+# PostgreSQL's logging collector writes a statement to its file after the
+# statement returns, so a statement-log scan waits for the marker it ran.
+KMS_STATEMENT_LOG_WAIT_SEC: float = 10
+KMS_STATEMENT_LOG_POLL_SEC: float = 0.2
+
+# The ceiling for the threads that share one psycopg connection to finish
+# their statements; a thread still alive after it fails the test.
+KMS_THREAD_JOIN_TIMEOUT_SEC: float = 60
+
+# The plugin guide's bound on one KMS attempt: up to 5 s to connect and
+# 10 s for KMS to answer.
+KMS_ATTEMPT_BOUND_SEC: float = 15
+
+# After a failover the wrapper keeps the old writer marked unavailable for
+# 5 minutes, so read/write splitting can switch to it as a reader only
+# after that; 390 s covers the 300 s and the instance's own return.
+KMS_AURORA_READER_RETURN_SEC: float = 390
+KMS_AURORA_READER_RETURN_POLL_SEC: float = 5
+
+# The ceiling for a reader to show a row the writer has just committed.
+KMS_AURORA_REPLICATION_WAIT_SEC: float = 30
+KMS_AURORA_REPLICATION_POLL_SEC: float = 1
+
+# CloudTrail's event history can lag a KMS call by many minutes; the manual
+# CloudTrail test polls it every minute for up to 25 minutes.
+KMS_CLOUDTRAIL_DELIVERY_SEC: float = 25 * 60
+KMS_CLOUDTRAIL_POLL_SEC: float = 60
+
+# The shortest STS session AssumeRole allows. The manual expiry test waits
+# up to 10 minutes past it for STS to report the session expired.
+KMS_ROLE_SESSION_SEC: int = 900
+KMS_ROLE_SESSION_EXPIRY_WAIT_SEC: float = KMS_ROLE_SESSION_SEC + 600
+KMS_ROLE_SESSION_EXPIRY_POLL_SEC: float = 30

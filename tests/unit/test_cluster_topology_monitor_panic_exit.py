@@ -192,8 +192,8 @@ class TestReaderObservedWriterChange:
 
     def test_writer_change_signals_exit_when_regions_inaccessible(self, monkeypatch):
         monitor = _bare_monitor()
-        monitor._update_topology_cache = MagicMock()  # type: ignore[method-assign]
-        monitor._record_reader_topology = MagicMock()  # type: ignore[method-assign]
+        monitor._update_topology_cache = MagicMock()
+        monitor._record_reader_topology = MagicMock()
         worker = self._worker(
             monitor, some_regions_inaccessible=True, baseline_writer=WRITER)
 
@@ -211,8 +211,8 @@ class TestReaderObservedWriterChange:
 
     def test_writer_change_does_not_signal_when_all_regions_accessible(self, monkeypatch):
         monitor = _bare_monitor()
-        monitor._update_topology_cache = MagicMock()  # type: ignore[method-assign]
-        monitor._record_reader_topology = MagicMock()  # type: ignore[method-assign]
+        monitor._update_topology_cache = MagicMock()
+        monitor._record_reader_topology = MagicMock()
         worker = self._worker(
             monitor, some_regions_inaccessible=False, baseline_writer=WRITER)
 
@@ -231,8 +231,8 @@ class TestReaderObservedWriterChange:
 
     def test_no_signal_when_writer_unchanged(self, monkeypatch):
         monitor = _bare_monitor()
-        monitor._update_topology_cache = MagicMock()  # type: ignore[method-assign]
-        monitor._record_reader_topology = MagicMock()  # type: ignore[method-assign]
+        monitor._update_topology_cache = MagicMock()
+        monitor._record_reader_topology = MagicMock()
         worker = self._worker(
             monitor, some_regions_inaccessible=True, baseline_writer=WRITER)
 
@@ -249,8 +249,8 @@ class TestReaderObservedWriterChange:
 
     def test_only_first_observer_wins_cas(self, monkeypatch):
         monitor = _bare_monitor()
-        monitor._update_topology_cache = MagicMock()  # type: ignore[method-assign]
-        monitor._record_reader_topology = MagicMock()  # type: ignore[method-assign]
+        monitor._update_topology_cache = MagicMock()
+        monitor._record_reader_topology = MagicMock()
         # A different worker already recorded an observed writer change.
         already = HostInfo("writer3.xyz.us-east-1.rds.amazonaws.com", 5432, HostRole.WRITER)
         monitor._reader_observed_writer_host_info.set(already)
@@ -272,7 +272,7 @@ class TestCheckForStableReaderTopologies:
     def _prime(self, monitor, hosts, *, monkeypatch, stored=None):
         stored = hosts if stored is None else stored
         monkeypatch.setattr(monitor, "_get_stored_hosts", lambda: stored, raising=False)
-        monitor._update_topology_cache = MagicMock()  # type: ignore[method-assign]
+        monitor._update_topology_cache = MagicMock()
 
     def test_waits_until_every_monitored_reader_completed_a_cycle(self, monkeypatch):
         monitor = _bare_monitor()
@@ -316,7 +316,7 @@ class TestCheckForStableReaderTopologies:
             _host_and_port(READER_A): hosts,
             _host_and_port(READER_B): hosts,
         }
-        monitor.get_stable_topologies_duration_ns = lambda: 10 ** 12  # type: ignore[method-assign]
+        monitor.get_stable_topologies_duration_ns = lambda: 10 ** 12
 
         monitor._check_for_stable_reader_topologies()
 
@@ -336,7 +336,7 @@ class TestCheckForStableReaderTopologies:
         }
         # Timer already started far enough in the past that stability elapsed.
         monitor._stable_topologies_start_nano = 1
-        monitor.get_stable_topologies_duration_ns = lambda: 0  # type: ignore[method-assign]
+        monitor.get_stable_topologies_duration_ns = lambda: 0
         # A harvested reader connection is available and gets adopted.
         holder = ThreadSafeConnectionHolder(MagicMock())
         monitor._host_threads_connections = {_host_and_port(READER_A): (READER_A, holder)}
@@ -363,7 +363,7 @@ class TestCheckForStableReaderTopologies:
             _host_and_port(READER_B): hosts,
         }
         monitor._stable_topologies_start_nano = 1
-        monitor.get_stable_topologies_duration_ns = lambda: 0  # type: ignore[method-assign]
+        monitor.get_stable_topologies_duration_ns = lambda: 0
         # Monitoring connection already established → no harvest needed.
         monitor._monitoring_connection = ThreadSafeConnectionHolder(MagicMock())
 
@@ -390,7 +390,7 @@ class TestCheckForStableReaderTopologies:
         # Only the monitored host (READER_A) completed a cycle.
         monitor._completed_one_cycle = {_host_and_port(READER_A): True}
         monitor._reader_topologies_by_id = {_host_and_port(READER_A): (READER_A,)}
-        monitor.get_stable_topologies_duration_ns = lambda: 10 ** 12  # type: ignore[method-assign]
+        monitor.get_stable_topologies_duration_ns = lambda: 10 ** 12
 
         monitor._check_for_stable_reader_topologies()
 

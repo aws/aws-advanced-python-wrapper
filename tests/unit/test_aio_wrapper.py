@@ -449,7 +449,7 @@ def test_set_read_only_in_user_transaction_does_not_rollback_and_propagates():
     svc._session_state_service.set_read_only = MagicMock()
 
     async def _body() -> None:
-        with pytest.raises(Exception):
+        with pytest.raises(Exception, match="INTRANS"):
             await wrapper.set_read_only(True)
         raw_conn.rollback.assert_not_called()  # user txn NOT rolled back
 

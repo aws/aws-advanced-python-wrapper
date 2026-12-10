@@ -694,7 +694,7 @@ def test_federated_stores_token_with_iam_token_expiration_ttl():
         def _capture(host, port, user, region, token, ttl_sec=None):
             captured["ttl"] = ttl_sec
 
-        plugin._store_rds_token = _capture  # type: ignore[assignment]
+        plugin._store_rds_token = _capture
 
         with patch.object(
                 AsyncFederatedAuthPlugin, "_fetch_saml_assertion",

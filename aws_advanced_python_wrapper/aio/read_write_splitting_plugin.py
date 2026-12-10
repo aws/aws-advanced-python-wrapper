@@ -570,7 +570,7 @@ class AsyncReadWriteSplittingPlugin(
                 "reader/writer connection.")
 
         from aws_advanced_python_wrapper.utils.properties import Properties
-        props_copy: Properties = Properties(self._plugin_service.props.copy())  # type: ignore[attr-defined]
+        props_copy: Properties = Properties(self._plugin_service.props.copy())
         props_copy["host"] = target.host
         if target.is_port_specified():
             props_copy["port"] = str(target.port)
