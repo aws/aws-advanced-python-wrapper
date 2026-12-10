@@ -20,12 +20,11 @@ from typing import (TYPE_CHECKING, Any, ClassVar, Dict, List, Optional, Tuple,
                     cast)
 
 import botocore.exceptions
+from botocore.config import Config
 
 from tests.integration.container.utils.proxy_helper import ProxyHelper
 
 if TYPE_CHECKING:
-    from botocore.config import Config
-
     from aws_advanced_python_wrapper.pep249 import Connection
     from .test_database_info import TestDatabaseInfo
 
@@ -53,8 +52,8 @@ from tests.integration.container.utils.test_timings import (
     FAILOVER_DEADLINE_SEC, FAILOVER_MAX_REISSUES,
     FAILOVER_REISSUE_MIN_REMAINING_SEC, INITIAL_WRITER_POLL_INTERVAL_SEC,
     INITIAL_WRITER_REVERT_WINDOW_SEC, INSTANCE_STATUS_POLL_INTERVAL_SEC,
-    INSTANCE_UP_TIMEOUT_SEC, WRITER_CHANGE_TIMEOUT_SEC,
-    WRITER_CHANGED_PROBE_CONNECT_TIMEOUT_SEC,
+    INSTANCE_UP_TIMEOUT_SEC, RDS_API_CALL_TIMEOUT_SEC, RDS_API_MAX_ATTEMPTS,
+    WRITER_CHANGE_TIMEOUT_SEC, WRITER_CHANGED_PROBE_CONNECT_TIMEOUT_SEC,
     WRITER_CHANGED_PROBE_POLL_INTERVAL_SEC)
 from .database_engine import DatabaseEngine
 from .database_engine_deployment import DatabaseEngineDeployment
@@ -83,6 +82,10 @@ _CONNECT_TIMEOUT_ERRORS = (MySQLConnectionTimeoutError, psycopg.OperationalError
 # What a connect timeout is raised from. Anything else in the chain, such as an assertion whose cleanup then
 # failed to connect, or a query the test ran, is the test's own failure.
 _CONNECT_TIMEOUT_CAUSES = (OSError, asyncio.TimeoutError, MySQLConnectionTimeoutError, psycopg.errors.ConnectionTimeout)
+# Not given to the failover helper, so a throttled call there cannot use the wrapper's failover time
+RDS_API_RETRY_CONFIG = Config(
+    connect_timeout=RDS_API_CALL_TIMEOUT_SEC, read_timeout=RDS_API_CALL_TIMEOUT_SEC,
+    retries={"mode": "adaptive", "total_max_attempts": RDS_API_MAX_ATTEMPTS})
 
 
 class RdsTestUtility:

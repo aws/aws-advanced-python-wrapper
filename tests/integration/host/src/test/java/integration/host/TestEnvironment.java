@@ -32,6 +32,7 @@ import integration.TestTelemetryInfo;
 import integration.host.TestEnvironmentProvider.EnvPreCreateInfo;
 import integration.util.AuroraTestUtility;
 import integration.util.ContainerHelper;
+import integration.util.ContainerImages;
 import integration.util.KmsTestUtility;
 import integration.util.StringUtils;
 import java.io.IOException;
@@ -48,11 +49,13 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.ToxiproxyContainer;
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.rds.model.BlueGreenDeployment;
 import software.amazon.awssdk.services.rds.model.DBCluster;
 import software.amazon.awssdk.services.rds.model.DBInstance;
@@ -77,6 +80,7 @@ public class TestEnvironment implements AutoCloseable {
   private static final boolean USE_OTLP_CONTAINER_FOR_TRACES = true;
 
   private static final AtomicInteger ipAddressUsageRefCount = new AtomicInteger(0);
+  private static final AtomicBoolean ipAuthorizationSkipReported = new AtomicBoolean(false);
   private static volatile boolean ipRuleAddedByThisJvm;
 
   private final TestEnvironmentInfo info =
@@ -113,77 +117,117 @@ public class TestEnvironment implements AutoCloseable {
   }
 
   public static TestEnvironment build(TestEnvironmentRequest request) throws IOException {
+    // An unsupported container registry must fail before any AWS resource is created.
+    final String testContainerImage = ContainerImages.pythonBase(request.getTargetPythonVersion());
 
     LOGGER.finest("Building test env: " + request.getEnvPreCreateIndex());
     preCreateEnvironment(request.getEnvPreCreateIndex());
 
-    TestEnvironment env;
+    TestEnvironment env = null;
 
-    DatabaseEngineDeployment deployment = request.getDatabaseEngineDeployment();
-    switch (deployment) {
-      case DOCKER:
-        env = new TestEnvironment(request);
-        initDatabaseParams(env);
-        createDatabaseContainers(env);
+    try {
+      DatabaseEngineDeployment deployment = request.getDatabaseEngineDeployment();
+      switch (deployment) {
+        case DOCKER:
+          env = new TestEnvironment(request);
+          initDatabaseParams(env);
+          createDatabaseContainers(env);
 
-        if (request.getFeatures().contains(TestEnvironmentFeatures.IAM)) {
-          throw new UnsupportedOperationException(TestEnvironmentFeatures.IAM.toString());
-        }
+          if (request.getFeatures().contains(TestEnvironmentFeatures.IAM)) {
+            throw new UnsupportedOperationException(TestEnvironmentFeatures.IAM.toString());
+          }
 
-        if (request.getFeatures().contains(TestEnvironmentFeatures.FAILOVER_SUPPORTED)) {
-          throw new UnsupportedOperationException(
-              TestEnvironmentFeatures.FAILOVER_SUPPORTED.toString());
-        }
+          if (request.getFeatures().contains(TestEnvironmentFeatures.FAILOVER_SUPPORTED)) {
+            throw new UnsupportedOperationException(
+                TestEnvironmentFeatures.FAILOVER_SUPPORTED.toString());
+          }
 
-        if (request.getFeatures().contains(TestEnvironmentFeatures.BLUE_GREEN_DEPLOYMENT)) {
-          throw new UnsupportedOperationException(
-              TestEnvironmentFeatures.BLUE_GREEN_DEPLOYMENT.toString());
-        }
+          if (request.getFeatures().contains(TestEnvironmentFeatures.BLUE_GREEN_DEPLOYMENT)) {
+            throw new UnsupportedOperationException(
+                TestEnvironmentFeatures.BLUE_GREEN_DEPLOYMENT.toString());
+          }
 
-        if (request.getFeatures().contains(TestEnvironmentFeatures.KMS_LOCALSTACK)) {
-          env.localStackContainer =
-              new ContainerHelper().createLocalStackContainer(env.network, LOCALSTACK_CONTAINER_NAME);
-          env.localStackContainer.start();
-        } else if (request.getFeatures().contains(TestEnvironmentFeatures.RUN_KMS_ENCRYPTION_TESTS_ONLY)) {
-          // The real-key Docker task calls KMS, so the test container needs the AWS credentials.
-          initAwsCredentials(env);
-        }
+          if (request.getFeatures().contains(TestEnvironmentFeatures.KMS_LOCALSTACK)) {
+            env.localStackContainer =
+                new ContainerHelper().createLocalStackContainer(env.network, LOCALSTACK_CONTAINER_NAME);
+            env.localStackContainer.start();
+          } else if (request.getFeatures().contains(TestEnvironmentFeatures.RUN_KMS_ENCRYPTION_TESTS_ONLY)) {
+            // The real-key Docker task calls KMS, so the test container needs the AWS credentials.
+            initAwsCredentials(env);
+          }
 
-        break;
-      case AURORA:
-      case RDS_MULTI_AZ_CLUSTER:
-      case RDS_MULTI_AZ_INSTANCE:
+          break;
+        case AURORA:
+        case RDS_MULTI_AZ_CLUSTER:
+        case RDS_MULTI_AZ_INSTANCE:
 
-        env = createAuroraOrMultiAzEnvironment(request);
+          env = createAuroraOrMultiAzEnvironment(request);
 
-        if (request.getFeatures().contains(TestEnvironmentFeatures.BLUE_GREEN_DEPLOYMENT)) {
-          createBlueGreenDeployment(env);
-        }
+          if (request.getFeatures().contains(TestEnvironmentFeatures.BLUE_GREEN_DEPLOYMENT)) {
+            createBlueGreenDeployment(env);
+          }
 
-        break;
+          break;
 
-      default:
-        throw new UnsupportedOperationException(request.getDatabaseEngineDeployment().toString());
+        default:
+          throw new UnsupportedOperationException(request.getDatabaseEngineDeployment().toString());
+      }
+
+      if (request.getFeatures().contains(TestEnvironmentFeatures.NETWORK_OUTAGES_ENABLED)) {
+        createProxyContainers(env);
+      }
+
+      if (!USE_OTLP_CONTAINER_FOR_TRACES
+          && request.getFeatures().contains(TestEnvironmentFeatures.TELEMETRY_TRACES_ENABLED)) {
+        createTelemetryXRayContainer(env);
+      }
+
+      if ((USE_OTLP_CONTAINER_FOR_TRACES
+          && request.getFeatures().contains(TestEnvironmentFeatures.TELEMETRY_TRACES_ENABLED))
+          || request.getFeatures().contains(TestEnvironmentFeatures.TELEMETRY_METRICS_ENABLED)) {
+        createTelemetryOtlpContainer(env);
+      }
+
+      createTestContainer(env, testContainerImage);
+
+      return env;
+    } catch (Exception ex) {
+      if (env != null) {
+        cleanUpAfterBuildFailure(env, ex);
+      }
+      throw ex;
     }
+  }
 
-    if (request.getFeatures().contains(TestEnvironmentFeatures.NETWORK_OUTAGES_ENABLED)) {
-      createProxyContainers(env);
+  private static void cleanUpAfterBuildFailure(TestEnvironment env, Exception buildException) {
+    // A refused build made nothing, and closing it could delete a cluster that RDS_DB_NAME names
+    // and this run didn't make.
+    if (buildException instanceof ClusterNameRefusedException) {
+      return;
     }
-
-    if (!USE_OTLP_CONTAINER_FOR_TRACES
-        && request.getFeatures().contains(TestEnvironmentFeatures.TELEMETRY_TRACES_ENABLED)) {
-      createTelemetryXRayContainer(env);
+    try {
+      env.close();
+    } catch (Exception cleanupException) {
+      buildException.addSuppressed(cleanupException);
+      LOGGER.warning("Test environment cleanup failed after a build error: " + cleanupException.getMessage());
     }
+  }
 
-    if ((USE_OTLP_CONTAINER_FOR_TRACES
-        && request.getFeatures().contains(TestEnvironmentFeatures.TELEMETRY_TRACES_ENABLED))
-        || request.getFeatures().contains(TestEnvironmentFeatures.TELEMETRY_METRICS_ENABLED)) {
-      createTelemetryOtlpContainer(env);
+  private static void cleanUp(TestEnvironment env) {
+    DatabaseEngineDeployment deployment = env.info.getRequest().getDatabaseEngineDeployment();
+    if (deployment == DatabaseEngineDeployment.AURORA
+        || deployment == DatabaseEngineDeployment.RDS
+        || deployment == DatabaseEngineDeployment.RDS_MULTI_AZ_INSTANCE
+        || deployment == DatabaseEngineDeployment.RDS_MULTI_AZ_CLUSTER) {
+      if (env.info.getRequest().getFeatures().contains(TestEnvironmentFeatures.AWS_CREDENTIALS_ENABLED)) {
+        env.auroraUtil.testBlueGreenDeploymentsCleanUp(config.sweepDryRun);
+        env.auroraUtil.testClustersCleanUp(config.sweepDryRun);
+        env.auroraUtil.testInstancesCleanUp(config.sweepDryRun);
+        env.auroraUtil.testClusterParameterGroupsCleanUp(config.sweepDryRun);
+        env.auroraUtil.testDbParameterGroupsCleanUp(config.sweepDryRun);
+        env.auroraUtil.securityGroupRulesCleanUp(config.sweepDryRun);
+      }
     }
-
-    createTestContainer(env);
-
-    return env;
   }
 
   private static void authorizeRunnerIpAddress(TestEnvironment env) {
@@ -192,12 +236,12 @@ public class TestEnvironment implements AutoCloseable {
         || deployment == DatabaseEngineDeployment.RDS
         || deployment == DatabaseEngineDeployment.RDS_MULTI_AZ_INSTANCE
         || deployment == DatabaseEngineDeployment.RDS_MULTI_AZ_CLUSTER) {
-      // These environment require creating external database cluster that should be publicly available.
-      // Corresponding AWS Security Groups should be configured and the test task runner IP address
-      // should be whitelisted.
+      // These environments need a publicly reachable external cluster.
 
       if (env.info.getRequest().getFeatures().contains(TestEnvironmentFeatures.AWS_CREDENTIALS_ENABLED)) {
-        if (ipAddressUsageRefCount.incrementAndGet() == 1) {
+        if (config.skipIpAuthorization) {
+          reportIpAuthorizationSkipped();
+        } else if (ipAddressUsageRefCount.incrementAndGet() == 1) {
           authorizeIP(env);
         } else {
           LOGGER.finest("IP usage count: " + ipAddressUsageRefCount.get());
@@ -209,11 +253,18 @@ public class TestEnvironment implements AutoCloseable {
   // Before the runner's IP rule is added, so a refused run leaves nothing behind. A failed create deletes the cluster
   // that RDS_DB_NAME names, so the harness must never create one under the name of a cluster that exists.
   private static void refuseExistingCluster(TestEnvironment env) {
-    if (!env.reuseDb
-        && !StringUtils.isNullOrEmpty(env.rdsDbName)
-        && env.auroraUtil.doesClusterExist(env.rdsDbName)) {
-      throw new RuntimeException("Cluster " + env.rdsDbName + " already exists: set REUSE_RDS_DB=true to use it, "
-          + "or set RDS_DB_NAME to a new name.");
+    if (env.reuseDb || StringUtils.isNullOrEmpty(env.rdsDbName)) {
+      return;
+    }
+    final boolean exists;
+    try {
+      exists = env.auroraUtil.doesClusterExist(env.rdsDbName);
+    } catch (SdkException ex) {
+      throw new ClusterNameRefusedException("Could not check whether cluster " + env.rdsDbName + " exists.", ex);
+    }
+    if (exists) {
+      throw new ClusterNameRefusedException("Cluster " + env.rdsDbName
+          + " already exists: set REUSE_RDS_DB=true to use it, or set RDS_DB_NAME to a new name.");
     }
   }
 
@@ -268,41 +319,49 @@ public class TestEnvironment implements AutoCloseable {
 
     } else {
       TestEnvironment env = new TestEnvironment(request);
-      initRandomBase(env);
-      initDatabaseParams(env);
-      initAwsCredentials(env);
+      try {
+        initRandomBase(env);
+        initDatabaseParams(env);
+        initAwsCredentials(env);
 
-      switch (request.getDatabaseEngineDeployment()) {
-        case RDS_MULTI_AZ_INSTANCE:
-          initEnv(env);
-          authorizeRunnerIpAddress(env);
-          createMultiAzInstance(env);
-          configureIamAccess(env);
-          break;
-        case RDS_MULTI_AZ_CLUSTER:
-          initEnv(env);
-          refuseExistingCluster(env);
-          authorizeRunnerIpAddress(env);
-          createDbCluster(env);
-          configureIamAccess(env);
-          break;
-        case AURORA:
-          initEnv(env);
-          refuseExistingCluster(env);
-          authorizeRunnerIpAddress(env);
+        switch (request.getDatabaseEngineDeployment()) {
+          case RDS_MULTI_AZ_INSTANCE:
+            initEnv(env);
+            cleanUp(env);
+            authorizeRunnerIpAddress(env);
+            createMultiAzInstance(env);
+            configureIamAccess(env);
+            break;
+          case RDS_MULTI_AZ_CLUSTER:
+            initEnv(env);
+            refuseExistingCluster(env);
+            cleanUp(env);
+            authorizeRunnerIpAddress(env);
+            createDbCluster(env);
+            configureIamAccess(env);
+            break;
+          case AURORA:
+            initEnv(env);
+            refuseExistingCluster(env);
+            cleanUp(env);
+            authorizeRunnerIpAddress(env);
 
-          if (!env.reuseDb
-              && env.info.getRequest().getFeatures().contains(TestEnvironmentFeatures.BLUE_GREEN_DEPLOYMENT)) {
-            createCustomClusterParameterGroup(env);
-          }
-          createDbCluster(env);
-          configureIamAccess(env);
-          break;
-        default:
-          throw new UnsupportedOperationException(request.getDatabaseEngineDeployment().toString());
+            if (!env.reuseDb
+                && env.info.getRequest().getFeatures().contains(TestEnvironmentFeatures.BLUE_GREEN_DEPLOYMENT)) {
+              createCustomClusterParameterGroup(env);
+            }
+            createDbCluster(env);
+            configureIamAccess(env);
+            break;
+          default:
+            throw new UnsupportedOperationException(request.getDatabaseEngineDeployment().toString());
+        }
+
+        return env;
+      } catch (Exception ex) {
+        cleanUpAfterBuildFailure(env, ex);
+        throw ex;
       }
-
-      return env;
     }
 
   }
@@ -817,6 +876,11 @@ public class TestEnvironment implements AutoCloseable {
   }
 
   private static void deAuthorizeIP(TestEnvironment env) {
+    if (config.skipIpAuthorization) {
+      // The workflow owns the rule for this address, and other jobs may still be using it.
+      reportIpAuthorizationSkipped();
+      return;
+    }
     if (ipAddressUsageRefCount.decrementAndGet() == 0) {
       if (env.runnerIP == null) {
         try {
@@ -839,6 +903,15 @@ public class TestEnvironment implements AutoCloseable {
       }
     } else {
       LOGGER.finest("IP usage count: " + ipAddressUsageRefCount.get());
+    }
+  }
+
+  private static void reportIpAuthorizationSkipped() {
+    if (ipAuthorizationSkipReported.compareAndSet(false, true)) {
+      LOGGER.info("SKIP_IP_AUTHORIZATION is set: this test run neither authorizes nor "
+          + "de-authorizes the test runner IP address in the region's default security group. The "
+          + "runner's public IP address has to be allow-listed there already, otherwise connecting "
+          + "to the test database clusters fails with a connect timeout.");
     }
   }
 
@@ -1079,12 +1152,12 @@ public class TestEnvironment implements AutoCloseable {
     }
   }
 
-  private static void createTestContainer(TestEnvironment env) {
+  private static void createTestContainer(TestEnvironment env, String testContainerImage) {
     final ContainerHelper containerHelper = new ContainerHelper();
 
     env.testContainer = containerHelper.createTestContainer(
         "aws/rds-test-container",
-        getContainerBaseImageName(env.info.getRequest()));
+        testContainerImage);
 
     env.testContainer
         .withNetworkAliases(TEST_CONTAINER_NAME)
@@ -1186,23 +1259,6 @@ public class TestEnvironment implements AutoCloseable {
 
     LOGGER.finest("Starting OTLP telemetry container");
     env.telemetryOtlpContainer.start();
-  }
-
-  private static String getContainerBaseImageName(TestEnvironmentRequest request) {
-    switch (request.getTargetPythonVersion()) {
-      case PYTHON_3_10:
-        return "python:3.10";
-      case PYTHON_3_11:
-        return "python:3.11.5";
-      case PYTHON_3_12:
-        return "python:3.12";
-      case PYTHON_3_13:
-        return "python:3.13";
-      case PYTHON_3_14:
-        return "python:3.14";
-      default:
-        throw new UnsupportedOperationException(request.getTargetPythonVersion().toString());
-    }
   }
 
   private static void configureIamAccess(TestEnvironment env) {
@@ -1535,6 +1591,7 @@ public class TestEnvironment implements AutoCloseable {
             switch (env.info.getRequest().getDatabaseEngineDeployment()) {
               case RDS_MULTI_AZ_INSTANCE:
                 initEnv(env);
+                cleanUp(env);
                 authorizeRunnerIpAddress(env);
                 createMultiAzInstance(env);
                 configureIamAccess(env);
@@ -1542,6 +1599,7 @@ public class TestEnvironment implements AutoCloseable {
               case RDS_MULTI_AZ_CLUSTER:
                 initEnv(env);
                 refuseExistingCluster(env);
+                cleanUp(env);
                 authorizeRunnerIpAddress(env);
                 createDbCluster(env);
                 configureIamAccess(env);
@@ -1549,6 +1607,7 @@ public class TestEnvironment implements AutoCloseable {
               case AURORA:
                 initEnv(env);
                 refuseExistingCluster(env);
+                cleanUp(env);
                 authorizeRunnerIpAddress(env);
 
                 if (env.info.getRequest().getFeatures().contains(TestEnvironmentFeatures.BLUE_GREEN_DEPLOYMENT)) {
@@ -1563,6 +1622,7 @@ public class TestEnvironment implements AutoCloseable {
             return env;
 
           } catch (Exception ex) {
+            cleanUpAfterBuildFailure(env, ex);
             return ex;
           } finally {
             final long duration = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime);
@@ -1575,6 +1635,16 @@ public class TestEnvironment implements AutoCloseable {
 
       }
       index++;
+    }
+  }
+
+  private static final class ClusterNameRefusedException extends RuntimeException {
+    private ClusterNameRefusedException(String message) {
+      super(message);
+    }
+
+    private ClusterNameRefusedException(String message, Throwable cause) {
+      super(message, cause);
     }
   }
 }
