@@ -14,16 +14,27 @@
 
 from __future__ import annotations
 
+import threading
 import time
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from aws_advanced_python_wrapper.cluster_topology_monitor import (
     ClusterTopologyMonitorImpl, HostMonitor)
-from aws_advanced_python_wrapper.hostinfo import HostInfo, HostRole
+from aws_advanced_python_wrapper.host_list_provider import RdsHostListProvider
+from aws_advanced_python_wrapper.hostinfo import HostInfo, HostRole, Topology
+from aws_advanced_python_wrapper.utils import services_container
+from aws_advanced_python_wrapper.utils.events import BatchingEventPublisher
+from aws_advanced_python_wrapper.utils.monitor_service import MonitorService
 from aws_advanced_python_wrapper.utils.properties import (Properties,
                                                           WrapperProperties)
+from aws_advanced_python_wrapper.utils.storage.storage_service import \
+    StorageService
+
+_CLUSTER_ID = "test-cluster"
+_MINUTE_NS = 60 * 1_000_000_000
 
 
 @pytest.fixture
@@ -379,3 +390,131 @@ def test_monitor_reading_its_own_topology_does_not_extend_its_expiration(
 
     storage.get.assert_called_once_with(
         Topology, cluster_monitor._cluster_id, register_data_access=False)
+
+
+def _topology() -> Topology:
+    return (HostInfo("writer.com", 5432, HostRole.WRITER),
+            HostInfo("reader1.com", 5432, HostRole.READER),
+            HostInfo("reader2.com", 5432, HostRole.READER))
+
+
+def _new_monitor(plugin_service, topology_utils, props) -> ClusterTopologyMonitorImpl:
+    return ClusterTopologyMonitorImpl(
+        plugin_service, topology_utils, _CLUSTER_ID, HostInfo("writer.com", 5432, HostRole.WRITER),
+        props, HostInfo("?.com", 5432), 1000 * 1_000_000, 100 * 1_000_000)
+
+
+@pytest.fixture
+def expiration_clock(mocker):
+    clock = [time.perf_counter_ns()]
+    mocker.patch(
+        "aws_advanced_python_wrapper.utils.storage.expiration_tracking_cache.perf_counter_ns",
+        side_effect=lambda: clock[0])
+    return clock
+
+
+@pytest.fixture
+def event_publisher():
+    publisher = BatchingEventPublisher()
+    yield publisher
+    publisher.release_resources()
+
+
+@pytest.fixture
+def storage_service(mocker, event_publisher):
+    storage = StorageService(event_publisher)
+    storage.register(Topology, item_expiration_time=timedelta(minutes=5))
+    mocker.patch.object(services_container, "get_storage_service", return_value=storage)
+    return storage
+
+
+@pytest.fixture
+def monitor_service(mocker, event_publisher):
+    service = MonitorService(event_publisher)
+    mocker.patch.object(services_container, "get_monitor_service", return_value=service)
+    yield service
+    service.release_resources()
+
+
+@pytest.fixture
+def provider(plugin_service_mock, topology_utils_mock, monitor_properties, storage_service, monitor_service):
+    # A fresh tuple per query: a refresh waits for the stored topology object to change.
+    topology_utils_mock.query_for_topology.side_effect = lambda *_: _topology()
+    plugin_service_mock.get_host_role.return_value = HostRole.WRITER
+    topology_utils_mock.initial_host_info = HostInfo("writer.com", 5432, HostRole.WRITER)
+    topology_utils_mock.instance_template = HostInfo("?.com", 5432)
+    WrapperProperties.CLUSTER_ID.set(monitor_properties, _CLUSTER_ID)
+    return RdsHostListProvider(plugin_service_mock, plugin_service_mock, monitor_properties, topology_utils_mock)
+
+
+def test_idle_monitor_disposed_after_expiration(
+        provider, plugin_service_mock, monitor_service, expiration_clock):
+    provider.refresh(MagicMock())
+    monitor = monitor_service.get(ClusterTopologyMonitorImpl, _CLUSTER_ID)
+
+    expiration_clock[0] += 16 * _MINUTE_NS
+    monitor_service._run_cleanup()
+
+    assert monitor_service.count(ClusterTopologyMonitorImpl) == 0
+    assert monitor._monitor_thread.is_alive() is False
+    plugin_service_mock.force_connect.return_value.close.assert_called()
+
+
+def test_monitor_with_recent_topology_read_not_disposed(
+        provider, event_publisher, monitor_service, expiration_clock):
+    connection = MagicMock()
+    provider.refresh(connection)
+    monitor = monitor_service.get(ClusterTopologyMonitorImpl, _CLUSTER_ID)
+
+    expiration_clock[0] += 10 * _MINUTE_NS
+    provider.refresh(connection)
+    event_publisher._drain_and_deliver()
+    expiration_clock[0] += 6 * _MINUTE_NS
+    monitor_service._run_cleanup()
+
+    assert monitor_service.get(ClusterTopologyMonitorImpl, _CLUSTER_ID) is monitor
+    assert monitor._monitor_thread.is_alive() is True
+
+
+def test_monitoring_refresh_after_disposal_starts_new_monitor(
+        provider, monitor_service, expiration_clock):
+    provider.refresh(MagicMock())
+    disposed = monitor_service.get(ClusterTopologyMonitorImpl, _CLUSTER_ID)
+    expiration_clock[0] += 16 * _MINUTE_NS
+    monitor_service._run_cleanup()
+
+    hosts = provider.force_monitoring_refresh(False, 5)
+
+    monitor = monitor_service.get(ClusterTopologyMonitorImpl, _CLUSTER_ID)
+    assert monitor is not None
+    assert monitor is not disposed
+    assert monitor._monitor_thread.is_alive() is True
+    assert hosts == _topology()
+
+
+def test_dispose_closes_host_monitor_connections(
+        plugin_service_mock, topology_utils_mock, monitor_properties, storage_service, monitor_service,
+        expiration_clock):
+    topology_utils_mock.get_writer_id_if_connected.return_value = None
+    connections = []
+    host_monitors_connected = threading.Event()
+
+    def connect(*args):
+        connection = MagicMock()
+        connections.append(connection)
+        if len(connections) >= 4:
+            host_monitors_connected.set()
+        return connection
+
+    plugin_service_mock.force_connect.side_effect = connect
+    monitor = monitor_service.run_if_absent(
+        ClusterTopologyMonitorImpl, _CLUSTER_ID,
+        lambda: _new_monitor(plugin_service_mock, topology_utils_mock, monitor_properties))
+    assert host_monitors_connected.wait(5) is True
+
+    expiration_clock[0] += 16 * _MINUTE_NS
+    monitor_service._run_cleanup()
+
+    assert [c for c in connections if not c.close.called] == []
+    assert [t.name for t in threading.enumerate() if t.name.startswith(_CLUSTER_ID)] == []
+    assert monitor._monitor_thread.is_alive() is False
