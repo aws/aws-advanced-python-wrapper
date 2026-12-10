@@ -39,7 +39,8 @@ from tests.integration.container.utils.conditions import (
 from tests.integration.container.utils.database_engine_deployment import \
     DatabaseEngineDeployment
 from tests.integration.container.utils.driver_helper import DriverHelper
-from tests.integration.container.utils.rds_test_utility import RdsTestUtility
+from tests.integration.container.utils.rds_test_utility import (
+    RDS_API_RETRY_CONFIG, RdsTestUtility)
 from tests.integration.container.utils.retry_helper import retry_until
 from tests.integration.container.utils.test_environment import TestEnvironment
 from tests.integration.container.utils.test_environment_features import \
@@ -114,7 +115,7 @@ class TestCustomEndpoint:
         env_info = TestEnvironment.get_current().get_info()
         region = env_info.get_region()
 
-        rds_client = client('rds', region_name=region)
+        rds_client = client('rds', region_name=region, config=RDS_API_RETRY_CONFIG)
         if not self.reuse_existing_endpoint:
             instances = env_info.get_database_info().get_instances()
             self._create_endpoint(rds_client, instances[0:1])
@@ -370,7 +371,7 @@ class TestCustomEndpoint:
         with pytest.raises(ReadWriteSplittingError):
             conn.read_only = False
 
-        rds_client = client('rds', region_name=TestEnvironment.get_current().get_aurora_region())
+        rds_client = client('rds', region_name=TestEnvironment.get_current().get_aurora_region(), config=RDS_API_RETRY_CONFIG)
 
         # Capture writer_id from the control plane, but re-confirm it after
         # the endpoint stabilization wait. The preceding test_custom_endpoint_failover
@@ -484,7 +485,7 @@ class TestCustomEndpoint:
                 reader_id_to_add = instance_id
                 break
 
-        rds_client = client('rds', region_name=TestEnvironment.get_current().get_aurora_region())
+        rds_client = client('rds', region_name=TestEnvironment.get_current().get_aurora_region(), config=RDS_API_RETRY_CONFIG)
         rds_client.modify_db_cluster_endpoint(
             DBClusterEndpointIdentifier=self.endpoint_id,
             StaticMembers=[original_writer_id, reader_id_to_add]

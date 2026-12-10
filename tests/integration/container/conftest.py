@@ -53,7 +53,7 @@ from .utils import kms_encryption_helper
 from .utils.connection_utils import ConnectionUtils
 from .utils.database_engine_deployment import DatabaseEngineDeployment
 from .utils.proxy_helper import ProxyHelper
-from .utils.rds_test_utility import RdsTestUtility
+from .utils.rds_test_utility import RDS_API_RETRY_CONFIG, RdsTestUtility
 from .utils.test_environment import TestEnvironment
 from .utils.test_environment_features import TestEnvironmentFeatures
 from .utils.test_timings import (CLUSTER_OUTAGE_RERUN_DELAY_SEC,
@@ -144,7 +144,7 @@ def pytest_runtest_setup(item):
 
     deployment = request.get_database_engine_deployment()
     if DatabaseEngineDeployment.AURORA == deployment or DatabaseEngineDeployment.RDS_MULTI_AZ_CLUSTER == deployment:
-        rds_utility = RdsTestUtility(info.get_region(), info.get_rds_endpoint())
+        rds_utility = RdsTestUtility(info.get_region(), info.get_rds_endpoint(), RDS_API_RETRY_CONFIG)
         rds_utility.wait_until_cluster_has_desired_status(info.get_db_name(), "available")
 
         # Need to ensure that cluster details through API matches topology fetched through SQL
