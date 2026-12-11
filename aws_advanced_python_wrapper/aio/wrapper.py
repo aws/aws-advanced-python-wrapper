@@ -465,36 +465,53 @@ class AsyncAwsWrapperConnection:
         return bool(ac)
 
     async def set_autocommit(self, value: bool) -> None:
-        """Set autocommit on the underlying driver connection.
+        """Set autocommit, routing through the plugin pipeline.
 
         Awaited counterpart of the :attr:`autocommit` getter. See that
         docstring for the reason this isn't an ``@autocommit.setter``.
+
+        The driver dialects declare ``CONNECTION_AUTOCOMMIT_SETTER``
+        network-bound, so plugins subscribe to it and expect to see the call:
+        setting autocommit on a connection that has outlived its maximum
+        lifetime must take the lifetime action rather than reach the old
+        physical connection, and failover and host monitoring subscribe to it
+        for the same reason. Applying it straight to the driver instead skips
+        every one of them.
         """
-        # Record the desired autocommit in the session-state service so a
-        # plugin-driven connection switch (RWS reader/writer swap, failover)
-        # re-applies it on the new connection via apply_current_session_state.
-        # Mirrors sync wrapper._set_autocommit. Without this, a reader opened by
-        # set_read_only(True) keeps its default autocommit and loses the
-        # caller's setting (test_autocommit_state_preserved_across_connection_
-        # switches_async). Best-effort: state-tracking must not fail the set.
-        ss = getattr(self._plugin_service, "session_state_service", None)
-        if ss is not None:
-            try:
-                await ss.setup_pristine_autocommit(value)
-            except Exception as ex:  # noqa: BLE001
-                logger.debug(
-                    f"[AsyncAwsWrapperConnection] failed to record pristine "
-                    f"autocommit in session state; it may not be restored on a "
-                    f"connection switch: {ex}")
-        await self._plugin_service.driver_dialect.set_autocommit(self.target_connection, value)
-        if ss is not None:
-            try:
-                ss.set_autocommit(value)
-            except Exception as ex:  # noqa: BLE001
-                logger.debug(
-                    f"[AsyncAwsWrapperConnection] failed to record autocommit "
-                    f"in session state; it may not survive a connection "
-                    f"switch (failover / RWS): {ex}")
+        async def _call() -> None:
+            # Record the desired autocommit in the session-state service so a
+            # plugin-driven connection switch (RWS reader/writer swap,
+            # failover) re-applies it on the new connection via
+            # apply_current_session_state. Without this, a reader opened by
+            # set_read_only(True) keeps its default autocommit and loses the
+            # caller's setting (test_autocommit_state_preserved_across_
+            # connection_switches_async). Best-effort: state-tracking must not
+            # fail the set.
+            ss = getattr(self._plugin_service, "session_state_service", None)
+            if ss is not None:
+                try:
+                    await ss.setup_pristine_autocommit(value)
+                except Exception as ex:  # noqa: BLE001
+                    logger.debug(
+                        f"[AsyncAwsWrapperConnection] failed to record pristine "
+                        f"autocommit in session state; it may not be restored on a "
+                        f"connection switch: {ex}")
+            # Read the connection here rather than before the pipeline: a
+            # plugin beneath this call may have replaced it (a lifetime
+            # reconnect, an RWS swap), and the setting belongs on the
+            # connection the caller ends up with.
+            await self._plugin_service.driver_dialect.set_autocommit(self.target_connection, value)
+            if ss is not None:
+                try:
+                    ss.set_autocommit(value)
+                except Exception as ex:  # noqa: BLE001
+                    logger.debug(
+                        f"[AsyncAwsWrapperConnection] failed to record autocommit "
+                        f"in session state; it may not survive a connection "
+                        f"switch (failover / RWS): {ex}")
+
+        await self._plugin_manager.execute(
+            self, DbApiMethod.CONNECTION_AUTOCOMMIT_SETTER, _call, value)
 
     async def get_autocommit(self) -> bool:
         """Read autocommit through the plugin chain.
