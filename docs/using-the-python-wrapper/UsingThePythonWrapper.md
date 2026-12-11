@@ -75,16 +75,19 @@ finally:
 ### Forked Processes
 
 Servers such as Gunicorn, uWSGI and Celery fork worker processes from a parent process.
-A forked child does not reuse the monitors, thread pools and caches it inherits from the parent.
+A forked child does not reuse the monitors, thread pools, caches and internal connection pools it inherits from the parent.
 The wrapper starts new ones when the child first uses it.
-The child does not close the connections that the parent's monitors use, and `release_resources()` in the child releases only the child's own resources.
+The child does not use or close the connections held by the parent's monitors and internal connection pools.
+`release_resources()` and `ConnectionProviderManager.release_resources()` in the child release only the child's own resources.
 
-Do not use a connection in the child that was opened in the parent, because both processes would share its socket.
+Do not use or close a connection in the child that was opened in the parent, because both processes share its socket.
 Open connections in each child after the fork.
 
 > [!WARNING]
-> MySQL Connector/Python ends the server session of an inherited connection when the child closes it or no longer references it.
-> To avoid this, close the parent's connections and call `release_resources()` in the parent before it forks.
+> MySQL Connector/Python can end the server session of a connection that a child inherited when the child drops its last reference to it.
+> This can also happen when the child exits normally, for example through `sys.exit()` as Gunicorn workers do, and it includes connections in the internal pools of `SqlAlchemyPooledConnectionProvider` even if the child never used the wrapper.
+> psycopg is not affected.
+> To avoid this, open connections only after the fork, or close the parent's connections and call `ConnectionProviderManager.release_resources()` and `release_resources()` in the parent before it forks.
 
 ## Plugins
 
