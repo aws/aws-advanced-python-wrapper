@@ -643,8 +643,8 @@ def build_monitor_connection_factory(
                     type(provider_service).__name__))
         monitoring_props = PropertiesUtils.create_topology_monitoring_properties(
             Properties(dict(props)))
-        # aiomysql does not report a transaction that a SELECT opened, so the
-        # commit in query_for_topology cannot end it there.
+        # aiomysql does not report the transaction a SELECT opens, so
+        # query_for_topology cannot see it to commit it.
         monitoring_props["autocommit"] = True
         return await provider_service.driver_dialect.connect(
             host_info, monitoring_props, target_func)

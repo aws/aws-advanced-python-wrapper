@@ -250,7 +250,7 @@ def test_aurora_provider_refresh_returns_cached_when_fresh():
         conn = _build_conn([("i1", True)])
         prov = AsyncAuroraHostListProvider(
             _props(topology_refresh_ms="60000"),
-            driver_dialect=MagicMock(),
+            driver_dialect=_driver_dialect(),
         )
         first = await prov.refresh(conn)
         # Replace the query rows -- if cache is used, we should still see the first result.
@@ -424,7 +424,7 @@ def test_aurora_provider_query_failure_yields_empty_topology_without_raising():
         cur = _build_cursor([])
         cur.execute = AsyncMock(side_effect=RuntimeError("boom"))
         conn.cursor = MagicMock(return_value=cur)
-        prov = AsyncAuroraHostListProvider(_props(), driver_dialect=MagicMock())
+        prov = AsyncAuroraHostListProvider(_props(), driver_dialect=_driver_dialect())
         topo = await prov.force_refresh(conn)
         assert topo == ()
 

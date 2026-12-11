@@ -30,7 +30,7 @@ from aws_advanced_python_wrapper.aio.driver_dialect.psycopg import \
     AsyncPsycopgDriverDialect
 from aws_advanced_python_wrapper.aio.topology_utils import (
     AsyncAuroraTopologyUtils, AsyncMultiAzTopologyUtils, AsyncTopologyUtils)
-from aws_advanced_python_wrapper.hostinfo import HostRole
+from aws_advanced_python_wrapper.hostinfo import HostRole, Topology
 from aws_advanced_python_wrapper.utils.properties import Properties
 
 if TYPE_CHECKING:
@@ -47,6 +47,9 @@ MULTI_AZ_ROWS: Dict[str, List[tuple]] = {
     HOST_ID_QUERY: [("1",)],
     TOPOLOGY_QUERY: [("1", "instance-1.xyz.us-east-1.rds.amazonaws.com", 5432),
                      ("2", "instance-2.xyz.us-east-1.rds.amazonaws.com", 5432)]}
+DRIVER_DIALECTS = [
+    pytest.param(AsyncPsycopgDriverDialect(), id="psycopg"),
+    pytest.param(AsyncAiomysqlDriverDialect(), id="aiomysql")]
 
 
 class _FakeCursor:
@@ -98,9 +101,6 @@ class _FakeConnection:
         self.closed = True
 
 
-DRIVER_DIALECTS = [AsyncPsycopgDriverDialect(), AsyncAiomysqlDriverDialect()]
-
-
 def _props() -> Properties:
     return Properties({"host": "cluster-xyz.us-east-1.rds.amazonaws.com", "port": "5432"})
 
@@ -115,9 +115,10 @@ def _multi_az_utils(driver_dialect: AsyncDriverDialect) -> AsyncMultiAzTopologyU
         writer_host_query=WRITER_HOST_QUERY, host_id_query=HOST_ID_QUERY)
 
 
-@pytest.mark.parametrize("driver_dialect", DRIVER_DIALECTS, ids=["psycopg", "aiomysql"])
-@pytest.mark.parametrize("make_utils, rows", [(_aurora_utils, AURORA_ROWS), (_multi_az_utils, MULTI_AZ_ROWS)],
-                         ids=["aurora", "multi_az"])
+@pytest.mark.parametrize("driver_dialect", DRIVER_DIALECTS)
+@pytest.mark.parametrize("make_utils, rows", [
+    pytest.param(_aurora_utils, AURORA_ROWS, id="aurora"),
+    pytest.param(_multi_az_utils, MULTI_AZ_ROWS, id="multi_az")])
 def test_query_for_topology_commits_opened_transaction(driver_dialect, make_utils, rows):
     utils: AsyncTopologyUtils = make_utils(driver_dialect)
     conn = _FakeConnection(rows)
@@ -128,16 +129,17 @@ def test_query_for_topology_commits_opened_transaction(driver_dialect, make_util
     assert conn.in_transaction is False
 
 
-@pytest.mark.parametrize("driver_dialect", DRIVER_DIALECTS, ids=["psycopg", "aiomysql"])
+@pytest.mark.parametrize("driver_dialect", DRIVER_DIALECTS)
 def test_query_for_topology_keeps_caller_transaction(driver_dialect):
     conn = _FakeConnection(AURORA_ROWS, in_transaction=True)
 
-    asyncio.run(_aurora_utils(driver_dialect).query_for_topology(conn))
+    topology = asyncio.run(_aurora_utils(driver_dialect).query_for_topology(conn))
 
+    assert len(topology) == 2
     assert conn.in_transaction is True
 
 
-@pytest.mark.parametrize("driver_dialect", DRIVER_DIALECTS, ids=["psycopg", "aiomysql"])
+@pytest.mark.parametrize("driver_dialect", DRIVER_DIALECTS)
 def test_monitor_connection_is_idle_between_ticks(driver_dialect):
     key = ("idle-between-ticks", "token")
     conn = _FakeConnection(AURORA_ROWS)
@@ -145,7 +147,7 @@ def test_monitor_connection_is_idle_between_ticks(driver_dialect):
     async def _connect() -> _FakeConnection:
         return conn
 
-    async def _body() -> None:
+    async def _refresh_then_close() -> Topology:
         monitor = AsyncClusterTopologyMonitor(
             topology_utils=_aurora_utils(driver_dialect),
             cluster_id=key[0],
@@ -154,12 +156,13 @@ def test_monitor_connection_is_idle_between_ticks(driver_dialect):
             refresh_interval_sec=60,
             connection_factory=_connect)
         try:
-            topology = await monitor.force_monitoring_refresh(False, 1.0)
-            assert len(topology) == 2
-            assert conn.in_transaction is False
+            return await monitor.force_monitoring_refresh(False, 1.0)
         finally:
             await monitor.aclose()
             topology_store.remove_topology(key)
 
-    asyncio.run(_body())
+    topology = asyncio.run(_refresh_then_close())
+
+    assert len(topology) == 2
+    assert conn.in_transaction is False
     assert conn.closed is True
