@@ -73,7 +73,7 @@ class OpenedConnectionTracker:
 
     @classmethod
     def _reset_after_fork(cls):
-        # A forked child must not close the parent's connections.
+        # Invalidating the parent's tracked connections in the child would end the parent's server sessions.
         cls._opened_connections = {}
         cls._lock = threading.Lock()
         cls._prune_thread = None

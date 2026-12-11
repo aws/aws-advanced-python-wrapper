@@ -31,6 +31,13 @@ from aws_advanced_python_wrapper.utils.storage.storage_service import \
 
 logger = Logger(__name__)
 
+# mysql-connector's socket __del__ shuts down the socket the child shares with the parent, which ends the parent's session.
+_kept_after_fork: List[object] = []
+
+
+def keep_after_fork(*objects: object) -> None:
+    _kept_after_fork.extend(objects)
+
 
 class _ServicesContainer:
     def __init__(self) -> None:
@@ -39,9 +46,9 @@ class _ServicesContainer:
         self._monitor_service: Optional[MonitorService] = None
         self._thread_pools: Dict[str, ThreadPoolExecutor] = {}
         self._lock = threading.Lock()
-        self._inherited: List[object] = []
 
     def _ensure_initialized(self) -> None:
+        # _monitor_service is assigned last, so once it is set every service exists.
         if self._monitor_service is not None:
             return
         with self._lock:
@@ -55,9 +62,7 @@ class _ServicesContainer:
 
     def _reset_after_fork(self) -> None:
         # A forked child keeps only the forking thread, so the parent's monitors and pools have no threads left.
-        # They stay referenced because collecting a monitor's connection can end the parent's session.
-        self._inherited.append(
-            (self._event_publisher, self._storage_service, self._monitor_service, self._thread_pools))
+        keep_after_fork(self._event_publisher, self._storage_service, self._monitor_service, self._thread_pools)
         self._event_publisher = None
         self._storage_service = None
         self._monitor_service = None

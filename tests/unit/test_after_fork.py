@@ -88,20 +88,22 @@ def _child_state() -> dict:
 def test_forked_child_drops_parent_wrapper_state(parent_state):
     read_fd, write_fd = os.pipe()
     with warnings.catch_warnings():
-        # Python 3.12+ warns about forking a process that has threads; the child only reads wrapper state.
-        warnings.simplefilter("ignore", DeprecationWarning)
+        # Python 3.12+ warns when a process with threads forks, which is the case this test covers.
+        warnings.filterwarnings("ignore", message="This process .* is multi-threaded", category=DeprecationWarning)
         pid = os.fork()
     if pid == 0:
         try:
             os.close(read_fd)
             os.write(write_fd, json.dumps(_child_state()).encode())
-        finally:
-            os._exit(0)
+        except BaseException:
+            os._exit(1)
+        os._exit(0)
 
     os.close(write_fd)
     with os.fdopen(read_fd, "rb") as reader:
         output = reader.read()
-    os.waitpid(pid, 0)
+    _, status = os.waitpid(pid, 0)
+    assert os.waitstatus_to_exitcode(status) == 0
     state = json.loads(output)
     assert state["monitor_created_in_child"] is True
     assert state["status_providers"] == 0

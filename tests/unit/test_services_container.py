@@ -52,7 +52,7 @@ def parent_services():
     yield event_publisher, monitor_service
     monitor_service.release_resources()
     event_publisher.release_resources()
-    services_container._instance._inherited.clear()
+    services_container._kept_after_fork.clear()
 
 
 def test_reset_after_fork_replaces_services(parent_services):
