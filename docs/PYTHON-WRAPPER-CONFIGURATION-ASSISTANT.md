@@ -3156,11 +3156,13 @@ Valid codes in 3.2.0 (the `DialectCode` enum in
 | `multi-az-pg` | RDS PostgreSQL Multi-AZ DB cluster |
 | `rds-pg` | RDS PostgreSQL instance |
 | `pg` | PostgreSQL (community or self-managed) |
+| `aurora-db-cluster-group-pg` | Aurora PostgreSQL DB cluster group routing endpoint (preview, added after 3.2.0, §13.7) |
 | `aurora-mysql` | Aurora MySQL |
 | `global-aurora-mysql` | Aurora Global Database, MySQL |
 | `multi-az-mysql` | RDS MySQL Multi-AZ DB cluster |
 | `rds-mysql` | RDS MySQL instance |
 | `mysql` | MySQL (community or self-managed) |
+| `aurora-db-cluster-group-mysql` | Aurora MySQL DB cluster group routing endpoint (preview, added after 3.2.0, §13.7) |
 | `custom` | Set by the wrapper when a custom dialect is registered. Do not set it yourself. |
 | `unknown` | Do not use; it leads to errors. |
 
@@ -3181,13 +3183,19 @@ driver and the endpoint:
 | Limitless DB shard group endpoint | `aurora-pg` | `rds-mysql` (Limitless is PostgreSQL only) | No for PostgreSQL |
 | Global writer endpoint | `global-aurora-pg` | `global-aurora-mysql` | No |
 | Cluster endpoint (writer, reader or custom) | `aurora-pg` | `aurora-mysql` | Yes: to the global or Multi-AZ dialect if the server matches |
-| RDS instance, RDS Proxy or Aurora cluster group endpoint | `rds-pg` | `rds-mysql` | Yes: to the Aurora, global or Multi-AZ dialect if the server matches |
+| Aurora DB cluster group routing endpoint (`rw-` or `ro-` under `db-cluster-group`) | `aurora-db-cluster-group-pg` | `aurora-db-cluster-group-mysql` | No |
+| RDS instance, RDS Proxy or Aurora data group endpoint | `rds-pg` | `rds-mysql` | Yes: to the Aurora, global or Multi-AZ dialect if the server matches |
 | Anything else (IP, custom domain, other host) | `pg` | `mysql` | Yes: to the RDS, Aurora, global or Multi-AZ dialect if the server matches |
 
 The refinement step runs queries against the server, bounded by
 `auxiliary_query_timeout_sec`. This is why an RDS Multi-AZ DB cluster,
 whose endpoints look like Aurora endpoints, still ends up with a
 `multi-az-*` dialect.
+
+A DB cluster group routing endpoint is the one RDS endpoint that is never
+refined. The routing layer forwards each statement on a mapped database to a
+member cluster, so a refinement query would describe that member rather than
+the router.
 
 Guidance:
 
@@ -3442,17 +3450,20 @@ and `host_monitoring` have not been tested with RDS Multi-AZ DB clusters.
   read-only endpoints is the recommended way to split reads.
 - **Limitless DB shard group endpoint.** Use `limitless` plus an
   authentication plugin if needed.
-- **Aurora cluster group writer or reader endpoint** (`rw-` or `ro-`
-  under `db-cluster-group`, §12.2). Recognized since 3.2.0, as an RDS
-  endpoint but not as a cluster endpoint. The first dialect guess is
-  `rds-pg` or `rds-mysql` until the server is checked (§8.2), and
-  `failover_mode` defaults to `strict_writer` for both. By default
-  `initial_connection` connects once, without substitution or a role
-  check. When `cluster_instance_host_pattern` is unset, the pattern
-  derived from this endpoint keeps the `db-cluster-group` label
-  (`?.<xyz>.db-cluster-group.<region>.rds.amazonaws.com`), which is not
-  the instance endpoint form. Set the pattern (§12.3) when a topology
-  plugin needs instance host names.
+- **Aurora DB cluster group routing endpoint** (`rw-` or `ro-` under
+  `db-cluster-group`, §12.2). Recognized as an RDS endpoint but not as a
+  cluster endpoint, and resolved from the host name to
+  `aurora-db-cluster-group-pg` or `aurora-db-cluster-group-mysql` without
+  querying the server (§8.2). `failover_mode` defaults to `strict_writer`
+  for both, and by default `initial_connection` connects once, without
+  substitution or a role check. No topology plugin works here, so there is
+  nothing to fix with `cluster_instance_host_pattern` (§13.7).
+- **Aurora data group endpoint** (`<name>.<xyz>.data-group...`, or
+  `ro-<xyz>` for reads, §12.2). Recognized as an RDS endpoint but not as a
+  cluster endpoint, so the first dialect guess is `rds-pg` or `rds-mysql`
+  and the server check then refines it (§8.2). The endpoint reaches a real
+  DB cluster, but which cluster changes when the data group moves, so no
+  topology plugin works here either (§13.7).
 - **IP address or custom domain.** Set `cluster_instance_host_pattern`
   and an explicit `cluster_id` shared by every connection to that
   cluster. With `iam`, set `iam_host` to the real RDS endpoint. With
@@ -3576,8 +3587,10 @@ drives the dialect guess (§8.2), the default failover mode
 | Instance endpoint | `<instance>.<xyz>.<region>.rds.amazonaws.com` |
 | RDS Proxy endpoint | `<proxy>.proxy-<xyz>.<region>.rds.amazonaws.com` |
 | Limitless DB shard group endpoint | `<shard-group>.shardgrp-<xyz>.<region>.rds.amazonaws.com` |
-| Aurora cluster group writer endpoint | `<cluster-group>.rw-<xyz>.db-cluster-group.<region>.rds.amazonaws.com` |
-| Aurora cluster group reader endpoint | `<cluster-group>.ro-<xyz>.db-cluster-group.<region>.rds.amazonaws.com` |
+| Aurora DB cluster group routing endpoint, writer (preview, §13.7) | `<cluster-group>.rw-<xyz>.db-cluster-group.<region>.rds.amazonaws.com` |
+| Aurora DB cluster group routing endpoint, reader (preview, §13.7) | `<cluster-group>.ro-<xyz>.db-cluster-group.<region>.rds.amazonaws.com` |
+| Aurora data group writer endpoint (preview, §13.7) | `<data-group-endpoint>.<xyz>.data-group.<region>.rds.amazonaws.com` |
+| Aurora data group reader endpoint (preview, §13.7) | `<data-group-endpoint>.ro-<xyz>.data-group.<region>.rds.amazonaws.com` |
 | IP address or custom domain | Not recognized; set `cluster_instance_host_pattern` and `cluster_id`. |
 
 The code also recognizes the China region forms
@@ -3769,6 +3782,42 @@ clusters (the plugin raises), Aurora Global Database (not blocked in
 code, but unsupported) or community databases. §5.17 has the minimum
 engine versions, the grants for non-admin users, the endpoint rules and
 the parameters.
+
+### 13.7 Aurora DB cluster groups and Aurora data groups (preview)
+
+Neither endpoint leads to a fixed set of database instances. A DB cluster
+group routing endpoint leads to an AWS-managed routing layer that sends each
+statement to the member cluster holding the data. A data group endpoint
+follows its data group when the data group moves to another DB cluster.
+
+- **No topology plugins.** Leave out `failover`, `failover_v2`,
+  `gdb_failover`, `host_monitoring`, `host_monitoring_v2`,
+  `read_write_splitting`, `srw`, `gdb_rw`, `fastest_response_strategy`,
+  `aurora_connection_tracker`, `custom_endpoint`, `stale_dns`,
+  `initial_connection`, `bg` and `limitless`. The default plugin list is
+  topology-based, so set `plugins` explicitly.
+- **Routing endpoint dialect.** Resolved from the host name to
+  `aurora-db-cluster-group-pg` or `aurora-db-cluster-group-mysql`, and never
+  refined by a server query (§8.2).
+- **Routing endpoint authentication.** IAM database authentication is not
+  available yet, so `iam`, `okta` and `federated_auth` cannot sign in. Router
+  users sign in with a password, so use a static password or
+  `aws_secrets_manager`.
+- **Routing endpoint connection age.** The routing layer closes every
+  connection 12 hours after it opens. AWS recommends retiring connections
+  well before that, for example after 30 minutes. Use the pool's maximum
+  lifetime, or `connection_lifetime` (§5.24) when connections are held
+  outside a pool or the pool has no maximum lifetime.
+- **Data group endpoint authentication.** The wrapper parses the AWS region
+  from the host name, so `iam`, `okta` and `federated_auth` need no
+  `iam_region`.
+- **Data group moves** end every open session in the data group's databases.
+  Reconnect through the data group endpoint.
+- **Failover or read splitting inside one member cluster:** connect to that
+  member cluster's own endpoints instead.
+
+Per-plugin detail is in
+[Plugin Chain Compatibility](./using-the-python-wrapper/PluginChainCompatibility.md#endpoint-incompatibilities).
 
 ---
 
@@ -4716,6 +4765,10 @@ Where do the database credentials come from?
 └─ Okta through SAML, then IAM
    └─ okta (needs app_id)
 ```
+
+At an Aurora DB cluster group routing endpoint, `iam`, `okta` and
+`federated_auth` cannot sign in, so use a password or
+`aws_secrets_manager` (§13.7).
 
 Load one auth plugin. For `federated_auth` and `okta`, always set
 `idp_username` and `idp_password`, and keep `ssl_secure=True` in

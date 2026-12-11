@@ -14,6 +14,7 @@
 
 import pytest
 
+from aws_advanced_python_wrapper.utils.rds_url_type import RdsUrlType
 from aws_advanced_python_wrapper.utils.rds_utils import RdsUtils
 
 us_east_region_cluster = "database-test-name.cluster-XYZ.us-east-2.rds.amazonaws.com"
@@ -55,6 +56,11 @@ us_iso_east_region_custom_domain = "custom-test-name.cluster-custom-XYZ.rds.us-i
 us_iso_east_region_limitless_db_shard_group = "database-test-name.shardgrp-XYZ.rds.us-iso-east-1.c2s.ic.gov"
 
 global_db_writer_cluster = "global-cluster-test-name.global-XYZ.global.rds.amazonaws.com"
+
+us_east_region_cluster_group_writer = "group-test-name.rw-XYZ.db-cluster-group.us-east-2.rds.amazonaws.com"
+us_east_region_cluster_group_reader = "group-test-name.ro-XYZ.db-cluster-group.us-east-2.rds.amazonaws.com"
+us_east_region_data_group_writer = "database-test-name.XYZ.data-group.us-east-2.rds.amazonaws.com"
+us_east_region_data_group_reader = "database-test-name.ro-XYZ.data-group.us-east-2.rds.amazonaws.com"
 
 
 @pytest.mark.parametrize("test_value", [
@@ -359,3 +365,113 @@ def test_get_instance_id(host: str, expected_id: str):
 def test_get_cluster_id(expected, test_value):
     target = RdsUtils()
     assert target.get_cluster_id(test_value) == expected
+
+
+def test_cluster_group_dns():
+    target = RdsUtils()
+
+    assert target.is_cluster_group_writer_dns(us_east_region_cluster_group_writer) is True
+    assert target.is_cluster_group_writer_dns(us_east_region_cluster_group_reader) is False
+    assert target.is_cluster_group_writer_dns(us_east_region_cluster) is False
+    assert target.is_cluster_group_writer_dns(us_east_region_instance) is False
+
+    assert target.is_cluster_group_reader_dns(us_east_region_cluster_group_reader) is True
+    assert target.is_cluster_group_reader_dns(us_east_region_cluster_group_writer) is False
+    assert target.is_cluster_group_reader_dns(us_east_region_cluster_read_only) is False
+    assert target.is_cluster_group_reader_dns(us_east_region_instance) is False
+
+    # A routing endpoint is an RDS host, but it is neither an instance nor a
+    # cluster endpoint, so nothing derives a topology or an instance id from it.
+    assert target.is_rds_dns(us_east_region_cluster_group_writer) is True
+    assert target.is_rds_dns(us_east_region_cluster_group_reader) is True
+    assert target.is_rds_instance(us_east_region_cluster_group_writer) is False
+    assert target.is_rds_instance(us_east_region_cluster_group_reader) is False
+    assert target.is_rds_cluster_dns(us_east_region_cluster_group_writer) is False
+    assert target.is_rds_cluster_dns(us_east_region_cluster_group_reader) is False
+    assert target.is_writer_cluster_dns(us_east_region_cluster_group_writer) is False
+    assert target.is_reader_cluster_dns(us_east_region_cluster_group_reader) is False
+
+    assert target.get_rds_region(us_east_region_cluster_group_writer) == "us-east-2"
+    assert target.get_rds_region(us_east_region_cluster_group_reader) == "us-east-2"
+    assert target.get_cluster_id(us_east_region_cluster_group_writer) == "group-test-name"
+    assert target.get_cluster_id(us_east_region_cluster_group_reader) == "group-test-name"
+    assert target.get_instance_id(us_east_region_cluster_group_writer) is None
+    assert target.get_rds_instance_host_pattern(us_east_region_cluster_group_writer) == \
+        "?.XYZ.db-cluster-group.us-east-2.rds.amazonaws.com"
+
+    assert target.identify_rds_type(us_east_region_cluster_group_writer) == RdsUrlType.RDS_CLUSTER_GROUP_WRITER
+    assert target.identify_rds_type(us_east_region_cluster_group_reader) == RdsUrlType.RDS_CLUSTER_GROUP_READER
+
+
+def test_data_group_dns():
+    target = RdsUtils()
+
+    assert target.is_data_group_writer_dns(us_east_region_data_group_writer) is True
+    assert target.is_data_group_writer_dns(us_east_region_data_group_reader) is False
+    assert target.is_data_group_writer_dns(us_east_region_cluster) is False
+    assert target.is_data_group_writer_dns(us_east_region_instance) is False
+    assert target.is_data_group_writer_dns(us_east_region_cluster_group_writer) is False
+
+    assert target.is_data_group_reader_dns(us_east_region_data_group_reader) is True
+    assert target.is_data_group_reader_dns(us_east_region_data_group_writer) is False
+    assert target.is_data_group_reader_dns(us_east_region_cluster_read_only) is False
+    assert target.is_data_group_reader_dns(us_east_region_instance) is False
+    assert target.is_data_group_reader_dns(us_east_region_cluster_group_reader) is False
+
+    # The two endpoint families share the "ro-" prefix, and a data group writer
+    # endpoint has no prefix at all, so each lookup has to tell them apart by
+    # the "data-group" label rather than by the prefix.
+    assert target.is_cluster_group_reader_dns(us_east_region_data_group_reader) is False
+    assert target.is_cluster_group_writer_dns(us_east_region_data_group_writer) is False
+    assert target.is_rds_instance(us_east_region_data_group_writer) is False
+    assert target.is_rds_instance(us_east_region_instance) is True
+
+    assert target.is_rds_dns(us_east_region_data_group_writer) is True
+    assert target.is_rds_dns(us_east_region_data_group_reader) is True
+    assert target.is_rds_cluster_dns(us_east_region_data_group_writer) is False
+    assert target.is_rds_cluster_dns(us_east_region_data_group_reader) is False
+    assert target.is_writer_cluster_dns(us_east_region_data_group_writer) is False
+    assert target.is_reader_cluster_dns(us_east_region_data_group_reader) is False
+
+    assert target.get_rds_region(us_east_region_data_group_writer) == "us-east-2"
+    assert target.get_rds_region(us_east_region_data_group_reader) == "us-east-2"
+    assert target.get_cluster_id(us_east_region_data_group_writer) == "database-test-name"
+    assert target.get_cluster_id(us_east_region_data_group_reader) == "database-test-name"
+    assert target.get_instance_id(us_east_region_data_group_writer) is None
+    assert target.get_instance_id(us_east_region_data_group_reader) is None
+    assert target.get_rds_instance_host_pattern(us_east_region_data_group_writer) == \
+        "?.XYZ.data-group.us-east-2.rds.amazonaws.com"
+
+    assert target.identify_rds_type(us_east_region_data_group_writer) == RdsUrlType.RDS_DATA_GROUP_WRITER
+    assert target.identify_rds_type(us_east_region_data_group_reader) == RdsUrlType.RDS_DATA_GROUP_READER
+    assert target.identify_rds_type(us_east_region_instance) == RdsUrlType.RDS_INSTANCE
+
+
+@pytest.mark.parametrize("test_value", [
+    us_east_region_cluster_group_writer,
+    us_east_region_cluster_group_reader,
+    us_east_region_data_group_writer,
+    us_east_region_data_group_reader,
+])
+def test_group_endpoint_lookups_do_not_depend_on_call_order(test_value):
+    # Every lookup that reads a named group shares one cache keyed on the host,
+    # so the first lookup made for a host decides which pattern the rest see.
+    target = RdsUtils()
+
+    RdsUtils.clear_cache()
+    url_type = target.identify_rds_type(test_value)
+    RdsUtils.clear_cache()
+    is_rds_instance = target.is_rds_instance(test_value)
+    RdsUtils.clear_cache()
+    cluster_id = target.get_cluster_id(test_value)
+    RdsUtils.clear_cache()
+    instance_id = target.get_instance_id(test_value)
+    RdsUtils.clear_cache()
+    region = target.get_rds_region(test_value)
+    RdsUtils.clear_cache()
+
+    assert target.get_rds_region(test_value) == region
+    assert target.get_instance_id(test_value) == instance_id
+    assert target.get_cluster_id(test_value) == cluster_id
+    assert target.is_rds_instance(test_value) == is_rds_instance
+    assert target.identify_rds_type(test_value) == url_type

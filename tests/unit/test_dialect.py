@@ -18,6 +18,7 @@ import psycopg
 import pytest
 
 from aws_advanced_python_wrapper.database_dialect import (
+    AuroraDbClusterGroupMysqlDialect, AuroraDbClusterGroupPgDialect,
     AuroraMysqlDialect, AuroraPgDialect, DatabaseDialectManager, DialectCode,
     GlobalAuroraMysqlDialect, GlobalAuroraPgDialect,
     MultiAzClusterMysqlDialect, MultiAzClusterPgDialect, MysqlDatabaseDialect,
@@ -422,6 +423,44 @@ def test_get_dialect_unknown_dialect(mock_driver_dialect):
         assert isinstance(manager._dialect, UnknownDatabaseDialect)
         assert DialectCode.UNKNOWN == manager._dialect_code
         assert manager._can_update is True
+
+
+@pytest.mark.parametrize("host, target_driver_type, expected_dialect, expected_code", [
+    ("my-group.rw-xyz.db-cluster-group.us-east-2.rds.amazonaws.com",
+     TargetDriverType.MYSQL, AuroraDbClusterGroupMysqlDialect, DialectCode.AURORA_DB_CLUSTER_GROUP_MYSQL),
+    ("my-group.ro-xyz.db-cluster-group.us-east-2.rds.amazonaws.com",
+     TargetDriverType.MYSQL, AuroraDbClusterGroupMysqlDialect, DialectCode.AURORA_DB_CLUSTER_GROUP_MYSQL),
+    ("my-group.rw-xyz.db-cluster-group.us-east-2.rds.amazonaws.com",
+     TargetDriverType.POSTGRES, AuroraDbClusterGroupPgDialect, DialectCode.AURORA_DB_CLUSTER_GROUP_PG),
+    ("my-group.ro-xyz.db-cluster-group.us-east-2.rds.amazonaws.com",
+     TargetDriverType.POSTGRES, AuroraDbClusterGroupPgDialect, DialectCode.AURORA_DB_CLUSTER_GROUP_PG),
+])
+def test_get_dialect_cluster_group(mock_driver_dialect, host, target_driver_type, expected_dialect, expected_code):
+    props = Properties({"host": host})
+    manager = DatabaseDialectManager(props)
+
+    with patch.object(manager, '_get_target_driver_type', return_value=target_driver_type):
+        assert isinstance(manager.get_dialect(mock_driver_dialect, props), expected_dialect)
+        assert isinstance(manager._dialect, expected_dialect)
+        assert expected_code == manager._dialect_code
+        # The routing layer answers for a member cluster, not for itself, so the
+        # dialect is settled from the host name and never upgraded.
+        assert manager._can_update is False
+        assert manager.is_confirmed_dialect() is True
+        assert manager._dialect.dialect_update_candidates is None
+
+
+@pytest.mark.parametrize("target_driver_type", [TargetDriverType.MYSQL, TargetDriverType.POSTGRES])
+def test_query_for_dialect_does_not_query_a_cluster_group_endpoint(
+        mock_conn, mock_cursor, mock_driver_dialect, target_driver_type):
+    props = Properties({"host": "my-group.rw-xyz.db-cluster-group.us-east-2.rds.amazonaws.com"})
+    manager = DatabaseDialectManager(props)
+
+    with patch.object(manager, '_get_target_driver_type', return_value=target_driver_type):
+        dialect = manager.get_dialect(mock_driver_dialect, props)
+
+    assert dialect is manager.query_for_dialect("any_url", None, mock_conn, mock_driver_dialect)
+    mock_cursor.execute.assert_not_called()
 
 
 def test_query_for_dialect_cannot_update(mock_dialect, mock_conn, mock_driver_dialect):

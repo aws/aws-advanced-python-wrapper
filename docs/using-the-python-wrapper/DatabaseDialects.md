@@ -16,6 +16,12 @@ The AWS Advanced Python Wrapper requires an underlying driver, and it is meant t
 > 
 > The `wrapper_dialect` parameter is not required. When it is not provided by the user, the AWS Advanced Python Wrapper will attempt to determine which of the existing dialects to use based on other connection details. However, if the dialect is known by the user, it is preferable to set the `wrapper_dialect` parameter because it will take time to resolve the dialect.
 
+### Aurora DB Cluster Group Routing Endpoints
+
+A [DB cluster group](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups.html) routing endpoint (`.rw-` or `.ro-` under `.db-cluster-group.`) gets `aurora-db-cluster-group-mysql` or `aurora-db-cluster-group-pg` from its host name alone, and the host list stays the routing endpoint. The wrapper does not query the endpoint. The routing layer forwards each statement on a mapped database to a member cluster, so the answer would describe that member rather than the router.
+
+An [Aurora data group](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-data-groups.html) endpoint reaches a real DB cluster, so it resolves like any other RDS host.
+
 ### List of Available Dialect Codes
 
 Dialect codes specify what kind of database any connections will be made to.
@@ -27,11 +33,13 @@ Dialect codes specify what kind of database any connections will be made to.
 | `RDS_MULTI_AZ_MYSQL_CLUSTER` | `rds-multi-az-mysql-cluster` | [Amazon RDS MySQL Multi-AZ DB Cluster Deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html)      |
 | `RDS_MYSQL`                  | `rds-mysql`                  | Amazon RDS MySQL                                                                                                                                   |
 | `MYSQL`                      | `mysql`                      | MySQL                                                                                                                                              |
+| `AURORA_DB_CLUSTER_GROUP_MYSQL` | `aurora-db-cluster-group-mysql` | [Aurora MySQL DB cluster group routing endpoint](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups-connection-management.html) |
 | `AURORA_PG`                  | `aurora-pg`                  | Aurora PostgreSQL                                                                                                                                  |
 | `GLOBAL_AURORA_PG`           | `global-aurora-pg`           | [Aurora Global Database PostgreSQL](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-getting-started.html)      |
 | `RDS_MULTI_AZ_PG_CLUSTER`    | `rds-multi-az-pg-cluster`    | [Amazon RDS PostgreSQL Multi-AZ DB Cluster Deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html) |
 | `RDS_PG`                     | `rds-pg`                     | Amazon RDS PostgreSQL                                                                                                                              |
 | `PG`                         | `pg`                         | PostgreSQL                                                                                                                                         |
+| `AURORA_DB_CLUSTER_GROUP_PG` | `aurora-db-cluster-group-pg` | [Aurora PostgreSQL DB cluster group routing endpoint](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups-connection-management.html) |
 | `MARIADB`                    | `mariadb`                    | MariaDB                                                                                                                                            |
 | `CUSTOM`                     | `custom`                     | See [custom dialects](#custom-dialects). This code is not required when using custom dialects.                                                     |
 | `UNKNOWN`                    | `unknown`                    | Unknown. Although this code is available, do not use it as it will result in errors.                                                               |

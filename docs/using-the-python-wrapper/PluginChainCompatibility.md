@@ -31,6 +31,25 @@ a chain you haven't used before.
 | `host_monitoring_v2` (EFM v2) | sync MySQL (`mysql-connector-python`)          | Same root cause as v1 — EFM v2 still depends on thread-based abort. |
 | `iam`         | MySQL `use_pure=True` (pure-Python connector)  | The pure-Python connector truncates passwords at 255 chars; IAM tokens are typically longer. Expect `int1store requires 0 <= i <= 255` or `struct.error: ubyte format requires 0 <= number <= 255`. See README "Known Limitations". |
 
+## Endpoint incompatibilities
+
+Two preview endpoint types reach no fixed set of database instances, so the
+plugins that discover a cluster topology have nothing to act on. Neither
+incompatibility is enforced in code, and the default plugin list is
+topology-based, so set `plugins` explicitly when connecting to either one.
+
+| Endpoint | Pattern | Incompatible plugins | Why |
+|----------|---------|----------------------|-----|
+| [Aurora DB cluster group routing endpoint](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups-connection-management.html) | `<cluster-group>.rw-<xyz>.db-cluster-group.<region>.rds.amazonaws.com`, `.ro-` for reads | `failover`, `failover_v2`, `gdb_failover`, `host_monitoring`, `host_monitoring_v2`, `read_write_splitting`, `srw`, `gdb_rw`, `fastest_response_strategy`, `aurora_connection_tracker`, `custom_endpoint`, `stale_dns`, `initial_connection`, `bg`, `limitless` | The endpoint connects to an AWS-managed routing layer rather than to a database instance. The routing layer sends each statement to the writer instance of the member cluster that holds the data and exposes no instance topology. It runs a statement only when it can resolve the statement to one member cluster, and a catalog read runs only in a session pinned to one member cluster, so even the role check `srw` makes with `srw_verify_new_connections` has nothing to read. To fail over or split reads inside one member cluster, connect to that member cluster's own endpoints. See [Limitations and considerations](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups-limitations.html). |
+| [Aurora data group endpoint](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-data-groups-endpoints.html) | `<data-group-endpoint>.<xyz>.data-group.<region>.rds.amazonaws.com`, `.ro-<xyz>.` for reads | the same list | The endpoint follows its data group when the data group moves to another DB cluster, so the instances behind it change with every move. A topology plugin records the instances of the DB cluster holding the data group at connect time, and after a move those instance endpoints reach the wrong cluster. A move also ends every open session in the data group's databases, so reconnect through the data group endpoint. See [Data group endpoints](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-data-groups-endpoints.html). |
+
+Authentication at these endpoints:
+
+- At a **routing endpoint**, IAM database authentication is not available yet, so `iam`, `federated_auth` and `okta` cannot sign in. Router users sign in with a password, so use a static password or `aws_secrets_manager`. See [IAM and API permissions](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups-iam.html).
+- At a **data group endpoint**, the wrapper parses the AWS region from the host name, so `iam`, `federated_auth` and `okta` need no `iam_region`.
+
+The routing layer also closes every connection 12 hours after it opens, whether or not the connection is in use. See [Aurora DB Cluster Group Routing Endpoints](./using-plugins/UsingTheConnectionLifetimePlugin.md#aurora-db-cluster-group-routing-endpoints) for retiring connections before that limit.
+
 ## Recommended canonical chains
 
 | Use case                                                       | Sync chain                                              | Async chain                                              |

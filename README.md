@@ -32,6 +32,18 @@ The AWS Advanced Python Wrapper also works with RDS provided databases that are 
 
 Please visit [this page](docs/using-the-python-wrapper/UsingThePythonWrapper.md#using-the-aws-advanced-python-wrapper-with-plain-rds-databases) for more information.
 
+### Aurora DB Cluster Groups and Aurora Data Groups (preview)
+
+The wrapper recognizes the endpoints of [DB cluster groups for Aurora](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups.html) and [Aurora data groups](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-data-groups.html). Both features are in preview.
+
+Neither endpoint leads to a fixed set of database instances. A DB cluster group routing endpoint leads to an AWS-managed routing layer that sends each statement to the member cluster holding the data. A data group endpoint follows its data group when the data group moves to another DB cluster.
+
+Plugins that depend on the cluster topology are not compatible with either endpoint, among them `failover`, `failover_v2`, `host_monitoring_v2`, `read_write_splitting`, `bg` and `initial_connection`. The defaults are topology-based, so set `plugins` explicitly when you connect to one.
+
+The routing layer closes every connection 12 hours after it opens, and the [Connection Lifetime Plugin](docs/using-the-python-wrapper/using-plugins/UsingTheConnectionLifetimePlugin.md) retires connections before that limit. IAM database authentication is not available yet at the routing endpoint, as the [IAM Authentication Plugin](docs/using-the-python-wrapper/using-plugins/UsingTheIamAuthenticationPlugin.md#using-iam-authentication-with-aurora-db-cluster-groups) page describes.
+
+[Plugin Chain Compatibility](docs/using-the-python-wrapper/PluginChainCompatibility.md#endpoint-incompatibilities) covers each plugin.
+
 ## Getting Started
 
 To start using the wrapper with Psycopg, you need to pass Psycopg's connect function to the `AwsWrapperConnection#connect` method as shown in the following example:

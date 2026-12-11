@@ -50,6 +50,12 @@ class RdsUtils:
     Cluster Group Reader Endpoint: <cluster-group-id>.ro-<xyz>.db-cluster-group.<aws-region>.rds.amazonaws.com
     Example: test-postgres-group.ro-c7qgg0siobwq.db-cluster-group.us-east-1.rds.amazonaws.com
 
+    Data Group Writer Endpoint: <data-group-endpoint-name>.<xyz>.data-group.<aws-region>.rds.amazonaws.com
+    Example: test-postgres-data.c7qgg0siobwq.data-group.us-east-1.rds.amazonaws.com
+
+    Data Group Reader Endpoint: <data-group-endpoint-name>.ro-<xyz>.data-group.<aws-region>.rds.amazonaws.com
+    Example: test-postgres-data.ro-c7qgg0siobwq.data-group.us-east-1.rds.amazonaws.com
+
 
     Similar endpoints for China regions have different structure and are presented below.
 
@@ -81,6 +87,10 @@ class RdsUtils:
                                        r"(?P<dns>rw-|ro-)" \
                                        r"(?P<domain>[a-zA-Z0-9]+\.db-cluster-group\." \
                                        r"(?P<region>[a-zA-Z0-9\-]+)\.rds\.amazonaws\.com)(?!\.cn)$"
+    AURORA_DATA_GROUP_DNS_PATTERN = r"^(?P<instance>.+)\." \
+                                    r"(?P<dns>ro-)?" \
+                                    r"(?P<domain>[a-zA-Z0-9]+\.data-group\." \
+                                    r"(?P<region>[a-zA-Z0-9\-]+)\.rds\.amazonaws\.com)(?!\.cn)$"
     AURORA_LIMITLESS_CLUSTER_PATTERN = r"^(?P<instance>.+)\." \
                                        r"(?P<dns>shardgrp-)+" \
                                        r"(?P<domain>[a-zA-Z0-9]+\." \
@@ -129,6 +139,19 @@ class RdsUtils:
     BG_GREEN_HOST_PATTERN = r".*(?P<prefix>-green-[0-9a-z]{6})\."
     BG_GREEN_HOST_ID_PATTERN = r"(.*)-green-[0-9a-z]{6}"
 
+    # Every lookup that reads a named group matches against this one list, in
+    # this order. They share CACHE_DNS_PATTERNS, which is keyed on the host
+    # alone, so a match cached by one lookup is reused by the others and must
+    # mean the same thing to all of them. The cluster group and data group
+    # patterns come first because their hosts carry a label the general
+    # patterns would split differently.
+    RDS_DNS_PATTERNS = [AURORA_CLUSTER_GROUP_DNS_PATTERN,
+                        AURORA_DATA_GROUP_DNS_PATTERN,
+                        AURORA_DNS_PATTERN,
+                        AURORA_CHINA_DNS_PATTERN,
+                        AURORA_OLD_CHINA_DNS_PATTERN,
+                        AURORA_GOV_DNS_PATTERN]
+
     DNS_GROUP = "dns"
     DOMAIN_GROUP = "domain"
     INSTANCE_GROUP = "instance"
@@ -168,11 +191,7 @@ class RdsUtils:
         if not prepared_host:
             return False
 
-        pattern = self._find(prepared_host, [RdsUtils.AURORA_CLUSTER_GROUP_DNS_PATTERN,
-                                             RdsUtils.AURORA_DNS_PATTERN,
-                                             RdsUtils.AURORA_CHINA_DNS_PATTERN,
-                                             RdsUtils.AURORA_OLD_CHINA_DNS_PATTERN,
-                                             RdsUtils.AURORA_GOV_DNS_PATTERN])
+        pattern = self._find(prepared_host, RdsUtils.RDS_DNS_PATTERNS)
         group = self._get_regex_group(pattern, RdsUtils.DNS_GROUP)
 
         if group:
@@ -182,7 +201,9 @@ class RdsUtils:
 
     def is_rds_instance(self, host: Optional[str]) -> bool:
         prepared_host = self._get_prepared_host(host)
-        return self._get_dns_group(prepared_host) is None and self.is_rds_dns(prepared_host)
+        return self._get_dns_group(prepared_host) is None \
+            and self.is_rds_dns(prepared_host) \
+            and not self._is_data_group_dns(prepared_host)
 
     def is_rds_proxy_dns(self, host: str) -> bool:
         dns_group = self._get_dns_group(self._get_prepared_host(host))
@@ -238,8 +259,20 @@ class RdsUtils:
         return dns_group is not None and dns_group.casefold() == "rw-"
 
     def is_cluster_group_reader_dns(self, host: str) -> bool:
-        dns_group = self._get_dns_group(self._get_prepared_host(host))
-        return dns_group is not None and dns_group.casefold() == "ro-"
+        prepared_host = self._get_prepared_host(host)
+        dns_group = self._get_dns_group(prepared_host)
+        return dns_group is not None and dns_group.casefold() == "ro-" \
+            and not self._is_data_group_dns(prepared_host)
+
+    def is_data_group_writer_dns(self, host: str) -> bool:
+        prepared_host = self._get_prepared_host(host)
+        return self._is_data_group_dns(prepared_host) and self._get_dns_group(prepared_host) is None
+
+    def is_data_group_reader_dns(self, host: str) -> bool:
+        prepared_host = self._get_prepared_host(host)
+        dns_group = self._get_dns_group(prepared_host)
+        return dns_group is not None and dns_group.casefold() == "ro-" \
+            and self._is_data_group_dns(prepared_host)
 
     def is_limitless_database_shard_group_dns(self, host: str) -> bool:
         dns_group = self._get_dns_group(self._get_prepared_host(host))
@@ -271,14 +304,14 @@ class RdsUtils:
         if prepared_host is None:
             return None
 
-        if self._get_dns_group(prepared_host) is not None:
+        if self._get_dns_group(prepared_host) is not None or self._is_data_group_dns(prepared_host):
             return self._get_group(prepared_host, self.INSTANCE_GROUP)
 
         return None
 
     def get_instance_id(self, host: str) -> Optional[str]:
         prepared_host = self._get_prepared_host(host)
-        if self._get_dns_group(prepared_host) is None:
+        if self._get_dns_group(prepared_host) is None and not self._is_data_group_dns(prepared_host):
             return self._get_group(prepared_host, self.INSTANCE_GROUP)
 
         return None
@@ -311,6 +344,10 @@ class RdsUtils:
             return RdsUrlType.RDS_CLUSTER_GROUP_WRITER
         elif self.is_cluster_group_reader_dns(host):
             return RdsUrlType.RDS_CLUSTER_GROUP_READER
+        elif self.is_data_group_writer_dns(host):
+            return RdsUrlType.RDS_DATA_GROUP_WRITER
+        elif self.is_data_group_reader_dns(host):
+            return RdsUrlType.RDS_DATA_GROUP_READER
         elif self.is_rds_custom_cluster_dns(host):
             return RdsUrlType.RDS_CUSTOM_CLUSTER
         elif self.is_rds_proxy_dns(host):
@@ -388,15 +425,21 @@ class RdsUtils:
         if not host:
             return None
 
-        pattern = self._find(host, [RdsUtils.AURORA_CLUSTER_GROUP_DNS_PATTERN,
-                                    RdsUtils.AURORA_DNS_PATTERN,
-                                    RdsUtils.AURORA_CHINA_DNS_PATTERN,
-                                    RdsUtils.AURORA_OLD_CHINA_DNS_PATTERN,
-                                    RdsUtils.AURORA_GOV_DNS_PATTERN])
+        pattern = self._find(host, RdsUtils.RDS_DNS_PATTERNS)
         return self._get_regex_group(pattern, group)
 
     def _get_dns_group(self, host: Optional[str]):
         return self._get_group(host, RdsUtils.DNS_GROUP)
+
+    def _is_data_group_dns(self, host: Optional[str]) -> bool:
+        # Matched directly rather than through the shared pattern list,
+        # because the DNS group alone cannot identify a data group endpoint: a
+        # data group writer endpoint has no prefix, like an instance endpoint,
+        # and a data group reader endpoint uses the same "ro-" prefix as a
+        # cluster group reader endpoint.
+        if not host:
+            return False
+        return search(RdsUtils.AURORA_DATA_GROUP_DNS_PATTERN, host) is not None
 
     def remove_port(self, url: str):
         if not url or not url.strip():

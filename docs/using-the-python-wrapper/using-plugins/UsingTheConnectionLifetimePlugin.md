@@ -3,6 +3,34 @@
 The Connection Lifetime Plugin limits how long the AWS Advanced Python Wrapper uses a physical database connection.
 When an expired connection is about to make a network-bound call, the plugin either closes the connection or reconnects to the host originally supplied by the application.
 
+## Aurora DB Cluster Group Routing Endpoints
+
+The routing layer behind a [DB cluster group for Aurora](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups.html) routing endpoint closes every client connection 12 hours after it opened, even a connection in steady use.
+A connection also stays on the router it opened on, so only new connections reach the routers that the routing layer adds as it scales.
+AWS recommends retiring connections well before the 12-hour limit, for example after 30 minutes, so that they pick up changes in the routing layer and in the member clusters.
+See [Managing connections](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups-connection-management.html).
+
+This plugin enforces that limit for applications that hold connections outside a pool, or whose pool has no maximum lifetime setting:
+
+```python
+params = {
+    "host": "my-group.rw-XYZ.db-cluster-group.us-east-2.rds.amazonaws.com",
+    "dbname": "postgres",
+    "user": "username",
+    "password": "password",
+    "plugins": "connection_lifetime",
+    "connection_lifetime_ms": 1800000
+}
+
+conn = AwsWrapperConnection.connect(psycopg.Connection.connect, **params)
+```
+
+The plugin applies the same lifetime to every connection and adds no jitter, so connections opened together expire together.
+The routing layer can reject a burst of new connections, so when connections open together at application start, prefer a pool maximum lifetime with jitter or stagger the connections.
+
+Topology-based plugins such as `failover_v2` and `read_write_splitting` are not compatible with a routing endpoint, so list `plugins` explicitly rather than relying on the topology-based defaults.
+See [Endpoint incompatibilities](../PluginChainCompatibility.md#endpoint-incompatibilities).
+
 ## Enabling the Connection Lifetime Plugin
 
 Add the plugin code `connection_lifetime` to the [`plugins`](../UsingThePythonWrapper.md#aws-advanced-python-wrapper-parameters) parameter.

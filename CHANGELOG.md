@@ -3,6 +3,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/#semantic-versioning-200).
 
+## [Unreleased]
+
+### :magic_wand: Added
+* The `aurora-db-cluster-group-mysql` and `aurora-db-cluster-group-pg` dialects. An Aurora DB cluster group routing endpoint now resolves to one of them from its host name alone. The wrapper no longer queries a router that would answer for one of its member clusters. See [Database Dialects](./docs/using-the-python-wrapper/DatabaseDialects.md#aurora-db-cluster-group-routing-endpoints).
+* Recognition of Aurora data group endpoints, so the wrapper selects an RDS dialect for them and the `iam`, `okta` and `federated_auth` plugins read the AWS region from the host name. See [Endpoint incompatibilities](./docs/using-the-python-wrapper/PluginChainCompatibility.md#endpoint-incompatibilities) for the plugins that neither endpoint supports.
+
 ## [3.2.0] - 2026-12-03
 
 > [!WARNING]

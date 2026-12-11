@@ -69,12 +69,15 @@ class DialectCode(Enum):
     AURORA_MYSQL = "aurora-mysql"
     RDS_MYSQL = "rds-mysql"
     MYSQL = "mysql"
+    # https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups-connection-management.html
+    AURORA_DB_CLUSTER_GROUP_MYSQL = "aurora-db-cluster-group-mysql"
 
     MULTI_AZ_CLUSTER_PG = "multi-az-pg"
     GLOBAL_AURORA_PG = "global-aurora-pg"
     AURORA_PG = "aurora-pg"
     RDS_PG = "rds-pg"
     PG = "pg"
+    AURORA_DB_CLUSTER_GROUP_PG = "aurora-db-cluster-group-pg"
 
     CUSTOM = "custom"
     UNKNOWN = "unknown"
@@ -455,6 +458,36 @@ class RdsPgDialect(PgDatabaseDialect, BlueGreenDialect):
                 return cursor.fetchone() is not None
         except Exception:
             return False
+
+
+class AuroraDbClusterGroupMysqlDialect(RdsMysqlDialect):
+    """Suitable for the routing endpoints of an Aurora MySQL DB cluster group.
+
+    The routing layer forwards each statement on a mapped database to a member
+    cluster, so anything the wrapper asks the server describes that member
+    rather than the router. Returning no update candidates keeps the endpoint
+    on this dialect, and the host list stays the routing endpoint instead of a
+    member's instances.
+    """
+
+    @property
+    def dialect_update_candidates(self) -> Optional[Tuple[DialectCode, ...]]:
+        return None
+
+
+class AuroraDbClusterGroupPgDialect(RdsPgDialect):
+    """Suitable for the routing endpoints of an Aurora PostgreSQL DB cluster group.
+
+    The routing layer forwards each statement on a mapped database to a member
+    cluster, so anything the wrapper asks the server describes that member
+    rather than the router. Returning no update candidates keeps the endpoint
+    on this dialect, and the host list stays the routing endpoint instead of a
+    member's instances.
+    """
+
+    @property
+    def dialect_update_candidates(self) -> Optional[Tuple[DialectCode, ...]]:
+        return None
 
 
 class AuroraMysqlDialect(MysqlDatabaseDialect, TopologyAwareDatabaseDialect, BlueGreenDialect):
@@ -861,11 +894,13 @@ class DatabaseDialectManager(DatabaseDialectProvider):
         DialectCode.AURORA_MYSQL: AuroraMysqlDialect(),
         DialectCode.GLOBAL_AURORA_MYSQL: GlobalAuroraMysqlDialect(),
         DialectCode.MULTI_AZ_CLUSTER_MYSQL: MultiAzClusterMysqlDialect(),
+        DialectCode.AURORA_DB_CLUSTER_GROUP_MYSQL: AuroraDbClusterGroupMysqlDialect(),
         DialectCode.PG: PgDatabaseDialect(),
         DialectCode.RDS_PG: RdsPgDialect(),
         DialectCode.AURORA_PG: AuroraPgDialect(),
         DialectCode.GLOBAL_AURORA_PG: GlobalAuroraPgDialect(),
         DialectCode.MULTI_AZ_CLUSTER_PG: MultiAzClusterPgDialect(),
+        DialectCode.AURORA_DB_CLUSTER_GROUP_PG: AuroraDbClusterGroupPgDialect(),
         DialectCode.UNKNOWN: UnknownDatabaseDialect()
     }
 
@@ -945,6 +980,15 @@ class DatabaseDialectManager(DatabaseDialectProvider):
                 self._dialect_code = DialectCode.GLOBAL_AURORA_MYSQL
                 self._dialect = DatabaseDialectManager._known_dialects_by_code[DialectCode.GLOBAL_AURORA_MYSQL]
                 return self._dialect
+            if rds_type in (RdsUrlType.RDS_CLUSTER_GROUP_WRITER, RdsUrlType.RDS_CLUSTER_GROUP_READER):
+                # The routing layer forwards statements to a member cluster, so
+                # asking the server would describe that member, not the router.
+                self._can_update = False
+                self._confirmed = True
+                self._dialect_code = DialectCode.AURORA_DB_CLUSTER_GROUP_MYSQL
+                self._dialect = DatabaseDialectManager._known_dialects_by_code[DialectCode.AURORA_DB_CLUSTER_GROUP_MYSQL]
+                self._log_current_dialect()
+                return self._dialect
             if rds_type.is_rds_cluster:
                 self._can_update = True
                 self._dialect_code = DialectCode.AURORA_MYSQL
@@ -975,6 +1019,15 @@ class DatabaseDialectManager(DatabaseDialectProvider):
                 self._confirmed = True
                 self._dialect_code = DialectCode.GLOBAL_AURORA_PG
                 self._dialect = DatabaseDialectManager._known_dialects_by_code[DialectCode.GLOBAL_AURORA_PG]
+                return self._dialect
+            if rds_type in (RdsUrlType.RDS_CLUSTER_GROUP_WRITER, RdsUrlType.RDS_CLUSTER_GROUP_READER):
+                # The routing layer forwards statements to a member cluster, so
+                # asking the server would describe that member, not the router.
+                self._can_update = False
+                self._confirmed = True
+                self._dialect_code = DialectCode.AURORA_DB_CLUSTER_GROUP_PG
+                self._dialect = DatabaseDialectManager._known_dialects_by_code[DialectCode.AURORA_DB_CLUSTER_GROUP_PG]
+                self._log_current_dialect()
                 return self._dialect
             if rds_type.is_rds_cluster:
                 self._can_update = True

@@ -72,3 +72,9 @@ Example IAM policy:
     ]
 }
 ```
+
+## Using IAM Authentication with Aurora DB Cluster Groups
+
+IAM database authentication is not available yet at an [Aurora DB cluster group routing endpoint](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups-connection-management.html), so connect directly to a member cluster to use this plugin. Router users sign in with a password, so use a static password or the [AWS Secrets Manager Plugin](./UsingTheAwsSecretsManagerPlugin.md) at the routing endpoint. See [IAM and API permissions](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups-iam.html).
+
+At an [Aurora data group endpoint](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-data-groups-endpoints.html) the plugin works as usual, and the wrapper parses the AWS region from the host name, so `iam_region` is not needed.
