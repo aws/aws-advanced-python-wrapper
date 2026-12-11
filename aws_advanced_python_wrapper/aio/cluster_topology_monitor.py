@@ -74,6 +74,7 @@ class AsyncClusterTopologyMonitor:
 
     HIGH_REFRESH_PERIOD_SEC: float = 30.0
     IGNORE_REQUEST_SEC: float = 10.0
+    _MIN_REFRESH_INTERVAL_SEC: float = 0.05
 
     def __init__(
             self,
@@ -124,8 +125,8 @@ class AsyncClusterTopologyMonitor:
         self._connection_getter = connection_getter
         self._connection_factory = connection_factory
         self._owned_conn: Optional[Any] = None
-        self._interval_sec = max(0.005, float(refresh_interval_sec))
-        self._high_refresh_rate_sec = max(0.005, float(high_refresh_rate_sec))
+        self._interval_sec = max(self._MIN_REFRESH_INTERVAL_SEC, float(refresh_interval_sec))
+        self._high_refresh_rate_sec = max(self._MIN_REFRESH_INTERVAL_SEC, float(high_refresh_rate_sec))
         self._probe_host = probe_host
 
         self._task: Optional[asyncio.Task[None]] = None
