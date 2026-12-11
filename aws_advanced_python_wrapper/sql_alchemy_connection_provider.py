@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import (TYPE_CHECKING, Any, Callable, ClassVar, Dict, Optional,
                     Tuple)
 
@@ -31,6 +32,7 @@ from aws_advanced_python_wrapper.host_selector import (
     HighestWeightHostSelector, HostSelector, RandomHostSelector,
     RoundRobinHostSelector, WeightedRandomHostSelector)
 from aws_advanced_python_wrapper.plugin import CanReleaseResources
+from aws_advanced_python_wrapper.utils import services_container
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.pool_key import PoolKey
@@ -219,3 +221,13 @@ class SqlAlchemyPooledConnectionProvider(ConnectionProvider, CanReleaseResources
                 # Swallow exception, connections may already be dead
                 pass
         SqlAlchemyPooledConnectionProvider._database_pools.clear()
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        # The pooled connections share their sockets with the parent, so they are neither handed out nor disposed.
+        services_container.keep_after_fork(cls._database_pools)
+        cls._database_pools = cls._database_pools.empty_copy()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=SqlAlchemyPooledConnectionProvider._reset_after_fork)

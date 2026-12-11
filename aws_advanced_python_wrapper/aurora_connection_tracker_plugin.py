@@ -386,6 +386,15 @@ class AuroraConnectionTrackerPlugin(Plugin):
             if HostEvent.CONVERTED_TO_WRITER in host_changes:
                 self._need_update_current_writer = True
 
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        # A parent thread may have held the lock when the process forked.
+        cls._refresh_lock = threading.Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=AuroraConnectionTrackerPlugin._reset_after_fork)
+
 
 class AuroraConnectionTrackerPluginFactory(PluginFactory):
     @staticmethod

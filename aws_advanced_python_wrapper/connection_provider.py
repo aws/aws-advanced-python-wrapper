@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import os
 from types import MappingProxyType
 from typing import (TYPE_CHECKING, Any, Callable, ClassVar, Dict, Mapping,
                     Optional, Protocol, Tuple, runtime_checkable)
@@ -277,3 +278,12 @@ class ConnectionProviderManager:
             with ConnectionProviderManager._lock:
                 if isinstance(ConnectionProviderManager._conn_provider, CanReleaseResources):
                     ConnectionProviderManager._conn_provider.release_resources()
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        # A parent thread may have held the lock when the process forked.
+        cls._lock = Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=ConnectionProviderManager._reset_after_fork)

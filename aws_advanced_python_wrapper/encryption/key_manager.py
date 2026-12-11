@@ -105,6 +105,16 @@ _FILTER_LOCK = threading.Lock()
 _filters_installed = False
 
 
+def _reset_after_fork() -> None:
+    # A parent thread may have held the lock when the process forked.
+    global _FILTER_LOCK
+    _FILTER_LOCK = threading.Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_reset_after_fork)
+
+
 def _install_botocore_filters() -> None:
     global _filters_installed
     with _FILTER_LOCK:

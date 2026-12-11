@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import functools
+import os
 import threading
 from concurrent.futures import Future
 from concurrent.futures import TimeoutError as FuturesTimeoutError
@@ -41,6 +42,16 @@ if TYPE_CHECKING:
 # abandoned connections are garbage-collected.
 _abandoned_connections: WeakSet = WeakSet()
 _abandoned_connections_lock = threading.Lock()
+
+
+def _reset_after_fork() -> None:
+    # A parent thread may have held the lock when the process forked.
+    global _abandoned_connections_lock
+    _abandoned_connections_lock = threading.Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_reset_after_fork)
 
 
 def mark_connection_abandoned(conn: Connection) -> None:

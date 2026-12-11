@@ -16,6 +16,7 @@ import json
 import os
 import threading
 import warnings
+from threading import RLock
 from time import perf_counter_ns
 from unittest.mock import MagicMock
 from weakref import WeakSet
@@ -23,12 +24,18 @@ from weakref import WeakSet
 import pytest
 
 from aws_advanced_python_wrapper.aio import cleanup as aio_cleanup
-from aws_advanced_python_wrapper.aurora_connection_tracker_plugin import \
-    OpenedConnectionTracker
+from aws_advanced_python_wrapper.aurora_connection_tracker_plugin import (
+    AuroraConnectionTrackerPlugin, OpenedConnectionTracker)
 from aws_advanced_python_wrapper.aws_credentials_manager import \
     AwsCredentialsManager
 from aws_advanced_python_wrapper.blue_green_plugin import BlueGreenPlugin
-from aws_advanced_python_wrapper.utils import services_container
+from aws_advanced_python_wrapper.connection_provider import \
+    ConnectionProviderManager
+from aws_advanced_python_wrapper.encryption import key_manager
+from aws_advanced_python_wrapper.fastest_response_strategy_plugin import \
+    HostResponseTimeService
+from aws_advanced_python_wrapper.limitless_plugin import LimitlessRouterService
+from aws_advanced_python_wrapper.utils import decorators, services_container
 
 
 class _FakeMonitor:
@@ -112,3 +119,41 @@ def test_forked_child_drops_parent_wrapper_state(parent_state):
     assert state["shutdown_hooks"] == 0
     assert "MonitorService-Cleanup" in state["thread_names"]
     assert "BatchingEventPublisher" in state["thread_names"]
+
+
+def _hold_in_another_thread(lock):
+    acquired = threading.Event()
+    release = threading.Event()
+
+    def hold():
+        with lock:
+            acquired.set()
+            release.wait()
+
+    holder = threading.Thread(target=hold, name="ParentLockHolder")
+    holder.start()
+    acquired.wait()
+    return release, holder
+
+
+@pytest.mark.parametrize("reset_after_fork, get_lock", [
+    (lambda: AuroraConnectionTrackerPlugin._reset_after_fork(), lambda: AuroraConnectionTrackerPlugin._refresh_lock),
+    (lambda: LimitlessRouterService._reset_after_fork(),
+     lambda: LimitlessRouterService._force_get_limitless_routers_lock_map.compute_if_absent("cluster-1", lambda _: RLock())),
+    (lambda: decorators._reset_after_fork(), lambda: decorators._abandoned_connections_lock),
+    (lambda: ConnectionProviderManager._reset_after_fork(), lambda: ConnectionProviderManager._lock),
+    (lambda: HostResponseTimeService._reset_after_fork(), lambda: HostResponseTimeService._lock),
+    (lambda: key_manager._reset_after_fork(), lambda: key_manager._FILTER_LOCK),
+], ids=["tracker_refresh_lock", "limitless_router_lock", "abandoned_connections_lock", "connection_provider_lock",
+        "response_time_service_lock", "kms_filter_lock"])
+def test_reset_after_fork_replaces_lock_held_by_parent_thread(reset_after_fork, get_lock):
+    release, holder = _hold_in_another_thread(get_lock())
+    try:
+        reset_after_fork()
+
+        lock = get_lock()
+        assert lock.acquire(timeout=1) is True
+        lock.release()
+    finally:
+        release.set()
+        holder.join()

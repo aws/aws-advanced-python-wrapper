@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from copy import copy
 from dataclasses import dataclass
@@ -366,3 +367,12 @@ class HostResponseTimeService:
                         HostResponseTimeMonitor,
                         host.url,
                         _create_monitor)
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        # A parent thread may have held the lock when the process forked.
+        cls._lock = Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=HostResponseTimeService._reset_after_fork)
