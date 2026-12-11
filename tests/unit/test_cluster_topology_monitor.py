@@ -415,6 +415,19 @@ def test_delay_waits_with_zero_refresh_rate(cluster_monitor):
     assert time.monotonic() - start >= 0.04
 
 
+def test_delay_returns_after_one_step_when_woken_before_it_waits(cluster_monitor):
+    cluster_monitor._refresh_rate_nano = 30_000_000_000
+    cluster_monitor._high_refresh_rate_nano = 30_000_000_000
+    cluster_monitor._stop.clear()
+    cluster_monitor.wake_up_monitoring_loop()
+
+    start = time.monotonic()
+    cluster_monitor._delay(False)
+    elapsed = time.monotonic() - start
+
+    assert 0.04 <= elapsed < 1
+
+
 @pytest.mark.parametrize("wake_up", [
     lambda monitor: monitor.force_refresh(False, 0),
     lambda monitor: monitor.wake_up_monitoring_loop(),
