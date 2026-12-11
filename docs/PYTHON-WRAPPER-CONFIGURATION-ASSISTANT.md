@@ -3047,7 +3047,9 @@ Several wrapper components open their own connections. Each one reads a
 prefix: a key written as `<prefix><name>` sets `<name>` for that
 component's connections only, and overrides the unprefixed value. Any
 property can be overridden this way, including `user`, `password` and
-`database`, not only timeouts.
+`database`, not only timeouts. The one exception is `autocommit`: the async
+topology monitor always opens its connections with autocommit on, so
+`topology-monitoring-autocommit` has no effect there.
 
 | Prefix | Used by | Default when unset | Removed before the driver call? |
 |---|---|---|---|
