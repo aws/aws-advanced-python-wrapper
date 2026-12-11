@@ -750,7 +750,7 @@ class ClusterTopologyMonitorImpl(ClusterTopologyMonitor):
         # topology fetch leaves the request set, and returning at once reconnects in a tight loop.
         with self._wake_up_condition:
             while True:
-                self._wake_up_condition.wait(ClusterTopologyMonitorImpl._DELAY_STEP_SEC)
+                self._wake_up_condition.wait(self._DELAY_STEP_SEC)
                 if self._request_to_update_topology.is_set() or time.time() >= end_time or self._stop.is_set():
                     return
 

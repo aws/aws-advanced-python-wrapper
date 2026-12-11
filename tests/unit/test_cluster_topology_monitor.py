@@ -423,14 +423,21 @@ def test_delay_waits_with_zero_refresh_rate(cluster_monitor):
 def test_delay_with_pending_update_request_returns_on_wake_up(cluster_monitor, wake_up):
     cluster_monitor._stop.clear()
     cluster_monitor._request_to_update_topology.set()
-    waker = threading.Timer(0.2, wake_up, args=(cluster_monitor,))
+    condition = cluster_monitor._wake_up_condition
+    wait = condition.wait
+    waker = threading.Thread(target=wake_up, args=(cluster_monitor,))
 
-    with patch.object(ClusterTopologyMonitorImpl, "_DELAY_STEP_SEC", 10):
+    def start_waker_and_wait(timeout):
+        # The waker blocks on the condition until wait() releases it, so its notify cannot be lost.
         waker.start()
+        return wait(timeout)
+
+    with patch.object(ClusterTopologyMonitorImpl, "_DELAY_STEP_SEC", 10), \
+            patch.object(condition, "wait", start_waker_and_wait):
         start = time.monotonic()
         cluster_monitor._delay(True)
         elapsed = time.monotonic() - start
-    waker.join()
 
-    assert elapsed >= 0.1
+    assert waker.ident is not None
+    waker.join()
     assert elapsed < 5

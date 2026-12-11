@@ -125,8 +125,8 @@ class AsyncClusterTopologyMonitor:
         self._connection_getter = connection_getter
         self._connection_factory = connection_factory
         self._owned_conn: Optional[Any] = None
-        self._interval_sec = max(AsyncClusterTopologyMonitor._MIN_REFRESH_INTERVAL_SEC, float(refresh_interval_sec))
-        self._high_refresh_rate_sec = max(AsyncClusterTopologyMonitor._MIN_REFRESH_INTERVAL_SEC, float(high_refresh_rate_sec))
+        self._interval_sec = max(self._MIN_REFRESH_INTERVAL_SEC, float(refresh_interval_sec))
+        self._high_refresh_rate_sec = max(self._MIN_REFRESH_INTERVAL_SEC, float(high_refresh_rate_sec))
         self._probe_host = probe_host
 
         self._task: Optional[asyncio.Task[None]] = None
