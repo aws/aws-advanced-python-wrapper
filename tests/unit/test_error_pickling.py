@@ -23,19 +23,16 @@ from psycopg.pq import DiagnosticField
 import aws_advanced_python_wrapper
 from aws_advanced_python_wrapper import errors
 
-PACKAGE_ROOT_ERRORS = [
-    cls for _, cls in inspect.getmembers(errors, inspect.isclass)
-    if issubclass(cls, Exception) and cls.__module__ == "aws_advanced_python_wrapper"
-]
+ERRORS = [cls for _, cls in inspect.getmembers(errors, inspect.isclass) if issubclass(cls, Exception)]
 
 
-@pytest.mark.parametrize("error_class", PACKAGE_ROOT_ERRORS)
+@pytest.mark.parametrize("error_class", ERRORS)
 def test_error_is_exported_from_package_root(error_class):
     assert getattr(aws_advanced_python_wrapper, error_class.__name__) is error_class
     assert error_class.__name__ in aws_advanced_python_wrapper.__all__
 
 
-@pytest.mark.parametrize("error_class", PACKAGE_ROOT_ERRORS)
+@pytest.mark.parametrize("error_class", ERRORS)
 def test_error_round_trips_through_pickle(error_class):
     restored = pickle.loads(pickle.dumps(error_class("message")))
 

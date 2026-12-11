@@ -564,10 +564,10 @@ class AsyncOktaAuthPlugin(AsyncFederatedAuthPlugin):
 
             # Step 2: exchange the session token for a SAML assertion.
             sso_path = self._OKTA_APP_SAML_PATH_TEMPLATE.format(app_id=str(app_id))
-            sso_url = f"{org_base}{sso_path}?onetimetoken={session_token}"
+            sso_url = f"{org_base}{sso_path}"
             SamlUtils.validate_url(sso_url)
             logger.debug("OktaCredentialsProviderFactory.SamlAssertionUrl", sso_url)
-            async with session.get(sso_url, ssl=ssl_ctx) as resp:
+            async with session.get(f"{sso_url}?onetimetoken={session_token}", ssl=ssl_ctx) as resp:
                 status, reason = resp.status, resp.reason
                 body = await resp.text()
             self._validate_response_status(status, reason, body)

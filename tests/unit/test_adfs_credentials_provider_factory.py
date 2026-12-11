@@ -79,11 +79,9 @@ def test_get_saml_assertion_connection_error_omits_password(mocker, mock_plugin_
     WrapperProperties.IDP_ENDPOINT.set(properties, "ec2amaz-ab3cdef.example.com")
     WrapperProperties.IDP_USERNAME.set(properties, USERNAME)
     WrapperProperties.IDP_PASSWORD.set(properties, PASSWORD)
-    with open("./tests/unit/resources/federated_auth/adfs-sign-in-page.html", 'r') as file:
-        sign_in_page_body = file.read()
     mock_get = mocker.patch("requests.get")
     mock_get.return_value.status_code = 200
-    mock_get.return_value.text = sign_in_page_body
+    mock_get.return_value.text = ""
     request = requests.Request("POST", "https://ec2amaz-ab3cdef.example.com", data={"Password": PASSWORD}).prepare()
     mocker.patch("requests.post", side_effect=requests.ConnectionError("Connection refused", request=request))
     factory = AdfsCredentialsProviderFactory(mock_plugin_service, properties)

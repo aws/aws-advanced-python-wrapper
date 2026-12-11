@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import pickle
+import traceback
 from datetime import datetime, timedelta
 
 import pytest
@@ -315,3 +316,4 @@ def test_saml_request_error_omits_session_token(caplog, mocker, mock_plugin_serv
     assert _SESSION_TOKEN not in str(e_info.value)
     assert _SESSION_TOKEN.encode() not in pickle.dumps(e_info.value)
     assert _SESSION_TOKEN not in caplog.text
+    assert _SESSION_TOKEN not in "".join(traceback.format_exception(e_info.value))

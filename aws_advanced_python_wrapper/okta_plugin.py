@@ -245,7 +245,7 @@ class OktaCredentialsProviderFactory(SamlCredentialsProviderFactory):
             error_message = "OktaAuthPlugin.UnhandledException"
             # The request error's text includes the SAML URL with the one-time token.
             logger.debug(error_message, type(e).__name__)
-            raise AwsWrapperError(Messages.get_formatted(error_message, type(e).__name__)) from e
+            raise AwsWrapperError(Messages.get_formatted(error_message, type(e).__name__)) from None
 
 
 class OktaAuthPluginFactory(PluginFactory):
