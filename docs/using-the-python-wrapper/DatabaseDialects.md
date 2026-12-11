@@ -30,19 +30,23 @@ Dialect codes specify what kind of database any connections will be made to.
 |------------------------------|------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
 | `AURORA_MYSQL`               | `aurora-mysql`               | Aurora MySQL                                                                                                                                       |
 | `GLOBAL_AURORA_MYSQL`        | `global-aurora-mysql`        | [Aurora Global Database MySQL](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-getting-started.html)           |
-| `RDS_MULTI_AZ_MYSQL_CLUSTER` | `rds-multi-az-mysql-cluster` | [Amazon RDS MySQL Multi-AZ DB Cluster Deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html)      |
+| `MULTI_AZ_CLUSTER_MYSQL`     | `multi-az-mysql`             | [Amazon RDS MySQL Multi-AZ DB Cluster Deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html)      |
 | `RDS_MYSQL`                  | `rds-mysql`                  | Amazon RDS MySQL                                                                                                                                   |
 | `MYSQL`                      | `mysql`                      | MySQL                                                                                                                                              |
 | `AURORA_DB_CLUSTER_GROUP_MYSQL` | `aurora-db-cluster-group-mysql` | [Aurora MySQL DB cluster group routing endpoint](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups-connection-management.html) |
 | `AURORA_PG`                  | `aurora-pg`                  | Aurora PostgreSQL                                                                                                                                  |
 | `GLOBAL_AURORA_PG`           | `global-aurora-pg`           | [Aurora Global Database PostgreSQL](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-getting-started.html)      |
-| `RDS_MULTI_AZ_PG_CLUSTER`    | `rds-multi-az-pg-cluster`    | [Amazon RDS PostgreSQL Multi-AZ DB Cluster Deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html) |
+| `MULTI_AZ_CLUSTER_PG`        | `multi-az-pg`                | [Amazon RDS PostgreSQL Multi-AZ DB Cluster Deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html) |
 | `RDS_PG`                     | `rds-pg`                     | Amazon RDS PostgreSQL                                                                                                                              |
 | `PG`                         | `pg`                         | PostgreSQL                                                                                                                                         |
 | `AURORA_DB_CLUSTER_GROUP_PG` | `aurora-db-cluster-group-pg` | [Aurora PostgreSQL DB cluster group routing endpoint](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/databaseclustergroups-connection-management.html) |
-| `MARIADB`                    | `mariadb`                    | MariaDB                                                                                                                                            |
 | `CUSTOM`                     | `custom`                     | See [custom dialects](#custom-dialects). This code is not required when using custom dialects.                                                     |
 | `UNKNOWN`                    | `unknown`                    | Unknown. Although this code is available, do not use it as it will result in errors.                                                               |
+
+The wrapper has no MariaDB dialect. A MariaDB server reached through `mysql-connector-python` or `aiomysql` uses the `mysql` dialect.
+
+> [!NOTE]
+> The code names above are the values this wrapper accepts. Other AWS Advanced Wrappers spell some of them differently, so a `multi-az-pg` here is `rds-multi-az-pg-cluster` in the JDBC wrapper. Read the dialect list for the wrapper you are configuring.
 
 ## Custom Dialects
 

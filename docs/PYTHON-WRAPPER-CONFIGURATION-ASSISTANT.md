@@ -3166,11 +3166,17 @@ Valid codes in 3.2.0 (the `DialectCode` enum in
 | `custom` | Set by the wrapper when a custom dialect is registered. Do not set it yourself. |
 | `unknown` | Do not use; it leads to errors. |
 
-**The dialect docs page lists three codes that do not exist in 3.2.0:**
-`rds-multi-az-mysql-cluster`, `rds-multi-az-pg-cluster` and `mariadb`.
-Setting any of them raises `DialectCode.InvalidStringValue`. For Multi-AZ
-DB clusters use `multi-az-mysql` or `multi-az-pg`. The 3.2.0 code does
-not include a MariaDB dialect.
+Any other value raises `DialectCode.InvalidStringValue`. Two mistakes are
+common, both from reading another wrapper's documentation:
+
+- `rds-multi-az-mysql-cluster` and `rds-multi-az-pg-cluster` are the JDBC
+  wrapper's spelling. Here the codes are `multi-az-mysql` and
+  `multi-az-pg`. The wrappers disagree on this name: the Go wrapper matches
+  JDBC, the Ruby wrapper uses `multi-az-mysql-cluster`, and the Node.js
+  wrapper accepts more than one form.
+- `mariadb` is a JDBC dialect code with no counterpart here. There is no
+  MariaDB dialect in this wrapper, and a MariaDB server reached through
+  `mysql-connector-python` or `aiomysql` uses the `mysql` dialect.
 
 ### 8.2 How the wrapper detects the dialect
 
@@ -3737,7 +3743,7 @@ Further points:
   Aurora.
 - The dialect is detected after connecting as `multi-az-mysql` or
   `multi-az-pg`. If setting it explicitly, use those codes, not the
-  `rds-multi-az-*-cluster` codes from the dialect docs page (§8.1).
+  JDBC wrapper's `rds-multi-az-*-cluster` codes (§8.1).
 - **MySQL:** non-admin users need
   `GRANT SELECT ON mysql.rds_topology TO '<user>'@'%';`
 - **PostgreSQL:** the topology needs RDS PostgreSQL 13.12, 14.9, 15.4 or
@@ -3767,7 +3773,8 @@ Further points:
   explicitly**: `plugins=""` to load only the internal default plugin, or
   only the plugins needed, such as `iam` or `aws_secrets_manager`.
 - Dialects: `rds-pg` or `rds-mysql` for RDS instances, `pg` or `mysql` for
-  community servers. The 3.2.0 code does not include a MariaDB dialect.
+  community servers, including MariaDB, which has no dialect of its own
+  (§8.1).
 - To split reads between two endpoints (for example a primary and a read
   replica), use `srw` with `srw_write_endpoint` and `srw_read_endpoint`.
   For endpoints that are not RDS, set `srw_verify_new_connections=False`.

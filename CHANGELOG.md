@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 * The `aurora-db-cluster-group-mysql` and `aurora-db-cluster-group-pg` dialects. An Aurora DB cluster group routing endpoint now resolves to one of them from its host name alone. The wrapper no longer queries a router that would answer for one of its member clusters. See [Database Dialects](./docs/using-the-python-wrapper/DatabaseDialects.md#aurora-db-cluster-group-routing-endpoints).
 * Recognition of Aurora data group endpoints, so the wrapper selects an RDS dialect for them and the `iam`, `okta` and `federated_auth` plugins read the AWS region from the host name. See [Endpoint incompatibilities](./docs/using-the-python-wrapper/PluginChainCompatibility.md#endpoint-incompatibilities) for the plugins that neither endpoint supports.
 
+### :bug: Fixed
+* [Database Dialects](./docs/using-the-python-wrapper/DatabaseDialects.md#list-of-available-dialect-codes) listed three `wrapper_dialect` codes that this wrapper does not accept, carried over from the JDBC wrapper's page. `rds-multi-az-mysql-cluster` and `rds-multi-az-pg-cluster` are now written as `multi-az-mysql` and `multi-az-pg`, and the `mariadb` row is removed, so a code taken from that table no longer raises `DialectCode.InvalidStringValue`.
+
 ## [3.2.0] - 2026-12-03
 
 > [!WARNING]
