@@ -454,3 +454,41 @@ def test_delay_with_pending_update_request_returns_on_wake_up(cluster_monitor, w
     assert waker.ident is not None
     waker.join()
     assert elapsed < 5
+
+
+class _ContendedConditionSignal(threading.Condition):
+    def __init__(self, contended: threading.Event):
+        super().__init__()
+        self._contended = contended
+
+    def __enter__(self):
+        if not self.acquire(blocking=False):
+            self._contended.set()
+            self.acquire()
+        return True
+
+
+def test_update_topology_cache_keeps_request_made_while_storing(cluster_monitor):
+    hosts = (HostInfo("new-writer.com", 5432, HostRole.WRITER),)
+    request_made_or_blocked = threading.Event()
+    cluster_monitor._wake_up_condition = _ContendedConditionSignal(request_made_or_blocked)
+    storage = MagicMock()
+    storage.get.return_value = hosts
+
+    def request_update():
+        cluster_monitor.force_refresh(False, 0)
+        request_made_or_blocked.set()
+
+    waiter = threading.Thread(target=request_update, name="waiter")
+
+    def put(item_type, key, value):
+        waiter.start()
+        request_made_or_blocked.wait(0.5)
+
+    storage.put.side_effect = put
+    with patch('aws_advanced_python_wrapper.cluster_topology_monitor.services_container.get_storage_service',
+               return_value=storage):
+        cluster_monitor._update_topology_cache(hosts)
+        waiter.join()
+
+    assert cluster_monitor._request_to_update_topology.is_set() is True

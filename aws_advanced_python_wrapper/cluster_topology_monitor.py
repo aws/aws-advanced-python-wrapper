@@ -788,10 +788,12 @@ class ClusterTopologyMonitorImpl(ClusterTopologyMonitor):
         return self._instance_template
 
     def _update_topology_cache(self, hosts: Topology) -> None:
-        services_container.get_storage_service().put(Topology, self._cluster_id, hosts)
-        # Notify waiting threads
-        self._request_to_update_topology.clear()
-        self._topology_updated.set()
+        # A waiter can read these hosts and request an update before the clear; the lock keeps that request.
+        with self._wake_up_condition:
+            services_container.get_storage_service().put(Topology, self._cluster_id, hosts)
+            # Notify waiting threads
+            self._request_to_update_topology.clear()
+            self._topology_updated.set()
 
 
 class HostMonitor:
