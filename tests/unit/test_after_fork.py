@@ -153,20 +153,24 @@ def _hold_in_another_thread(lock):
 
 
 @pytest.mark.parametrize("reset_after_fork, get_lock", [
-    (lambda: AuroraConnectionTrackerPlugin._reset_after_fork(), lambda: AuroraConnectionTrackerPlugin._refresh_lock),
-    (lambda: LimitlessRouterService._reset_after_fork(),
-     lambda: LimitlessRouterService._force_get_limitless_routers_lock_map.compute_if_absent("cluster-1", lambda _: RLock())),
-    (lambda: decorators._reset_after_fork(), lambda: decorators._abandoned_connections_lock),
-    (lambda: ConnectionProviderManager._reset_after_fork(), lambda: ConnectionProviderManager._lock),
-    (lambda: HostResponseTimeService._reset_after_fork(), lambda: HostResponseTimeService._lock),
-    (lambda: key_manager._reset_after_fork(), lambda: key_manager._FILTER_LOCK),
-    (lambda: DatabaseDialectManager._reset_after_fork(), lambda: DatabaseDialectManager._known_endpoint_dialects._lock),
-    (lambda: PluginServiceImpl._reset_after_fork(), lambda: PluginServiceImpl._host_availability_expiring_cache._lock),
-    (lambda: RoundRobinHostSelector._reset_after_fork(), lambda: RoundRobinHostSelector._round_robin_cache._lock),
-    (lambda: CustomEndpointMonitor._reset_after_fork(), lambda: CustomEndpointMonitor._custom_endpoint_info_cache._lock),
-], ids=["tracker_refresh_lock", "limitless_router_lock", "abandoned_connections_lock", "connection_provider_lock",
-        "response_time_service_lock", "kms_filter_lock", "known_endpoint_dialects_lock", "host_availability_lock",
-        "round_robin_lock", "custom_endpoint_info_lock"])
+    pytest.param(AuroraConnectionTrackerPlugin._reset_after_fork, lambda: AuroraConnectionTrackerPlugin._refresh_lock,
+                 id="tracker_refresh_lock"),
+    pytest.param(LimitlessRouterService._reset_after_fork,
+                 lambda: LimitlessRouterService._force_get_limitless_routers_lock_map.compute_if_absent("cluster-1", lambda _: RLock()),
+                 id="limitless_router_lock"),
+    pytest.param(decorators._reset_after_fork, lambda: decorators._abandoned_connections_lock, id="abandoned_connections_lock"),
+    pytest.param(ConnectionProviderManager._reset_after_fork, lambda: ConnectionProviderManager._lock, id="connection_provider_lock"),
+    pytest.param(HostResponseTimeService._reset_after_fork, lambda: HostResponseTimeService._lock, id="response_time_service_lock"),
+    pytest.param(key_manager._reset_after_fork, lambda: key_manager._FILTER_LOCK, id="kms_filter_lock"),
+    pytest.param(DatabaseDialectManager._reset_after_fork, lambda: DatabaseDialectManager._known_endpoint_dialects._lock,
+                 id="known_endpoint_dialects_lock"),
+    pytest.param(PluginServiceImpl._reset_after_fork, lambda: PluginServiceImpl._host_availability_expiring_cache._lock,
+                 id="host_availability_lock"),
+    pytest.param(RoundRobinHostSelector._reset_after_fork, lambda: RoundRobinHostSelector._round_robin_cache._lock,
+                 id="round_robin_lock"),
+    pytest.param(CustomEndpointMonitor._reset_after_fork, lambda: CustomEndpointMonitor._custom_endpoint_info_cache._lock,
+                 id="custom_endpoint_info_lock"),
+])
 def test_reset_after_fork_replaces_lock_held_by_parent_thread(reset_after_fork, get_lock):
     release, holder = _hold_in_another_thread(get_lock())
     try:
@@ -207,10 +211,10 @@ def test_forked_child_replaces_shared_locks_and_pools():
 
 
 @pytest.mark.parametrize("reset_after_fork, get_inherited", [
-    (lambda: SqlAlchemyPooledConnectionProvider._reset_after_fork(),
-     lambda: SqlAlchemyPooledConnectionProvider._database_pools),
-    (lambda: BlueGreenPlugin._reset_after_fork(), lambda: BlueGreenPlugin._status_providers),
-], ids=["database_pools", "blue_green_status_providers"])
+    pytest.param(SqlAlchemyPooledConnectionProvider._reset_after_fork, lambda: SqlAlchemyPooledConnectionProvider._database_pools,
+                 id="database_pools"),
+    pytest.param(BlueGreenPlugin._reset_after_fork, lambda: BlueGreenPlugin._status_providers, id="blue_green_status_providers"),
+])
 def test_reset_after_fork_keeps_inherited_objects_alive(reset_after_fork, get_inherited):
     inherited = ref(get_inherited())
     try:

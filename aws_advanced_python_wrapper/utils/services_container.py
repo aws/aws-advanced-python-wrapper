@@ -31,7 +31,7 @@ from aws_advanced_python_wrapper.utils.storage.storage_service import \
 
 logger = Logger(__name__)
 
-# mysql-connector's socket __del__ shuts down the socket the child shares with the parent, which ends the parent's session.
+# Collecting an inherited mysql-connector connection in the child ends the parent's server session.
 _kept_after_fork: List[object] = []
 
 
