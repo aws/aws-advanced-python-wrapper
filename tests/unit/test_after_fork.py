@@ -12,14 +12,16 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
+import gc
 import json
 import os
 import threading
 import warnings
 from threading import RLock
 from time import perf_counter_ns
+from typing import Callable
 from unittest.mock import MagicMock
-from weakref import WeakSet
+from weakref import WeakSet, ref
 
 import pytest
 
@@ -35,6 +37,8 @@ from aws_advanced_python_wrapper.encryption import key_manager
 from aws_advanced_python_wrapper.fastest_response_strategy_plugin import \
     HostResponseTimeService
 from aws_advanced_python_wrapper.limitless_plugin import LimitlessRouterService
+from aws_advanced_python_wrapper.sql_alchemy_connection_provider import \
+    SqlAlchemyPooledConnectionProvider
 from aws_advanced_python_wrapper.utils import decorators, services_container
 
 
@@ -91,17 +95,16 @@ def _child_state() -> dict:
     return state
 
 
-@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
-def test_forked_child_drops_parent_wrapper_state(parent_state):
+def _run_in_forked_child(get_state: Callable[[], dict]) -> dict:
     read_fd, write_fd = os.pipe()
     with warnings.catch_warnings():
-        # Python 3.12+ warns when a process with threads forks, which is the case this test covers.
+        # Python 3.12+ warns when a process with threads forks, which is the case these tests cover.
         warnings.filterwarnings("ignore", message="This process .* is multi-threaded", category=DeprecationWarning)
         pid = os.fork()
     if pid == 0:
         try:
             os.close(read_fd)
-            os.write(write_fd, json.dumps(_child_state()).encode())
+            os.write(write_fd, json.dumps(get_state()).encode())
         except BaseException:
             os._exit(1)
         os._exit(0)
@@ -111,7 +114,13 @@ def test_forked_child_drops_parent_wrapper_state(parent_state):
         output = reader.read()
     _, status = os.waitpid(pid, 0)
     assert os.waitstatus_to_exitcode(status) == 0
-    state = json.loads(output)
+    return json.loads(output)
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+def test_forked_child_drops_parent_wrapper_state(parent_state):
+    state = _run_in_forked_child(_child_state)
+
     assert state["monitor_created_in_child"] is True
     assert state["status_providers"] == 0
     assert state["tracked_hosts"] == 0
@@ -157,3 +166,41 @@ def test_reset_after_fork_replaces_lock_held_by_parent_thread(reset_after_fork, 
     finally:
         release.set()
         holder.join()
+
+
+def _shared_locks_and_pools() -> dict:
+    return {
+        "tracker_refresh_lock": AuroraConnectionTrackerPlugin._refresh_lock,
+        "limitless_router_locks": LimitlessRouterService._force_get_limitless_routers_lock_map,
+        "abandoned_connections_lock": decorators._abandoned_connections_lock,
+        "connection_provider_lock": ConnectionProviderManager._lock,
+        "response_time_service_lock": HostResponseTimeService._lock,
+        "kms_filter_lock": key_manager._FILTER_LOCK,
+        "database_pools": SqlAlchemyPooledConnectionProvider._database_pools,
+    }
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+def test_forked_child_replaces_shared_locks_and_pools():
+    inherited = _shared_locks_and_pools()
+
+    replaced = _run_in_forked_child(
+        lambda: {name: value is not inherited[name] for name, value in _shared_locks_and_pools().items()})
+
+    assert replaced == {name: True for name in inherited}
+
+
+@pytest.mark.parametrize("reset_after_fork, get_inherited", [
+    (lambda: SqlAlchemyPooledConnectionProvider._reset_after_fork(),
+     lambda: SqlAlchemyPooledConnectionProvider._database_pools),
+    (lambda: BlueGreenPlugin._reset_after_fork(), lambda: BlueGreenPlugin._status_providers),
+], ids=["database_pools", "blue_green_status_providers"])
+def test_reset_after_fork_keeps_inherited_objects_alive(reset_after_fork, get_inherited):
+    inherited = ref(get_inherited())
+    try:
+        reset_after_fork()
+        gc.collect()
+
+        assert inherited() is not None
+    finally:
+        services_container._kept_after_fork.clear()
