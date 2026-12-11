@@ -46,14 +46,18 @@ def plugin_service_mock():
     mock.force_connect.return_value = MagicMock()
     mock.is_network_exception.return_value = False
     mock.is_login_exception.return_value = False
+    mock.get_host_role.return_value = HostRole.WRITER
     return mock
 
 
 @pytest.fixture
 def topology_utils_mock():
     mock = MagicMock()
-    mock.query_for_topology.return_value = _topology()
+    # A fresh tuple per query: a refresh waits for the stored topology object to change.
+    mock.query_for_topology.side_effect = lambda *_: _topology()
     mock.get_writer_id_if_connected.return_value = "writer.com"
+    mock.initial_host_info = HostInfo("writer.com", 5432, HostRole.WRITER)
+    mock.instance_template = HostInfo("?.com", 5432)
     return mock
 
 
@@ -62,6 +66,7 @@ def monitor_properties():
     props = Properties()
     WrapperProperties.TOPOLOGY_REFRESH_MS.set(props, "1000")
     WrapperProperties.CLUSTER_TOPOLOGY_HIGH_REFRESH_RATE_MS.set(props, "100")
+    WrapperProperties.CLUSTER_ID.set(props, _CLUSTER_ID)
     return props
 
 
@@ -69,12 +74,6 @@ def _topology() -> Topology:
     return (HostInfo("writer.com", 5432, HostRole.WRITER),
             HostInfo("reader1.com", 5432, HostRole.READER),
             HostInfo("reader2.com", 5432, HostRole.READER))
-
-
-def _new_monitor(plugin_service, topology_utils, props) -> ClusterTopologyMonitorImpl:
-    return ClusterTopologyMonitorImpl(
-        plugin_service, topology_utils, _CLUSTER_ID, HostInfo("writer.com", 5432, HostRole.WRITER),
-        props, HostInfo("?.com", 5432), 1000 * 1_000_000, 100 * 1_000_000)
 
 
 @pytest.fixture
@@ -111,12 +110,6 @@ def monitor_service(mocker, event_publisher):
 
 @pytest.fixture
 def provider(plugin_service_mock, topology_utils_mock, monitor_properties, storage_service, monitor_service):
-    # A fresh tuple per query: a refresh waits for the stored topology object to change.
-    topology_utils_mock.query_for_topology.side_effect = lambda *_: _topology()
-    plugin_service_mock.get_host_role.return_value = HostRole.WRITER
-    topology_utils_mock.initial_host_info = HostInfo("writer.com", 5432, HostRole.WRITER)
-    topology_utils_mock.instance_template = HostInfo("?.com", 5432)
-    WrapperProperties.CLUSTER_ID.set(monitor_properties, _CLUSTER_ID)
     return RdsHostListProvider(plugin_service_mock, plugin_service_mock, monitor_properties, topology_utils_mock)
 
 
@@ -166,8 +159,7 @@ def test_monitoring_refresh_after_disposal_starts_new_monitor(
 
 
 def test_dispose_closes_host_monitor_connections(
-        plugin_service_mock, topology_utils_mock, monitor_properties, storage_service, monitor_service,
-        expiration_clock):
+        provider, plugin_service_mock, topology_utils_mock, monitor_service, expiration_clock):
     topology_utils_mock.get_writer_id_if_connected.return_value = None
     connections = []
     host_monitors_connected = threading.Event()
@@ -180,9 +172,8 @@ def test_dispose_closes_host_monitor_connections(
         return connection
 
     plugin_service_mock.force_connect.side_effect = connect
-    monitor = monitor_service.run_if_absent(
-        ClusterTopologyMonitorImpl, _CLUSTER_ID,
-        lambda: _new_monitor(plugin_service_mock, topology_utils_mock, monitor_properties))
+    provider.refresh(MagicMock())
+    monitor = monitor_service.get(ClusterTopologyMonitorImpl, _CLUSTER_ID)
     assert host_monitors_connected.wait(5) is True
 
     expiration_clock[0] += 16 * _MINUTE_NS
@@ -194,17 +185,17 @@ def test_dispose_closes_host_monitor_connections(
 
 
 def test_reader_failover_after_disposal_and_topology_expiry_fails_fast(
-        mocker, provider, plugin_service_mock, storage_service, monitor_service, expiration_clock):
-    provider.refresh(mocker.MagicMock())
+        provider, plugin_service_mock, storage_service, monitor_service, expiration_clock, wait_then_return):
+    provider.refresh(MagicMock())
     expiration_clock[0] += 16 * _MINUTE_NS
     monitor_service._run_cleanup()
     storage_service.clear(Topology)
     # Holds the new monitor's first connect, as a real one takes longer than
     # the zero-timeout refresh that reader failover makes.
     release_connect = threading.Event()
-    plugin_service_mock.force_connect.side_effect = lambda *args: release_connect.wait(5) and mocker.MagicMock()
+    plugin_service_mock.force_connect.side_effect = wait_then_return(release_connect, MagicMock())
     plugin_service = PluginServiceImpl(
-        mocker.MagicMock(), Properties({"host": "writer.com"}), lambda: None, mocker.MagicMock(), mocker.MagicMock())
+        MagicMock(), Properties({"host": "writer.com"}), lambda: None, MagicMock(), MagicMock())
     plugin_service._all_hosts = _topology()
     plugin_service.host_list_provider = provider
     props = Properties()
@@ -218,3 +209,4 @@ def test_reader_failover_after_disposal_and_topology_expiry_fails_fast(
     release_connect.set()
 
     assert elapsed_sec < 0.5
+    assert plugin_service.all_hosts == _topology()
