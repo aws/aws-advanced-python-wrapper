@@ -97,7 +97,7 @@ def _build_conn(
 def _make_provider(**overrides: Any) -> AsyncMultiAzHostListProvider:
     kwargs: dict = {
         "props": _props(),
-        "driver_dialect": MagicMock(),
+        "driver_dialect": MagicMock(is_in_transaction=AsyncMock(return_value=False)),
         "writer_host_query": WRITER_HOST_QUERY,
         "topology_query": TOPOLOGY_QUERY,
         "host_id_query": HOST_ID_QUERY,

@@ -46,7 +46,7 @@ def _stub_utils() -> AsyncAuroraTopologyUtils:
     """
     utils = AsyncAuroraTopologyUtils(
         Properties({"host": "cluster-xyz.us-east-1.rds.amazonaws.com", "port": "5432"}),
-        "SELECT 1", 5432)
+        MagicMock(), "SELECT 1", 5432)
     utils.query_for_topology = AsyncMock(return_value=())  # type: ignore[method-assign]
     return utils
 
@@ -70,11 +70,15 @@ class ProgrammingError(Exception):
     """Stand-in for a driver ProgrammingError (matched by class name)."""
 
 
+def _driver_dialect() -> MagicMock:
+    return MagicMock(is_in_transaction=AsyncMock(return_value=False))
+
+
 def _aurora(**pattern_kwargs: Any) -> AsyncAuroraHostListProvider:
     kwargs = {"cluster_instance_host_pattern":
               "?.cluster-xyz.us-east-1.rds.amazonaws.com"}
     kwargs.update({k: v for k, v in pattern_kwargs.items()})
-    return AsyncAuroraHostListProvider(_props(**kwargs), driver_dialect=MagicMock())
+    return AsyncAuroraHostListProvider(_props(**kwargs), driver_dialect=_driver_dialect())
 
 # ---- Helpers ------------------------------------------------------------
 
@@ -204,7 +208,7 @@ def test_topology_hosts_use_pattern_port_and_clean_host():
         conn = _build_conn([("instance-1", True), ("instance-2", False)])
         prov = AsyncAuroraHostListProvider(
             _props(cluster_instance_host_pattern="?.cluster-xyz.us-east-1.rds.amazonaws.com:8666"),
-            driver_dialect=MagicMock())
+            driver_dialect=_driver_dialect())
         topo = await prov.force_refresh(conn)
         assert len(topo) == 2
         # Every topology host carries the pattern's port, not the default 5432,
@@ -225,7 +229,7 @@ def test_aurora_provider_force_refresh_queries_and_caches():
         ])
         prov = AsyncAuroraHostListProvider(
             _props(cluster_instance_host_pattern="?.cluster-xyz.us-east-1.rds.amazonaws.com"),
-            driver_dialect=MagicMock(),
+            driver_dialect=_driver_dialect(),
         )
         topo = await prov.force_refresh(conn)
         assert len(topo) == 3
@@ -262,7 +266,7 @@ def test_aurora_provider_force_refresh_bypasses_cache():
         conn = _build_conn([("i1", True)])
         prov = AsyncAuroraHostListProvider(
             _props(),
-            driver_dialect=MagicMock(),
+            driver_dialect=_driver_dialect(),
         )
         first = await prov.force_refresh(conn)
         conn.cursor = MagicMock(return_value=_build_cursor([("i2", True)]))
@@ -438,7 +442,7 @@ def test_aurora_provider_cursor_raises_falls_back_to_cache_without_raising():
     async def _body() -> None:
         prov = AsyncAuroraHostListProvider(
             _props(cluster_instance_host_pattern="?.cluster-xyz.us-east-1.rds.amazonaws.com"),
-            driver_dialect=MagicMock(),
+            driver_dialect=_driver_dialect(),
         )
         # 1) Populate the cache from a healthy connection.
         good = _build_conn([("instance-1", True), ("instance-2", False)])
@@ -1226,6 +1230,7 @@ def test_build_probe_host_opens_via_plugin_service_force_connect():
     per_host_props = call_args.args[1]
     assert per_host_props["host"] == "instance-1"
     assert per_host_props["port"] == "5432"
+    assert per_host_props["autocommit"] is True
 
 
 def test_build_probe_host_propagates_connect_errors():
