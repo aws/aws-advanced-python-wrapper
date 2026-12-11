@@ -71,27 +71,6 @@ def wait_then_return():
     return _wait_then_return
 
 
-class _KeyPresenceSpy:
-    def __init__(self, target, key):
-        self._target = target
-        self._key = key
-        self.calls = []
-
-    def __getattr__(self, name):
-        method = getattr(self._target, name)
-
-        def record_presence(*args, **kwargs):
-            result = method(*args, **kwargs)
-            self.calls.append((name, self._key in self._target))
-            return result
-        return record_presence
-
-
-@pytest.fixture
-def key_presence_spy():
-    return _KeyPresenceSpy
-
-
 @pytest.fixture
 def timeout_dialect(mocker):
     dialect = PgDriverDialect(Properties({WrapperProperties.SOCKET_TIMEOUT_SEC.name: "0.05"}))

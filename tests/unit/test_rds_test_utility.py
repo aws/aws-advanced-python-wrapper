@@ -816,9 +816,9 @@ def cluster_hosts(mocker):
     database_info.get_cluster_read_only_endpoint.return_value = "cluster.cluster-ro-xyz.us-east-2.rds.amazonaws.com"
 
 
-@pytest.fixture
-def unresolvable_hosts(mocker):
-    mocker.patch.object(socket, "getaddrinfo", side_effect=socket.gaierror(-2, "Name or service not known"))
+@pytest.fixture(params=[-2, -3], ids=["EAI_NONAME", "EAI_AGAIN"])
+def unresolvable_hosts(mocker, request):
+    mocker.patch.object(socket, "getaddrinfo", side_effect=socket.gaierror(request.param, "Name or service not known"))
 
 
 def _pg_resolver_failure(host):
@@ -827,10 +827,17 @@ def _pg_resolver_failure(host):
     return excinfo.value
 
 
-def test_is_cluster_outage_resolver_failure_of_cluster_host_before_failover(cluster_hosts, unresolvable_hosts):
-    error = _pg_resolver_failure(_INSTANCE_HOST)
+@pytest.mark.parametrize("host, after_failover, expected", [
+    (_INSTANCE_HOST, False, True),
+    ("cluster.cluster-xyz.us-east-2.rds.amazonaws.com", False, True),
+    ("cluster.cluster-ro-xyz.us-east-2.rds.amazonaws.com", False, True),
+    (_INSTANCE_HOST, True, False),
+    (f"{_INSTANCE_HOST}.example.com", False, False),
+], ids=["instance", "cluster_endpoint", "ro_endpoint", "after_failover", "other_host"])
+def test_is_cluster_outage_pg_resolver_failure(cluster_hosts, unresolvable_hosts, host, after_failover, expected):
+    error = _pg_resolver_failure(host)
 
-    assert rds_test_utility.RdsTestUtility.is_cluster_outage(error, after_failover=False) is True
+    assert rds_test_utility.RdsTestUtility.is_cluster_outage(error, after_failover) is expected
 
 
 def test_is_cluster_outage_mysql_resolver_failure_of_cluster_host_before_failover(cluster_hosts, unresolvable_hosts):
@@ -841,21 +848,8 @@ def test_is_cluster_outage_mysql_resolver_failure_of_cluster_host_before_failove
     assert rds_test_utility.RdsTestUtility.is_cluster_outage(excinfo.value, after_failover=False) is True
 
 
-def test_is_cluster_outage_resolver_failure_after_failover_is_not_outage(cluster_hosts, unresolvable_hosts):
-    error = _pg_resolver_failure(_INSTANCE_HOST)
-
-    assert rds_test_utility.RdsTestUtility.is_cluster_outage(error, after_failover=True) is False
-
-
-def test_is_cluster_outage_resolver_failure_of_other_host_is_not_outage(cluster_hosts, unresolvable_hosts):
-    error = _pg_resolver_failure(f"{_INSTANCE_HOST}.example.com")
-
-    assert rds_test_utility.RdsTestUtility.is_cluster_outage(error, after_failover=False) is False
-
-
 def test_is_cluster_outage_resolver_text_inside_failover_error_is_not_outage(cluster_hosts, unresolvable_hosts):
-    resolver_failure = _pg_resolver_failure(_INSTANCE_HOST)
-    error = _raised_from(FailoverFailedError(str(resolver_failure)), resolver_failure)
+    error = FailoverFailedError(str(_pg_resolver_failure(_INSTANCE_HOST)))
 
     assert rds_test_utility.RdsTestUtility.is_cluster_outage(error, after_failover=False) is False
 

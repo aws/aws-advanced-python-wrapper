@@ -471,23 +471,11 @@ class TestHostMonitor:
         assert monitor._writer_changed
         monitor_impl_mock._update_topology_cache.assert_called_once_with(expected_hosts)
 
-    def test_reader_thread_fetch_topology_after_writer_change_skips_empty_topology(self, monitor_impl_mock):
+    @pytest.mark.parametrize("some_regions_inaccessible", [False, True])
+    def test_reader_thread_fetch_topology_skips_empty_topology(self, monitor_impl_mock, some_regions_inaccessible):
         host_info = HostInfo("reader.com", 5432, HostRole.READER)
         old_writer = HostInfo("old-writer.com", 5432, HostRole.WRITER)
-        monitor = HostMonitor(monitor_impl_mock, host_info, old_writer)
-        monitor._writer_changed = True
-        monitor_impl_mock._query_for_topology.return_value = ()
-
-        monitor._reader_thread_fetch_topology(MagicMock())
-
-        monitor_impl_mock._host_threads_latest_topology.set.assert_not_called()
-        monitor_impl_mock._update_topology_cache.assert_not_called()
-
-    def test_reader_thread_fetch_topology_with_inaccessible_regions_does_not_record_empty_topology(
-            self, monitor_impl_mock):
-        host_info = HostInfo("reader.com", 5432, HostRole.READER)
-        old_writer = HostInfo("old-writer.com", 5432, HostRole.WRITER)
-        monitor = HostMonitor(monitor_impl_mock, host_info, old_writer, some_regions_inaccessible=True)
+        monitor = HostMonitor(monitor_impl_mock, host_info, old_writer, some_regions_inaccessible)
         monitor._writer_changed = True
         monitor_impl_mock._query_for_topology.return_value = ()
 

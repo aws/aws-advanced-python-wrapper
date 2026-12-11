@@ -634,7 +634,6 @@ public class TestEnvironment implements AutoCloseable {
           } else {
             clusterExists = false;
             LOGGER.finer("Cluster to create: " + env.rdsDbName);
-            clusterNamesToCreate.add(env.rdsDbName);
             break;
           }
         }
@@ -642,6 +641,7 @@ public class TestEnvironment implements AutoCloseable {
           throw new RuntimeException("Can't pick up a cluster name.");
         }
       }
+      clusterNamesToCreate.add(env.rdsDbName);
 
       try {
         String engine = getDbEngine(env.info.getRequest());
@@ -940,11 +940,12 @@ public class TestEnvironment implements AutoCloseable {
     return false;
   }
 
-  // A retry would wait for clusters that other runs leaked, so name this job's own clusters.
+  // Other runs share the account's cluster quota and may have leaked clusters,
+  // so list this job's own to tell them apart.
   private static String getClusterQuotaMessage(String clusterName) {
     return "Cluster " + clusterName + " was not created: the account reached its RDS quota for DB clusters "
-        + "(DBClusterQuotaExceeded), and the test environment does not retry. "
-        + "Clusters this job picked to create: " + String.join(", ", clusterNamesToCreate) + ".";
+        + "(DBClusterQuotaExceededFault), and the test environment does not retry. "
+        + "Clusters this job tried to create: " + String.join(", ", clusterNamesToCreate) + ".";
   }
 
   private static String getRandomName(TestEnvironment env) {

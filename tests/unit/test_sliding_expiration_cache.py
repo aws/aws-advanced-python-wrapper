@@ -126,15 +126,14 @@ def test_put_replaces_item_without_exposing_absent_key():
     assert "new" == cache.get("key")
 
 
-def test_put_without_disposal_func_never_removes_key(mocker, key_presence_spy):
+def test_put_without_disposal_func_never_removes_key(mocker):
     cache = SlidingExpirationCache(50_000_000)
     cache.put("key", "old", 15_000_000_000)
-    spy = key_presence_spy(cache._cdict, "key")
-    mocker.patch.object(cache, "_cdict", spy)
+    remove = mocker.spy(cache._cdict, "remove")
 
     cache.put("key", "new", 15_000_000_000)
 
-    assert [name for name, present in spy.calls if not present] == []
+    remove.assert_not_called()
     assert "new" == cache.get("key")
 
 

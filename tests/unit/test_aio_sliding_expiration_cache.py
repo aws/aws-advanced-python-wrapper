@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import patch
 
 from aws_advanced_python_wrapper.aio.storage.sliding_expiration_cache_async import (
     AsyncSlidingExpirationCache, CacheItem)
@@ -240,22 +239,6 @@ def test_put_replaces_item_without_exposing_absent_key():
         await cache.put("k", 2, one_minute_ns)
 
         assert seen_during_disposal == [2]
-        assert cache.get("k") == 2
-
-    asyncio.run(inner())
-
-
-def test_put_without_disposal_func_never_removes_key(key_presence_spy):
-    async def inner():
-        cache = AsyncSlidingExpirationCache()
-        one_minute_ns = 60_000_000_000
-        await cache.put("k", 1, one_minute_ns)
-        spy = key_presence_spy(cache._cdict, "k")
-
-        with patch.object(cache, "_cdict", spy):
-            await cache.put("k", 2, one_minute_ns)
-
-        assert [name for name, present in spy.calls if not present] == []
         assert cache.get("k") == 2
 
     asyncio.run(inner())

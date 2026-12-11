@@ -82,11 +82,11 @@ _NOT_CLUSTER_OUTAGE_PATTERN = re.compile(
     r"[Tt]oo many (connections|clients)|remaining connection slots are reserved")
 # The driver errors a connect timeout surfaces as
 _CONNECT_TIMEOUT_ERRORS = (MySQLConnectionTimeoutError, psycopg.OperationalError)
-# What a connect timeout is raised from. Anything else in the chain, such as an assertion whose cleanup then
-# failed to connect, or a query the test ran, is the test's own failure.
+# What a connect timeout or a resolver failure (socket.gaierror, an OSError) is raised from. Anything else in the
+# chain, such as an assertion whose cleanup then failed to connect, or a query the test ran, is the test's own failure.
 _CONNECT_TIMEOUT_CAUSES = (OSError, asyncio.TimeoutError, MySQLConnectionTimeoutError, psycopg.errors.ConnectionTimeout)
-# Driver texts for a resolver failure. The quoted host must belong to the test cluster,
-# so a wrong host name is not an outage.
+# Driver texts for a resolver failure (glibc EAI_NONAME -2, EAI_AGAIN -3). The quoted host must belong to the
+# test cluster, so a wrong host name is not an outage.
 _RESOLVER_FAILURE_PATTERNS = (
     re.compile(r"failed to resolve host '([^']+)': \[Errno -[23]\] "),
     re.compile(r"2003: Can't connect to MySQL server on '([^':]+):\d+' \(Errno -[23]: "),
@@ -228,7 +228,7 @@ class RdsTestUtility:
         :return: True if all of these hold. First, the exception itself is one of the helper's
             outage failures (the failover did not finish in time, or an instance did not reach the
             RDS status available or accept a connection) or, before any failover, a connect that
-            timed out or whose driver could not resolve a host of the test cluster. Second, its text
+            timed out or could not resolve a host of the test cluster. Second, its text
             doesn't say the server is full. Third, every exception it was raised from or while
             handling is part of a connect timeout or a resolver failure.
         """
@@ -257,22 +257,22 @@ class RdsTestUtility:
                 continue
             chain.append(current)
             pending.extend(linked for linked in (current.__cause__, current.__context__) if linked is not None)
-        # Causes must all be connect timeouts or resolver failures
         return all(isinstance(exception, _CONNECT_TIMEOUT_CAUSES) for exception in chain[1:])
 
     @staticmethod
     def _is_cluster_host_unresolved(error: BaseException) -> bool:
         if not isinstance(error, _RESOLVER_FAILURE_ERRORS):
             return False
+        message = str(error)
         for pattern in _RESOLVER_FAILURE_PATTERNS:
-            match = pattern.match(str(error))
-            if match is None:
-                continue
-            database_info = TestEnvironment.get_current().get_database_info()
-            cluster_hosts = {instance.get_host() for instance in database_info.get_instances()}
-            cluster_hosts.add(database_info.get_cluster_endpoint())
-            cluster_hosts.add(database_info.get_cluster_read_only_endpoint())
-            return match.group(1) in cluster_hosts
+            match = pattern.match(message)
+            if match is not None:
+                database_info = TestEnvironment.get_current().get_database_info()
+                return match.group(1) in {
+                    *(instance.get_host() for instance in database_info.get_instances()),
+                    database_info.get_cluster_endpoint(),
+                    database_info.get_cluster_read_only_endpoint(),
+                }
         return False
 
     @staticmethod
