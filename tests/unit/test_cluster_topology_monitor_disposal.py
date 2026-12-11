@@ -158,6 +158,31 @@ def test_monitoring_refresh_after_disposal_starts_new_monitor(
     assert hosts == _topology()
 
 
+def test_monitoring_refresh_during_sweep_keeps_monitor(
+        mocker, provider, monitor_service, expiration_clock):
+    provider.refresh(MagicMock())
+    monitor = monitor_service.get(ClusterTopologyMonitorImpl, _CLUSTER_ID)
+    expiration_clock[0] += 16 * _MINUTE_NS
+    # Runs a sweep right after each lookup releases the cache lock, which is
+    # where a sweep on the cleanup thread can land.
+    entries = monitor_service._monitor_caches[ClusterTopologyMonitorImpl].cache._cache
+
+    def sweep_after(lookup):
+        def call(*args):
+            result = lookup(*args)
+            monitor_service._run_cleanup()
+            return result
+        return call
+
+    for name in ("get", "compute_if_absent", "compute_if_present"):
+        mocker.patch.object(entries, name, side_effect=sweep_after(getattr(entries, name)))
+
+    hosts = provider.force_monitoring_refresh(False, 1)
+
+    assert hosts == _topology()
+    assert monitor._monitor_thread.is_alive() is True
+
+
 def test_dispose_closes_host_monitor_connections(
         provider, plugin_service_mock, topology_utils_mock, monitor_service, expiration_clock):
     topology_utils_mock.get_writer_id_if_connected.return_value = None
