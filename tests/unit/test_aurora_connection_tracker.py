@@ -343,3 +343,39 @@ def test_task_discards_pooled_connection_from_queue_pool(mocker):
     assert replacement.driver_connection is raw_connections[1]
     replacement.close()
     queue_pool.dispose()
+
+
+def test_reset_after_fork_does_not_invalidate_inherited_connections(mocker):
+    tracker, captured = _real_tracker(mocker)
+    host_info = HostInfo("instance-1.xyz.us-east-2.rds.amazonaws.com")
+    tracker.populate_opened_connection_set(host_info, mocker.MagicMock())
+
+    OpenedConnectionTracker._reset_after_fork()
+    tracker.invalidate_all_connections(host_info)
+
+    assert captured == []
+
+
+def test_reset_after_fork_starts_new_prune_thread(mocker):
+    mocker.patch.object(OpenedConnectionTracker, "_prune_connections_loop")
+    OpenedConnectionTracker._start_prune_thread()
+    inherited_thread = OpenedConnectionTracker._prune_thread
+
+    OpenedConnectionTracker._reset_after_fork()
+    OpenedConnectionTracker._start_prune_thread()
+
+    assert OpenedConnectionTracker._prune_thread is not inherited_thread
+    OpenedConnectionTracker._prune_thread.join()
+
+
+def test_reset_after_fork_replaces_held_tracker_lock():
+    held = OpenedConnectionTracker._lock
+    held.acquire()
+    try:
+        OpenedConnectionTracker._reset_after_fork()
+
+        lock = OpenedConnectionTracker._lock
+        assert lock.acquire(blocking=False) is True
+        lock.release()
+    finally:
+        held.release()

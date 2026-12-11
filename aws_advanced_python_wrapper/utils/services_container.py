@@ -22,6 +22,8 @@ from typing import Dict, Optional
 from aws_advanced_python_wrapper.allowed_and_blocked_hosts import \
     AllowedAndBlockedHosts
 from aws_advanced_python_wrapper.hostinfo import Topology
+from aws_advanced_python_wrapper.utils.after_fork import (keep_after_fork,
+                                                          register_after_fork)
 from aws_advanced_python_wrapper.utils.events import BatchingEventPublisher
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.monitor_service import MonitorService
@@ -40,13 +42,25 @@ class _ServicesContainer:
         self._lock = threading.Lock()
 
     def _ensure_initialized(self) -> None:
-        if self._event_publisher is not None:
+        # _monitor_service is assigned last, so once it is set every service exists.
+        if self._monitor_service is not None:
             return
-        self._event_publisher = BatchingEventPublisher()
-        self._storage_service = StorageService(self._event_publisher)
-        self._storage_service.register(Topology, item_expiration_time=timedelta(minutes=5))
-        self._storage_service.register(AllowedAndBlockedHosts, item_expiration_time=timedelta(minutes=5))
-        self._monitor_service = MonitorService(self._event_publisher)
+        with self._lock:
+            if self._monitor_service is not None:
+                return
+            self._event_publisher = BatchingEventPublisher()
+            self._storage_service = StorageService(self._event_publisher)
+            self._storage_service.register(Topology, item_expiration_time=timedelta(minutes=5))
+            self._storage_service.register(AllowedAndBlockedHosts, item_expiration_time=timedelta(minutes=5))
+            self._monitor_service = MonitorService(self._event_publisher)
+
+    def _reset_after_fork(self) -> None:
+        keep_after_fork(self._event_publisher, self._storage_service, self._monitor_service, self._thread_pools)
+        self._event_publisher = None
+        self._storage_service = None
+        self._monitor_service = None
+        self._thread_pools = {}
+        self._lock = threading.Lock()
 
     @property
     def event_publisher(self) -> BatchingEventPublisher:
@@ -120,6 +134,8 @@ class _ServicesContainer:
 
 _instance = _ServicesContainer()
 _instance._ensure_initialized()
+
+register_after_fork(_instance._reset_after_fork)
 
 
 def get_event_publisher() -> BatchingEventPublisher:

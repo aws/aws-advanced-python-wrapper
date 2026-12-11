@@ -18,13 +18,14 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from aws_advanced_python_wrapper.blue_green_plugin import (
-    BlueGreenPhase, BlueGreenRole, BlueGreenStatus, BlueGreenStatusMonitor,
-    BlueGreenStatusProvider, SubstituteConnectRouting,
+    BlueGreenPhase, BlueGreenPlugin, BlueGreenRole, BlueGreenStatus,
+    BlueGreenStatusMonitor, BlueGreenStatusProvider, SubstituteConnectRouting,
     SuspendUntilCorrespondingHostFoundConnectRouting)
 from aws_advanced_python_wrapper.database_dialect import BlueGreenDialect
 from aws_advanced_python_wrapper.federated_plugin import FederatedAuthPlugin
 from aws_advanced_python_wrapper.hostinfo import HostInfo
 from aws_advanced_python_wrapper.okta_plugin import OktaAuthPlugin
+from aws_advanced_python_wrapper.utils import after_fork
 from aws_advanced_python_wrapper.utils.concurrent import ConcurrentDict
 from aws_advanced_python_wrapper.utils.iam_utils import IamAuthUtils
 from aws_advanced_python_wrapper.utils.messages import Messages
@@ -141,3 +142,19 @@ def test_post_status_routings_register_iam_success_for_their_own_green_host():
         registered[routing._endpoint.split(":")[0]] = provider._register_iam_host.call_args.args[0]
 
     assert registered == {BLUE_HOST: GREEN_HOST, blue_reader: green_reader}
+
+
+def test_reset_after_fork_starts_new_status_provider():
+    plugin = BlueGreenPlugin(MagicMock(), Properties())
+    inherited_provider = MagicMock()
+    new_provider = MagicMock()
+    plugin._provider_supplier = MagicMock(return_value=new_provider)
+    BlueGreenPlugin._status_providers.put(BG_ID, inherited_provider)
+
+    BlueGreenPlugin._reset_after_fork()
+    plugin._init_status_provider()
+
+    assert BlueGreenPlugin._status_providers.get(BG_ID) is new_provider
+    assert inherited_provider.method_calls == []
+    BlueGreenPlugin._status_providers.clear()
+    after_fork._kept_objects.clear()

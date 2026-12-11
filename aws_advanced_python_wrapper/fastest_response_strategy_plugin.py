@@ -27,6 +27,7 @@ from aws_advanced_python_wrapper.errors import AwsWrapperError
 from aws_advanced_python_wrapper.host_selector import RandomHostSelector
 from aws_advanced_python_wrapper.plugin import Plugin
 from aws_advanced_python_wrapper.utils import services_container
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.events import (EventBase,
                                                       MonitorResetEvent)
 from aws_advanced_python_wrapper.utils.log import Logger
@@ -366,3 +367,10 @@ class HostResponseTimeService:
                         HostResponseTimeMonitor,
                         host.url,
                         _create_monitor)
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        cls._lock = Lock()
+
+
+register_after_fork(HostResponseTimeService._reset_after_fork)

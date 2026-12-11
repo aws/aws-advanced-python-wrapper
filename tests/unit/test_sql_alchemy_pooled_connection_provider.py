@@ -21,6 +21,7 @@ from aws_advanced_python_wrapper.errors import AwsWrapperError
 from aws_advanced_python_wrapper.hostinfo import HostInfo, HostRole
 from aws_advanced_python_wrapper.sql_alchemy_connection_provider import \
     SqlAlchemyPooledConnectionProvider
+from aws_advanced_python_wrapper.utils import after_fork
 from aws_advanced_python_wrapper.utils.pool_key import PoolKey
 from aws_advanced_python_wrapper.utils.properties import (Properties,
                                                           WrapperProperties)
@@ -350,3 +351,30 @@ def test_evicting_a_connection_leaves_other_connections_and_pools_untouched(host
             conn.close()
     finally:
         provider.release_resources()
+
+
+def test_reset_after_fork_creates_new_pools_without_disposing_inherited_ones(provider, host_info, mocker, mock_pool):
+    props = Properties({WrapperProperties.USER.name: "user1", WrapperProperties.PASSWORD.name: "password"})
+    provider.connect(mocker.MagicMock(), mocker.MagicMock(), mocker.MagicMock(), host_info, props)
+    new_pool = mocker.MagicMock()
+    provider._create_sql_alchemy_pool.return_value = new_pool
+
+    SqlAlchemyPooledConnectionProvider._reset_after_fork()
+    provider.connect(mocker.MagicMock(), mocker.MagicMock(), mocker.MagicMock(), host_info, props)
+    SqlAlchemyPooledConnectionProvider._database_pools.clear()
+
+    new_pool.connect.assert_called_once()
+    mock_pool.dispose.assert_not_called()
+    after_fork._kept_objects.clear()
+
+
+def test_reset_after_fork_keeps_pool_cleanup_interval():
+    default_interval_ns = SqlAlchemyPooledConnectionProvider._database_pools._cleanup_interval_ns
+    SqlAlchemyPooledConnectionProvider(pool_cleanup_interval_ns=1_000)
+    try:
+        SqlAlchemyPooledConnectionProvider._reset_after_fork()
+
+        assert SqlAlchemyPooledConnectionProvider._database_pools._cleanup_interval_ns == 1_000
+    finally:
+        SqlAlchemyPooledConnectionProvider._database_pools.set_cleanup_interval_ns(default_interval_ns)
+        after_fork._kept_objects.clear()

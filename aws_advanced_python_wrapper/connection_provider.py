@@ -31,6 +31,7 @@ from aws_advanced_python_wrapper.host_selector import (
     HighestWeightHostSelector, HostSelector, RandomHostSelector,
     RoundRobinHostSelector, WeightedRandomHostSelector)
 from aws_advanced_python_wrapper.plugin import CanReleaseResources
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.properties import (Properties,
@@ -277,3 +278,10 @@ class ConnectionProviderManager:
             with ConnectionProviderManager._lock:
                 if isinstance(ConnectionProviderManager._conn_provider, CanReleaseResources):
                     ConnectionProviderManager._conn_provider.release_resources()
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        cls._lock = Lock()
+
+
+register_after_fork(ConnectionProviderManager._reset_after_fork)

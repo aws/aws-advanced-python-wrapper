@@ -20,6 +20,7 @@ from time import perf_counter_ns
 from typing import (TYPE_CHECKING, Any, Callable, ClassVar, Dict, Optional,
                     Set, Tuple)
 
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.notifications import HostEvent
 from aws_advanced_python_wrapper.utils.utils import Utils
 
@@ -69,6 +70,15 @@ class OpenedConnectionTracker:
             thread_to_join.join()
         with cls._lock:
             cls._opened_connections.clear()
+
+    @classmethod
+    def _reset_after_fork(cls):
+        # Invalidating the parent's tracked connections in the child would end the parent's server sessions.
+        cls._opened_connections = {}
+        cls._lock = threading.Lock()
+        cls._prune_thread = None
+        cls._prune_thread_started = False
+        cls._shutdown_event = threading.Event()
 
     @classmethod
     def _prune_connections_loop(cls):
@@ -250,6 +260,9 @@ class OpenedConnectionTracker:
         logger.debug("OpenedConnectionTracker.InvalidatingConnections", msg)
 
 
+register_after_fork(OpenedConnectionTracker._reset_after_fork)
+
+
 class AuroraConnectionTrackerPlugin(Plugin):
     _host_list_refresh_end_time_nano: ClassVar[int] = 0
     _refresh_lock: ClassVar[threading.Lock] = threading.Lock()
@@ -371,6 +384,13 @@ class AuroraConnectionTrackerPlugin(Plugin):
                 self._tracker.invalidate_all_connections_for_keys(host.rstrip("/"))
             if HostEvent.CONVERTED_TO_WRITER in host_changes:
                 self._need_update_current_writer = True
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        cls._refresh_lock = threading.Lock()
+
+
+register_after_fork(AuroraConnectionTrackerPlugin._reset_after_fork)
 
 
 class AuroraConnectionTrackerPluginFactory(PluginFactory):
