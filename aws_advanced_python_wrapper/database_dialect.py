@@ -14,7 +14,6 @@
 
 from __future__ import annotations
 
-import os
 from typing import (TYPE_CHECKING, Any, Callable, ClassVar, Dict, FrozenSet,
                     List, Optional, Protocol, Sequence, Tuple,
                     runtime_checkable)
@@ -28,6 +27,7 @@ from aws_advanced_python_wrapper.host_list_provider import (
     AuroraTopologyUtils, ConnectionStringHostListProvider,
     GlobalAuroraHostListProvider, GlobalAuroraTopologyUtils,
     MultiAzTopologyUtils, RdsHostListProvider)
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.rds_url_type import RdsUrlType
 
 if TYPE_CHECKING:
@@ -1134,12 +1134,10 @@ class DatabaseDialectManager(DatabaseDialectProvider):
 
     @classmethod
     def _reset_after_fork(cls) -> None:
-        # A parent thread may have held the cache's lock when the process forked.
         cls._known_endpoint_dialects = CacheMap()
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=DatabaseDialectManager._reset_after_fork)
+register_after_fork(DatabaseDialectManager._reset_after_fork)
 
 
 class DialectUtils:

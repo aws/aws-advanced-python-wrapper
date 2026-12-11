@@ -25,7 +25,7 @@ from aws_advanced_python_wrapper.database_dialect import BlueGreenDialect
 from aws_advanced_python_wrapper.federated_plugin import FederatedAuthPlugin
 from aws_advanced_python_wrapper.hostinfo import HostInfo
 from aws_advanced_python_wrapper.okta_plugin import OktaAuthPlugin
-from aws_advanced_python_wrapper.utils import services_container
+from aws_advanced_python_wrapper.utils import after_fork
 from aws_advanced_python_wrapper.utils.concurrent import ConcurrentDict
 from aws_advanced_python_wrapper.utils.iam_utils import IamAuthUtils
 from aws_advanced_python_wrapper.utils.messages import Messages
@@ -157,4 +157,4 @@ def test_reset_after_fork_starts_new_status_provider():
     assert BlueGreenPlugin._status_providers.get(BG_ID) is new_provider
     assert inherited_provider.method_calls == []
     BlueGreenPlugin._status_providers.clear()
-    services_container._kept_after_fork.clear()
+    after_fork._kept_objects.clear()

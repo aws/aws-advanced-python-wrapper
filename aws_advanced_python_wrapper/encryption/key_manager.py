@@ -45,6 +45,7 @@ from aws_advanced_python_wrapper.encryption.models import (DEFAULT_KEY_SPEC,
 from aws_advanced_python_wrapper.errors import (InvalidKeyMetadataError,
                                                 KeyManagementError,
                                                 UnauthorizedMasterKeyError)
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.properties import WrapperProperties
@@ -106,13 +107,11 @@ _filters_installed = False
 
 
 def _reset_after_fork() -> None:
-    # A parent thread may have held the lock when the process forked.
     global _FILTER_LOCK
     _FILTER_LOCK = threading.Lock()
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=_reset_after_fork)
+register_after_fork(_reset_after_fork)
 
 
 def _install_botocore_filters() -> None:

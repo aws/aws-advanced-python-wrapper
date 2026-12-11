@@ -14,7 +14,6 @@
 
 from __future__ import annotations
 
-import os
 import socket
 from datetime import datetime, timedelta
 from time import perf_counter_ns
@@ -22,6 +21,8 @@ from typing import TYPE_CHECKING, FrozenSet, List, cast
 
 from aws_advanced_python_wrapper.database_dialect import BlueGreenDialect
 from aws_advanced_python_wrapper.host_list_provider import HostListProvider
+from aws_advanced_python_wrapper.utils.after_fork import (keep_after_fork,
+                                                          register_after_fork)
 from aws_advanced_python_wrapper.utils.value_container import ValueContainer
 
 if TYPE_CHECKING:
@@ -733,7 +734,7 @@ class BlueGreenPlugin(Plugin):
 
     @classmethod
     def _reset_after_fork(cls) -> None:
-        services_container.keep_after_fork(cls._status_providers)
+        keep_after_fork(cls._status_providers)
         cls._status_providers = ConcurrentDict()
 
     def execute(self, target: type, method_name: str, execute_func: Callable, *args: Any, **kwargs: Any) -> Any:
@@ -812,8 +813,7 @@ class BlueGreenPluginFactory(PluginFactory):
 BlueGreenInterimStatusProcessor = Callable[[BlueGreenRole, BlueGreenInterimStatus], None]
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=BlueGreenPlugin._reset_after_fork)
+register_after_fork(BlueGreenPlugin._reset_after_fork)
 
 
 class BlueGreenStatusMonitor:

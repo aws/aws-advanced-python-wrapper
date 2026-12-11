@@ -21,7 +21,7 @@ from aws_advanced_python_wrapper.errors import AwsWrapperError
 from aws_advanced_python_wrapper.hostinfo import HostInfo, HostRole
 from aws_advanced_python_wrapper.sql_alchemy_connection_provider import \
     SqlAlchemyPooledConnectionProvider
-from aws_advanced_python_wrapper.utils import services_container
+from aws_advanced_python_wrapper.utils import after_fork
 from aws_advanced_python_wrapper.utils.pool_key import PoolKey
 from aws_advanced_python_wrapper.utils.properties import (Properties,
                                                           WrapperProperties)
@@ -365,7 +365,7 @@ def test_reset_after_fork_creates_new_pools_without_disposing_inherited_ones(pro
 
     new_pool.connect.assert_called_once()
     mock_pool.dispose.assert_not_called()
-    services_container._kept_after_fork.clear()
+    after_fork._kept_objects.clear()
 
 
 def test_reset_after_fork_keeps_pool_cleanup_interval():
@@ -377,4 +377,4 @@ def test_reset_after_fork_keeps_pool_cleanup_interval():
         assert SqlAlchemyPooledConnectionProvider._database_pools._cleanup_interval_ns == 1_000
     finally:
         SqlAlchemyPooledConnectionProvider._database_pools.set_cleanup_interval_ns(default_interval_ns)
-        services_container._kept_after_fork.clear()
+        after_fork._kept_objects.clear()

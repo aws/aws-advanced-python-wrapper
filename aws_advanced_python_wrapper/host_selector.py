@@ -14,11 +14,11 @@
 
 from __future__ import annotations
 
-import os
 import random
 from re import search
 from typing import TYPE_CHECKING, Dict, List, Optional, Protocol, Tuple
 
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.log import Logger
 from .host_availability import HostAvailability
 
@@ -200,12 +200,10 @@ class RoundRobinHostSelector(HostSelector):
 
     @classmethod
     def _reset_after_fork(cls) -> None:
-        # A parent thread may have held the cache's lock when the process forked.
         cls._round_robin_cache = CacheMap()
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=RoundRobinHostSelector._reset_after_fork)
+register_after_fork(RoundRobinHostSelector._reset_after_fork)
 
 
 class WeightedRandomHostSelector(HostSelector):

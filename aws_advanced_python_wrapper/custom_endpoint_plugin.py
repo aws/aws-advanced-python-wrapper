@@ -14,7 +14,6 @@
 
 from __future__ import annotations
 
-import os
 from threading import Event, Thread
 from time import perf_counter_ns, sleep
 from typing import (TYPE_CHECKING, Any, Callable, ClassVar, Dict, List,
@@ -23,6 +22,7 @@ from typing import (TYPE_CHECKING, Any, Callable, ClassVar, Dict, List,
 from aws_advanced_python_wrapper.allowed_and_blocked_hosts import \
     AllowedAndBlockedHosts
 from aws_advanced_python_wrapper.errors import AwsWrapperError
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.region_utils import RegionUtils
 from aws_advanced_python_wrapper.utils.storage.cache_map import CacheMap
@@ -240,12 +240,10 @@ class CustomEndpointMonitor:
 
     @classmethod
     def _reset_after_fork(cls) -> None:
-        # A parent thread may have held the cache's lock when the process forked.
         cls._custom_endpoint_info_cache = CacheMap()
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=CustomEndpointMonitor._reset_after_fork)
+register_after_fork(CustomEndpointMonitor._reset_after_fork)
 
 
 class CustomEndpointPlugin(Plugin):

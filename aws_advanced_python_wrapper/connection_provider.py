@@ -14,7 +14,6 @@
 
 from __future__ import annotations
 
-import os
 from types import MappingProxyType
 from typing import (TYPE_CHECKING, Any, Callable, ClassVar, Dict, Mapping,
                     Optional, Protocol, Tuple, runtime_checkable)
@@ -32,6 +31,7 @@ from aws_advanced_python_wrapper.host_selector import (
     HighestWeightHostSelector, HostSelector, RandomHostSelector,
     RoundRobinHostSelector, WeightedRandomHostSelector)
 from aws_advanced_python_wrapper.plugin import CanReleaseResources
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.properties import (Properties,
@@ -281,9 +281,7 @@ class ConnectionProviderManager:
 
     @classmethod
     def _reset_after_fork(cls) -> None:
-        # A parent thread may have held the lock when the process forked.
         cls._lock = Lock()
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=ConnectionProviderManager._reset_after_fork)
+register_after_fork(ConnectionProviderManager._reset_after_fork)

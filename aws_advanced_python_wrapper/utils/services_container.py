@@ -14,15 +14,16 @@
 
 from __future__ import annotations
 
-import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 from aws_advanced_python_wrapper.allowed_and_blocked_hosts import \
     AllowedAndBlockedHosts
 from aws_advanced_python_wrapper.hostinfo import Topology
+from aws_advanced_python_wrapper.utils.after_fork import (keep_after_fork,
+                                                          register_after_fork)
 from aws_advanced_python_wrapper.utils.events import BatchingEventPublisher
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.monitor_service import MonitorService
@@ -30,13 +31,6 @@ from aws_advanced_python_wrapper.utils.storage.storage_service import \
     StorageService
 
 logger = Logger(__name__)
-
-# Collecting an inherited mysql-connector connection in the child ends the parent's server session.
-_kept_after_fork: List[object] = []
-
-
-def keep_after_fork(*objects: object) -> None:
-    _kept_after_fork.extend(objects)
 
 
 class _ServicesContainer:
@@ -61,7 +55,6 @@ class _ServicesContainer:
             self._monitor_service = MonitorService(self._event_publisher)
 
     def _reset_after_fork(self) -> None:
-        # A forked child keeps only the forking thread, so the parent's monitors and pools have no threads left.
         keep_after_fork(self._event_publisher, self._storage_service, self._monitor_service, self._thread_pools)
         self._event_publisher = None
         self._storage_service = None
@@ -142,8 +135,7 @@ class _ServicesContainer:
 _instance = _ServicesContainer()
 _instance._ensure_initialized()
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=_instance._reset_after_fork)
+register_after_fork(_instance._reset_after_fork)
 
 
 def get_event_publisher() -> BatchingEventPublisher:

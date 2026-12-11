@@ -15,12 +15,13 @@
 from __future__ import annotations
 
 import functools
-import os
 import threading
 from concurrent.futures import Future
 from concurrent.futures import TimeoutError as FuturesTimeoutError
 from typing import TYPE_CHECKING, Any, Callable, Optional, Tuple
 from weakref import WeakSet
+
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 
 if TYPE_CHECKING:
     from concurrent.futures import Executor
@@ -45,13 +46,11 @@ _abandoned_connections_lock = threading.Lock()
 
 
 def _reset_after_fork() -> None:
-    # A parent thread may have held the lock when the process forked.
     global _abandoned_connections_lock
     _abandoned_connections_lock = threading.Lock()
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=_reset_after_fork)
+register_after_fork(_reset_after_fork)
 
 
 def mark_connection_abandoned(conn: Connection) -> None:

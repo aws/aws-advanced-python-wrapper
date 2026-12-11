@@ -17,7 +17,7 @@ from time import perf_counter_ns, sleep
 
 import pytest
 
-from aws_advanced_python_wrapper.utils import services_container
+from aws_advanced_python_wrapper.utils import after_fork, services_container
 
 
 class _FakeMonitor:
@@ -52,7 +52,7 @@ def parent_services():
     yield event_publisher, monitor_service
     monitor_service.release_resources()
     event_publisher.release_resources()
-    services_container._kept_after_fork.clear()
+    after_fork._kept_objects.clear()
 
 
 def test_reset_after_fork_replaces_services(parent_services):

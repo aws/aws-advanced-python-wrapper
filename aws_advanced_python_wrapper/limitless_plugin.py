@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import copy
 import math
-import os
 import time
 from contextlib import closing
 from datetime import timedelta
@@ -31,6 +30,7 @@ from aws_advanced_python_wrapper.hostinfo import HostInfo, HostRole
 from aws_advanced_python_wrapper.pep249_methods import DbApiMethod
 from aws_advanced_python_wrapper.plugin import Plugin
 from aws_advanced_python_wrapper.utils import services_container
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.concurrent import ConcurrentDict
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
@@ -566,9 +566,7 @@ class LimitlessRouterService:
 
     @classmethod
     def _reset_after_fork(cls) -> None:
-        # A parent thread may have held one of these locks when the process forked.
         cls._force_get_limitless_routers_lock_map = ConcurrentDict()
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=LimitlessRouterService._reset_after_fork)
+register_after_fork(LimitlessRouterService._reset_after_fork)

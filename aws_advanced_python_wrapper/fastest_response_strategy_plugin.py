@@ -14,7 +14,6 @@
 
 from __future__ import annotations
 
-import os
 import time
 from copy import copy
 from dataclasses import dataclass
@@ -28,6 +27,7 @@ from aws_advanced_python_wrapper.errors import AwsWrapperError
 from aws_advanced_python_wrapper.host_selector import RandomHostSelector
 from aws_advanced_python_wrapper.plugin import Plugin
 from aws_advanced_python_wrapper.utils import services_container
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.events import (EventBase,
                                                       MonitorResetEvent)
 from aws_advanced_python_wrapper.utils.log import Logger
@@ -370,9 +370,7 @@ class HostResponseTimeService:
 
     @classmethod
     def _reset_after_fork(cls) -> None:
-        # A parent thread may have held the lock when the process forked.
         cls._lock = Lock()
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=HostResponseTimeService._reset_after_fork)
+register_after_fork(HostResponseTimeService._reset_after_fork)

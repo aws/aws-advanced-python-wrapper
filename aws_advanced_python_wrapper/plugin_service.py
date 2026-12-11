@@ -14,7 +14,6 @@
 
 from __future__ import annotations
 
-import os
 from typing import TYPE_CHECKING, ClassVar, List, Type, TypeVar
 
 from aws_advanced_python_wrapper import LogUtils
@@ -38,6 +37,7 @@ from aws_advanced_python_wrapper.limitless_plugin import LimitlessPluginFactory
 from aws_advanced_python_wrapper.okta_plugin import OktaAuthPluginFactory
 from aws_advanced_python_wrapper.states.session_state_service import (
     SessionStateService, SessionStateServiceImpl)
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.utils import Utils
 
 if TYPE_CHECKING:
@@ -888,12 +888,10 @@ class PluginServiceImpl(PluginService, HostListProviderService, CanReleaseResour
 
     @classmethod
     def _reset_after_fork(cls) -> None:
-        # A parent thread may have held the cache's lock when the process forked.
         cls._host_availability_expiring_cache = CacheMap()
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=PluginServiceImpl._reset_after_fork)
+register_after_fork(PluginServiceImpl._reset_after_fork)
 
 
 class PluginCallContext:

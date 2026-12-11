@@ -46,7 +46,8 @@ from aws_advanced_python_wrapper.limitless_plugin import LimitlessRouterService
 from aws_advanced_python_wrapper.plugin_service import PluginServiceImpl
 from aws_advanced_python_wrapper.sql_alchemy_connection_provider import \
     SqlAlchemyPooledConnectionProvider
-from aws_advanced_python_wrapper.utils import decorators, services_container
+from aws_advanced_python_wrapper.utils import (after_fork, decorators,
+                                               services_container)
 
 
 class _FakeMonitor:
@@ -223,7 +224,7 @@ def test_reset_after_fork_keeps_inherited_objects_alive(reset_after_fork, get_in
 
         assert inherited() is not None
     finally:
-        services_container._kept_after_fork.clear()
+        after_fork._kept_objects.clear()
 
 
 def _efm_shutdown_hook_after_first_use() -> dict:
@@ -241,3 +242,33 @@ def test_forked_child_registers_efm_shutdown_hook_again():
         aio_cleanup.clear_shutdown_hooks()
 
     assert state["registered"] is True
+
+
+def test_register_after_fork_registers_reset_for_child(mocker):
+    fake_os = mocker.patch.object(after_fork, "os")
+    reset = mocker.MagicMock()
+
+    after_fork.register_after_fork(reset)
+
+    fake_os.register_at_fork.assert_called_once_with(after_in_child=reset)
+
+
+def test_register_after_fork_skips_platforms_without_register_at_fork(mocker):
+    fake_os = mocker.patch.object(after_fork, "os", spec=[])
+
+    after_fork.register_after_fork(mocker.MagicMock())
+
+    assert fake_os.mock_calls == []
+
+
+def test_keep_after_fork_keeps_objects_alive():
+    kept = MagicMock()
+    kept_ref = ref(kept)
+    try:
+        after_fork.keep_after_fork(kept)
+        del kept
+        gc.collect()
+
+        assert kept_ref() is not None
+    finally:
+        after_fork._kept_objects.clear()

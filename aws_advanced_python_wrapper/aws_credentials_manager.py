@@ -14,12 +14,12 @@
 
 from __future__ import annotations
 
-import os
 from threading import Lock
 from typing import TYPE_CHECKING, Any, Optional
 
 from boto3 import Session
 
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.properties import WrapperProperties
 
 if TYPE_CHECKING:
@@ -85,5 +85,4 @@ class AwsCredentialsManager:
         AwsCredentialsManager._clients = {}
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=AwsCredentialsManager._reset_after_fork)
+register_after_fork(AwsCredentialsManager._reset_after_fork)

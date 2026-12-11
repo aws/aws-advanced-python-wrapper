@@ -14,13 +14,13 @@
 
 from __future__ import annotations
 
-import os
 import threading
 from threading import Thread
 from time import perf_counter_ns
 from typing import (TYPE_CHECKING, Any, Callable, ClassVar, Dict, Optional,
                     Set, Tuple)
 
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.notifications import HostEvent
 from aws_advanced_python_wrapper.utils.utils import Utils
 
@@ -260,8 +260,7 @@ class OpenedConnectionTracker:
         logger.debug("OpenedConnectionTracker.InvalidatingConnections", msg)
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=OpenedConnectionTracker._reset_after_fork)
+register_after_fork(OpenedConnectionTracker._reset_after_fork)
 
 
 class AuroraConnectionTrackerPlugin(Plugin):
@@ -388,12 +387,10 @@ class AuroraConnectionTrackerPlugin(Plugin):
 
     @classmethod
     def _reset_after_fork(cls) -> None:
-        # A parent thread may have held the lock when the process forked.
         cls._refresh_lock = threading.Lock()
 
 
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=AuroraConnectionTrackerPlugin._reset_after_fork)
+register_after_fork(AuroraConnectionTrackerPlugin._reset_after_fork)
 
 
 class AuroraConnectionTrackerPluginFactory(PluginFactory):
