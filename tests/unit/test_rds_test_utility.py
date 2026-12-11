@@ -170,11 +170,11 @@ def test_failover_initial_writer_stays_writer_reissued(utility):
     target.failover_cluster.assert_called_with("cluster", None, FAILOVER_DEADLINE_SEC - INITIAL_WRITER_REVERT_WINDOW_SEC)
 
 
-def test_initial_writer_kept_writer_role_skips_non_aurora(utility, clock):
+def test_writer_kept_writer_role_skips_non_aurora(utility, clock):
     target, env = utility
     env.get_deployment.return_value = DatabaseEngineDeployment.RDS_MULTI_AZ_CLUSTER
 
-    assert target._initial_writer_kept_writer_role("instance-1", clock[0] + FAILOVER_DEADLINE_SEC) is False
+    assert target._writer_kept_writer_role("instance-1", clock[0] + FAILOVER_DEADLINE_SEC) is False
     target._open_connection.assert_not_called()
 
 
@@ -507,7 +507,19 @@ def test_failover_to_target_writer_elsewhere_is_reissued(utility, mocker):
 
     assert target.failover_cluster.call_count == 2
     assert target.failover_cluster.call_args.args[1] == "instance-2"
+    assert [call.args[0] for call in target.writer_changed.call_args_list] == ["instance-1", "instance-3"]
     target.make_sure_instances_up.assert_called_once_with(["instance-1", "instance-2"], mocker.ANY)
+
+
+def test_failover_to_target_reissued_waits_for_dns_to_leave_interim_writer(utility, mocker):
+    target, env = utility
+    _writer_after_each_failover(target, env, mocker, ["instance-1", "instance-3", "instance-2"])
+    addresses = iter(["address-of-instance-1", "address-of-instance-3", "address-of-instance-3", "address-of-instance-2"])
+    rds_test_utility.socket.gethostbyname.side_effect = lambda host: next(addresses)
+
+    target.failover_cluster_and_wait_until_writer_changed("instance-1", "cluster", "instance-2")
+
+    assert rds_test_utility.socket.gethostbyname.call_count == 4
 
 
 def test_failover_to_target_never_writer_fails_as_outage(utility, mocker):
@@ -564,7 +576,7 @@ def test_failover_to_target_after_stale_writer_read_not_reissued(utility, clock,
     target.failover_cluster_and_wait_until_writer_changed("instance-1", "cluster", "instance-2")
 
     assert target.failover_cluster.call_count == 1
-    assert rds_test_utility.AttemptState.slow_failover_sec is None
+    assert rds_test_utility.AttemptState.slow_failover is False
     assert clock[0] - _START_SEC < SLOW_FAILOVER_SEC
 
 
@@ -592,20 +604,11 @@ def test_failover_without_time_left_fails_as_outage(utility):
     assert rds_test_utility.RdsTestUtility.is_cluster_outage(excinfo.value, after_failover=True) is True
 
 
-def test_failover_long_timeout_keeps_full_deadline(utility, clock):
+@pytest.mark.parametrize("attempt_deadline", [_START_SEC + 1800, None], ids=["long_timeout", "no_timeout"])
+def test_failover_keeps_full_deadline(utility, clock, attempt_deadline):
     target, _ = utility
     _never_changes_writer(target, clock)
-    rds_test_utility.AttemptState.reset(_START_SEC + 1800)
-
-    with pytest.raises(pytest.fail.Exception, match="did not finish within"):
-        target.failover_cluster_and_wait_until_writer_changed("instance-1", "cluster")
-
-    assert clock[0] - _START_SEC == FAILOVER_DEADLINE_SEC
-
-
-def test_failover_without_attempt_deadline_keeps_full_deadline(utility, clock):
-    target, _ = utility
-    _never_changes_writer(target, clock)
+    rds_test_utility.AttemptState.reset(attempt_deadline)
 
     with pytest.raises(pytest.fail.Exception, match="did not finish within"):
         target.failover_cluster_and_wait_until_writer_changed("instance-1", "cluster")
@@ -624,22 +627,14 @@ def test_attempt_state_is_shared_by_both_helper_copies(container_on_sys_path):
     assert helper_copy.AttemptState is rds_test_utility.AttemptState
 
 
-def test_failover_slow_marks_attempt_for_rerun(utility, clock):
+@pytest.mark.parametrize("failover_sec, slow", [(SLOW_FAILOVER_SEC + 10, True), (30, False)])
+def test_failover_marks_slow_attempt(utility, clock, failover_sec, slow):
     target, _ = utility
-    _changes_writer_after(target, clock, SLOW_FAILOVER_SEC + 10)
+    _changes_writer_after(target, clock, failover_sec)
 
     target.failover_cluster_and_wait_until_writer_changed("instance-1", "cluster")
 
-    assert rds_test_utility.AttemptState.slow_failover_sec == SLOW_FAILOVER_SEC + 10
-
-
-def test_failover_normal_does_not_mark_attempt(utility, clock):
-    target, _ = utility
-    _changes_writer_after(target, clock, 30)
-
-    target.failover_cluster_and_wait_until_writer_changed("instance-1", "cluster")
-
-    assert rds_test_utility.AttemptState.slow_failover_sec is None
+    assert rds_test_utility.AttemptState.slow_failover is slow
 
 
 def test_get_recent_events_merges_sources_oldest_first(utility):
@@ -805,51 +800,45 @@ def test_is_cluster_outage(error, after_failover, expected):
     assert rds_test_utility.RdsTestUtility.is_cluster_outage(error, after_failover) is expected
 
 
-def test_rerun_after_slow_failover_for_any_failure():
-    rds_test_utility.AttemptState.slow_failover_sec = SLOW_FAILOVER_SEC + 10
+@pytest.mark.parametrize("connectivity_disabled", [False, True])
+def test_rerun_after_slow_failover_for_any_failure(connectivity_disabled):
+    rds_test_utility.AttemptState.slow_failover = True
+    rds_test_utility.AttemptState.failover_requested = True
+    rds_test_utility.AttemptState.connectivity_disabled = connectivity_disabled
 
-    assert rds_test_utility.RdsTestUtility.is_rerun_cause(AssertionError("wrong writer"), True, False) is True
+    assert rds_test_utility.RdsTestUtility.is_rerun_cause(AssertionError("wrong writer")) is True
 
 
 def test_rerun_without_slow_failover_needs_outage():
-    assert rds_test_utility.RdsTestUtility.is_rerun_cause(AssertionError("wrong writer"), True, False) is False
+    rds_test_utility.AttemptState.failover_requested = True
+
+    assert rds_test_utility.RdsTestUtility.is_rerun_cause(AssertionError("wrong writer")) is False
 
 
-def _deadline_failure(target, clock):
+@pytest.mark.parametrize("connectivity_disabled, expected", [(False, True), (True, False)])
+def test_rerun_without_slow_failover_for_outage_unless_connectivity_cut(utility, clock, connectivity_disabled, expected):
+    target, _ = utility
     _never_changes_writer(target, clock)
     with pytest.raises(pytest.fail.Exception, match="did not finish within") as excinfo:
         target.failover_cluster_and_wait_until_writer_changed("instance-1", "cluster")
-    return excinfo.value
+    rds_test_utility.AttemptState.failover_requested = True
+    rds_test_utility.AttemptState.connectivity_disabled = connectivity_disabled
+
+    assert rds_test_utility.RdsTestUtility.is_rerun_cause(excinfo.value) is expected
 
 
-def test_rerun_without_slow_failover_for_outage(utility, clock):
-    target, _ = utility
-    error = _deadline_failure(target, clock)
-
-    assert rds_test_utility.RdsTestUtility.is_rerun_cause(error, True, False) is True
-
-
-def test_rerun_without_slow_failover_not_for_cut_connectivity(utility, clock):
-    target, _ = utility
-    error = _deadline_failure(target, clock)
-
-    assert rds_test_utility.RdsTestUtility.is_rerun_cause(error, True, True) is False
-
-
-def test_rerun_after_slow_failover_for_cut_connectivity():
-    rds_test_utility.AttemptState.slow_failover_sec = SLOW_FAILOVER_SEC + 10
-
-    assert rds_test_utility.RdsTestUtility.is_rerun_cause(AssertionError(), True, True) is True
-
-
-def test_attempt_state_reset_clears_slow_failover():
+def test_attempt_state_reset_clears_attempt():
     rds_test_utility.AttemptState.deadline = _START_SEC
-    rds_test_utility.AttemptState.slow_failover_sec = SLOW_FAILOVER_SEC + 10
+    rds_test_utility.AttemptState.slow_failover = True
+    rds_test_utility.AttemptState.failover_requested = True
+    rds_test_utility.AttemptState.connectivity_disabled = True
 
     rds_test_utility.AttemptState.reset(None)
 
-    assert rds_test_utility.AttemptState.slow_failover_sec is None
     assert rds_test_utility.AttemptState.deadline is None
+    assert rds_test_utility.AttemptState.slow_failover is False
+    assert rds_test_utility.AttemptState.failover_requested is False
+    assert rds_test_utility.AttemptState.connectivity_disabled is False
 
 
 def test_get_recent_events_stops_at_budget(utility, clock):
@@ -867,14 +856,13 @@ def test_get_recent_events_stops_at_budget(utility, clock):
     assert paginator.paginate.call_count == 2
 
 
-def test_failover_cluster_marks_failover_requested(utility, mocker):
+def test_failover_cluster_marks_failover_requested(utility):
     target, _ = utility
     target._client.failover_db_cluster.return_value = {"DBCluster": {}, "ResponseMetadata": {"HTTPStatusCode": 200}}
-    mocker.patch.object(rds_test_utility.RdsTestUtility, "failover_requested", False)
 
     rds_test_utility.RdsTestUtility.failover_cluster(target, "cluster", None, 100)
 
-    assert rds_test_utility.RdsTestUtility.failover_requested is True
+    assert rds_test_utility.AttemptState.failover_requested is True
 
 
 def test_make_sure_instances_up_after_one_refusal(utility, mocker):

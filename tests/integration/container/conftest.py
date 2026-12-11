@@ -121,8 +121,6 @@ def pytest_runtest_setup(item):
     logger.info("Starting test preparation for: " + test_name)
 
     _Attempt.failed_other_than_outage = False
-    ProxyHelper.connectivity_disabled = False
-    RdsTestUtility.failover_requested = False
     timeout_settings = _get_attempt_timeout_settings(item)
     AttemptState.reset(None if timeout_settings is None else timeit.default_timer() + timeout_settings.timeout)
     # pytest-timeout cancels its timer when an attempt fails, so a rerun needs a new one
@@ -285,13 +283,9 @@ class _Attempt:
     failed_other_than_outage: ClassVar[bool] = False
 
 
-def _phase_failed_on_cluster_outage(error: Optional[BaseException]) -> bool:
-    return RdsTestUtility.is_rerun_cause(error, RdsTestUtility.failover_requested, ProxyHelper.connectivity_disabled)
-
-
 def _rerun_after_cluster_outage(error: Optional[BaseException]) -> bool:
     # Rerun only when every failed phase of the attempt was an outage
-    return not _Attempt.failed_other_than_outage and _phase_failed_on_cluster_outage(error)
+    return not _Attempt.failed_other_than_outage and RdsTestUtility.is_rerun_cause(error)
 
 
 def _get_attempt_timeout_settings(item):
@@ -323,7 +317,7 @@ def pytest_runtest_makereport(item, call):
     report = yield
     if report.failed:
         try:
-            outage = _phase_failed_on_cluster_outage(call.excinfo.value if call.excinfo is not None else None)
+            outage = RdsTestUtility.is_rerun_cause(call.excinfo.value if call.excinfo is not None else None)
         except Exception as e:  # noqa: BLE001 -- an error here would end the whole session
             logger.warning(f"Could not classify the failure, so the test is not rerun: {e}")
             outage = False

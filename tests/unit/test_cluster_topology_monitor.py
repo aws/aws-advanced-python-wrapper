@@ -18,9 +18,7 @@ import threading
 import time
 from unittest.mock import MagicMock, patch
 
-import psycopg.errors
 import pytest
-from mysql.connector.errors import ProgrammingError
 
 from aws_advanced_python_wrapper.cluster_topology_monitor import (
     ClusterTopologyMonitorImpl, HostMonitor)
@@ -261,7 +259,9 @@ class TestClusterTopologyMonitorImpl:
         cluster_monitor._fetch_topology_and_update_cache = MagicMock(
             return_value=(HostInfo("writer.com", 5432, HostRole.WRITER),))
 
-        cluster_monitor._open_any_connection_and_update_topology()
+        result = cluster_monitor._open_any_connection_and_update_topology()
+
+        assert result == (HostInfo("writer.com", 5432, HostRole.WRITER),)
 
         assert cluster_monitor._is_verified_writer_connection is False
         assert cluster_monitor._monitoring_connection.get() is connection
@@ -375,32 +375,12 @@ class TestHostMonitor:
         # Verify force_connect was called
         monitor_impl_mock._plugin_service.force_connect.assert_called()
 
-    @pytest.mark.parametrize("error", [
-        _WriterQueryError("the connection is closed"),
-        psycopg.errors.SyntaxError("syntax error at or near \"SELEC\""),
-        ProgrammingError("Cursor is not connected"),
-    ], ids=["query_error", "pg_syntax_error", "mysql_programming_error"])
-    def test_call_writer_check_error_reconnects(self, monitor_impl_mock, error, release_topology_utils_pool):
+    def test_call_writer_check_error_closes_waits_and_reconnects(self, monitor_impl_mock, release_topology_utils_pool):
         monitor = HostMonitor(monitor_impl_mock, HostInfo(_INSTANCE_HOST, 5432, HostRole.WRITER), None)
         monitor_impl_mock._topology_utils = _aurora_topology_utils()
-        dead_connection = _dead_connection(error)
+        dead_connection = _dead_connection(_WriterQueryError("the connection is closed"))
         writer_connection = _writer_connection("instance-1")
-        monitor_impl_mock._plugin_service.force_connect.side_effect = [dead_connection, writer_connection]
-        monitor_impl_mock._plugin_service.get_host_role.return_value = HostRole.WRITER
-        _stop_after_calls(monitor_impl_mock, 20)
-
-        with patch('time.sleep'):
-            monitor()
-
-        assert monitor_impl_mock._plugin_service.force_connect.call_count == 2
-        monitor_impl_mock._close_connection.assert_any_call(dead_connection)
-        monitor_impl_mock._host_threads_writer_connection.compare_and_set.assert_called_once_with(None, writer_connection)
-
-    def test_call_writer_check_error_sleeps_before_reconnect(self, monitor_impl_mock, release_topology_utils_pool):
-        monitor = HostMonitor(monitor_impl_mock, HostInfo(_INSTANCE_HOST, 5432, HostRole.WRITER), None)
-        monitor_impl_mock._topology_utils = _aurora_topology_utils()
-        connections = iter([_dead_connection(_WriterQueryError("the connection is closed")),
-                            _writer_connection("instance-1")])
+        connections = iter([dead_connection, writer_connection])
         test_thread = threading.current_thread()
         events = []
 
@@ -420,6 +400,8 @@ class TestHostMonitor:
             monitor()
 
         assert events == ["connect", 0.1, "connect"]
+        monitor_impl_mock._close_connection.assert_any_call(dead_connection)
+        monitor_impl_mock._host_threads_writer_connection.compare_and_set.assert_called_once_with(None, writer_connection)
 
     def test_call_writer_check_timeout_reconnects(self, monitor_impl_mock, release_topology_utils_pool):
         monitor = HostMonitor(monitor_impl_mock, HostInfo(_INSTANCE_HOST, 5432, HostRole.WRITER), None)

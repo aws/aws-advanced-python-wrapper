@@ -583,10 +583,7 @@ class TopologyUtils(ABC):
         cursor_execute_func_with_timeout = preserve_transaction_status_with_timeout(
             self._thread_pool, self._max_timeout_sec, driver_dialect, connection)(self._get_writer_id)
         result = cursor_execute_func_with_timeout(connection)
-        if result:
-            host_id: str = result[0]
-            return host_id
-        return None
+        return result[0] if result else None
 
     def _get_writer_id(self, conn: Connection):
         with closing(conn.cursor()) as cursor:

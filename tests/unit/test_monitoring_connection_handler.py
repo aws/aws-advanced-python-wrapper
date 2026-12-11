@@ -175,7 +175,7 @@ def test_attempt_connection_upgrade_writer_check_error_drops_upgrade_connection(
     writer_conn = MagicMock()
     handler.accept_connection(writer_conn, True, WRITER_EAST)
     handler.attempt_connection_upgrade((WRITER_EAST, READER_EAST))
-    handler._upgrade_done.wait(5)
+    assert handler._upgrade_done.wait(5)
 
     handler.attempt_connection_upgrade(None)
 

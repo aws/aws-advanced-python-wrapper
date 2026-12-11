@@ -18,7 +18,7 @@ from typing import ClassVar, Optional
 
 
 class AttemptState:
-    """What the failover helper and the conftest share about the current test attempt.
+    """What the test helpers and the conftest share about the current test attempt.
 
     The container imports these utils under two package names, so every user imports this module as
     ``tests.integration.container.utils.attempt_state`` to get the one copy.
@@ -26,9 +26,14 @@ class AttemptState:
 
     # The timeit.default_timer() value at which pytest-timeout ends the attempt
     deadline: ClassVar[Optional[float]] = None
-    slow_failover_sec: ClassVar[Optional[float]] = None
+    slow_failover: ClassVar[bool] = False
+    # A connect timeout after the test's own failover, or a failure after it cut connectivity, is not an outage
+    failover_requested: ClassVar[bool] = False
+    connectivity_disabled: ClassVar[bool] = False
 
     @classmethod
     def reset(cls, deadline: Optional[float]) -> None:
         cls.deadline = deadline
-        cls.slow_failover_sec = None
+        cls.slow_failover = False
+        cls.failover_requested = False
+        cls.connectivity_disabled = False
