@@ -184,6 +184,41 @@ def test_dispose_closes_host_monitor_connections(
     assert monitor._monitor_thread.is_alive() is False
 
 
+def test_dispose_closes_connections_of_host_monitors_mid_connect(
+        provider, plugin_service_mock, topology_utils_mock, monitor_service, expiration_clock):
+    topology_utils_mock.get_writer_id_if_connected.return_value = None
+    connections = []
+    host_monitors_connecting = threading.Event()
+    release_host_monitor_connects = threading.Event()
+
+    def connect(*args):
+        connection = MagicMock()
+        connections.append(connection)
+        if len(connections) == 1:
+            return connection
+        if len(connections) >= 4:
+            host_monitors_connecting.set()
+        release_host_monitor_connects.wait(5)
+        return connection
+
+    plugin_service_mock.force_connect.side_effect = connect
+    provider.force_monitoring_refresh(False, 0)
+    monitor = monitor_service.get(ClusterTopologyMonitorImpl, _CLUSTER_ID)
+    assert host_monitors_connecting.wait(5) is True
+
+    expiration_clock[0] += 16 * _MINUTE_NS
+    cleanup = threading.Thread(target=monitor_service._run_cleanup)
+    cleanup.start()
+    cleanup.join(0.2)
+    release_host_monitor_connects.set()
+    cleanup.join(5)
+
+    assert cleanup.is_alive() is False
+    assert [c for c in connections if not c.close.called] == []
+    assert [t.name for t in threading.enumerate() if t.name.startswith(_CLUSTER_ID)] == []
+    assert monitor._monitor_thread.is_alive() is False
+
+
 def test_reader_failover_after_disposal_and_topology_expiry_fails_fast(
         provider, plugin_service_mock, storage_service, monitor_service, expiration_clock, wait_then_return):
     provider.refresh(MagicMock())
