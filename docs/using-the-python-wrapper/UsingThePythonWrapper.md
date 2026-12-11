@@ -84,9 +84,9 @@ Do not use or close a connection in the child that was opened in the parent, bec
 Open connections in each child after the fork.
 
 > [!WARNING]
-> With the MySQL Connector/Python C extension (`use_pure=False`, the default), a child that exits through `sys.exit()`, as Gunicorn workers do, ends the server sessions of the connections it inherited from the parent.
-> This includes connections in the internal pools of `SqlAlchemyPooledConnectionProvider`, even if the child never used the wrapper.
-> A child that exits through `os._exit()` keeps these sessions open, and psycopg and the pure-Python MySQL Connector/Python are not affected.
+> With MySQL Connector/Python, a child that exits through `sys.exit()`, as Gunicorn workers do, can end the server sessions of the connections it inherited from the parent.
+> With the C extension (`use_pure=False`, the default), this includes connections in the internal pools of `SqlAlchemyPooledConnectionProvider`, even if the child never used the wrapper.
+> A child that exits through `os._exit()` keeps these sessions open. psycopg is not affected.
 > To avoid this, open connections only after the fork, or close the parent's connections and call `ConnectionProviderManager.release_resources()` and `release_resources()` in the parent before it forks.
 
 ## Plugins
