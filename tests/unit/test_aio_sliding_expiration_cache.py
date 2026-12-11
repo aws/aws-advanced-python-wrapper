@@ -205,43 +205,6 @@ def test_cache_item_dataclass_holds_value_and_expiration():
     assert item.expiration_time == 12345
 
 
-def test_put_disposes_displaced_item():
-    """put() over an existing key disposes the displaced item (parity with
-    the sync cache's replace-and-dispose semantics)."""
-    async def _body() -> None:
-        disposed: list = []
-
-        async def _dispose(item: int) -> None:
-            disposed.append(item)
-
-        cache: AsyncSlidingExpirationCache[str, int] = AsyncSlidingExpirationCache(
-            item_disposal_func=_dispose)
-        one_minute_ns = 60_000_000_000
-        await cache.put("k", 1, one_minute_ns)
-        await cache.put("k", 2, one_minute_ns)
-        assert cache.get("k") == 2
-        assert disposed == [1]
-
-    asyncio.run(_body())
-
-
-def test_put_replaces_item_before_disposing_old_item():
-    async def inner():
-        values_seen_during_disposal = []
-
-        async def dispose(item):
-            values_seen_during_disposal.append(cache.get("key"))
-
-        cache: AsyncSlidingExpirationCache[str, str] = AsyncSlidingExpirationCache(item_disposal_func=dispose)
-        await cache.put("key", "old", 15_000_000_000)
-
-        await cache.put("key", "new", 15_000_000_000)
-
-        assert values_seen_during_disposal == ["new"]
-
-    asyncio.run(inner())
-
-
 def test_get_expired_item_returns_none(mocker):
     perf_counter_ns = mocker.patch(
         "aws_advanced_python_wrapper.aio.storage.sliding_expiration_cache_async.perf_counter_ns", return_value=0)
@@ -269,5 +232,44 @@ def test_get_expired_non_disposable_item_returns_it(mocker):
 
         assert cache.get("key") == "value"
         assert "key" in cache
+
+    asyncio.run(inner())
+
+
+def test_put_disposes_displaced_item():
+    """put() over an existing key disposes the displaced item (parity with
+    the sync cache's replace-and-dispose semantics)."""
+    async def _body() -> None:
+        disposed: list = []
+
+        async def _dispose(item: int) -> None:
+            disposed.append(item)
+
+        cache: AsyncSlidingExpirationCache[str, int] = AsyncSlidingExpirationCache(
+            item_disposal_func=_dispose)
+        one_minute_ns = 60_000_000_000
+        await cache.put("k", 1, one_minute_ns)
+        await cache.put("k", 2, one_minute_ns)
+        assert cache.get("k") == 2
+        assert disposed == [1]
+
+    asyncio.run(_body())
+
+
+def test_put_replaces_item_without_exposing_absent_key():
+    async def inner():
+        seen_during_disposal = []
+
+        async def dispose(item):
+            seen_during_disposal.append(cache.get("k"))
+
+        cache = AsyncSlidingExpirationCache(item_disposal_func=dispose)
+        one_minute_ns = 60_000_000_000
+        await cache.put("k", 1, one_minute_ns)
+
+        await cache.put("k", 2, one_minute_ns)
+
+        assert seen_during_disposal == [2]
+        assert cache.get("k") == 2
 
     asyncio.run(inner())
