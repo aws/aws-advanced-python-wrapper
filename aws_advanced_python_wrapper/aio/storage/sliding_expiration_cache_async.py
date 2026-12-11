@@ -22,8 +22,8 @@ in shape and semantics. Differences:
 * ``remove`` / ``clear`` / ``cleanup`` are ``async def`` because the
   disposal callback is async (closes pooled async connections).
 * ``should_dispose_func`` stays sync because it's a quick predicate.
-* ``get`` stays sync: it returns ``None`` for an expired item, and
-  ``cleanup`` removes and disposes of it.
+* ``get`` stays sync: it returns ``None`` for an item that ``cleanup``
+  would remove, and leaves the removal and disposal to ``cleanup``.
 
 Cross-loop usage is callers' responsibility — the cache itself uses
 ``asyncio.Lock`` for in-loop write serialization.
@@ -114,8 +114,8 @@ class AsyncSlidingExpirationCache(Generic[K, V]):
         await self.cleanup()
         async with self._write_lock:
             old = self._cdict.put(key, CacheItem(value, perf_counter_ns() + item_expiration_ns))
-            if old is not None and self._item_disposal_func is not None:
-                await self._item_disposal_func(old.item)
+        if old is not None and self._item_disposal_func is not None:
+            await self._item_disposal_func(old.item)
 
     async def remove(self, key: K) -> None:
         async with self._write_lock:

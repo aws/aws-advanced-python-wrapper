@@ -255,3 +255,19 @@ def test_get_expired_item_returns_none(mocker):
         assert "key" not in cache
 
     asyncio.run(inner())
+
+
+def test_get_expired_non_disposable_item_returns_it(mocker):
+    perf_counter_ns = mocker.patch(
+        "aws_advanced_python_wrapper.aio.storage.sliding_expiration_cache_async.perf_counter_ns", return_value=0)
+
+    async def inner():
+        cache: AsyncSlidingExpirationCache[str, str] = AsyncSlidingExpirationCache(
+            cleanup_interval_ns=15_000_000_000, should_dispose_func=lambda item: False)
+        await cache.put("key", "value", 1_000)
+        perf_counter_ns.return_value = 2_000
+
+        assert cache.get("key") == "value"
+        assert "key" in cache
+
+    asyncio.run(inner())

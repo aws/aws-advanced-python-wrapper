@@ -185,25 +185,17 @@ class CustomEndpointMonitor:
                         self._custom_endpoint_host_info.host,
                         endpoint_info,
                         CustomEndpointMonitor._CUSTOM_ENDPOINT_INFO_EXPIRATION_NS)
-                    if cached_info is not None and cached_info == endpoint_info:
-                        elapsed_time = perf_counter_ns() - start_ns
-                        sleep_duration = max(0, self._refresh_rate_ns - elapsed_time)
-                        if self._stop_event.wait(sleep_duration / 1_000_000_000):
-                            break
-                        continue
-
-                    logger.debug(
-                        "CustomEndpointMonitor.DetectedChangeInCustomEndpointInfo",
-                        self._custom_endpoint_host_info.host, endpoint_info)
-
-                    if self._info_changed_counter is not None:
-                        self._info_changed_counter.inc()
+                    if cached_info != endpoint_info:
+                        logger.debug(
+                            "CustomEndpointMonitor.DetectedChangeInCustomEndpointInfo",
+                            self._custom_endpoint_host_info.host, endpoint_info)
+                        if self._info_changed_counter is not None:
+                            self._info_changed_counter.inc()
 
                     elapsed_time = perf_counter_ns() - start_ns
                     sleep_duration = max(0, self._refresh_rate_ns - elapsed_time)
                     if self._stop_event.wait(sleep_duration / 1_000_000_000):
                         break
-                    continue
                 except InterruptedError as e:
                     raise e
                 except Exception as e:

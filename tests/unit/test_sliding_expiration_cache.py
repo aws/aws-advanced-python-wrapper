@@ -125,22 +125,14 @@ def test_put_replaces_item_before_disposing_old_item():
     assert values_seen_during_disposal == ["new"]
 
 
-def test_get_expired_item_returns_none_and_removes_it(cache_clock):
-    cache = SlidingExpirationCache(15_000_000_000)
-    cache.put("key", "value", 1_000)
-    cache_clock.return_value = 2_000
-
-    assert cache.get("key") is None
-    assert 0 == len(cache)
-
-
-def test_get_expired_item_disposes_it(cache_clock):
+def test_get_expired_item_returns_none_and_disposes_it(cache_clock):
     cache = SlidingExpirationCache(15_000_000_000, item_disposal_func=lambda item: item.dispose())
     item = DisposableItem(should_dispose=True)
     cache.put("key", item, 1_000)
     cache_clock.return_value = 2_000
 
     assert cache.get("key") is None
+    assert 0 == len(cache)
     assert item.disposed is True
 
 

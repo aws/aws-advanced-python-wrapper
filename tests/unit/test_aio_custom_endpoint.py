@@ -202,7 +202,7 @@ def _svc(props: Properties) -> AsyncPluginServiceImpl:
 
 
 def test_plugin_subscribes_to_connect_and_network_bound_methods():
-    """C5: sync parity (custom_endpoint_plugin.py:245+270) -- the plugin
+    """Sync parity (CustomEndpointPlugin._SUBSCRIBED_METHODS) -- the plugin
     intercepts CONNECT plus the network-bound execute methods so it can
     re-ensure the monitor before queries run."""
     props = Properties({"host": "h"})
@@ -216,7 +216,7 @@ def test_plugin_subscribes_to_connect_and_network_bound_methods():
 
 
 def test_plugin_threads_refresh_rate_prop_into_monitor_interval():
-    """C2: sync parity (custom_endpoint_plugin.py:321) -- the monitor's
+    """Sync parity (CustomEndpointPlugin._create_monitor_if_absent) -- the monitor's
     refresh cadence comes from CUSTOM_ENDPOINT_INFO_REFRESH_RATE_MS."""
     props = Properties({
         "host": "ep.cluster-custom-abc.us-east-1.rds.amazonaws.com",
@@ -316,8 +316,8 @@ def test_plugin_spawns_monitor_for_custom_endpoint_host():
 
 
 def test_plugin_spawns_monitor_without_cluster_id():
-    """C6: sync parity -- monitor creation requires only the endpoint id +
-    region (custom_endpoint_plugin.py:290-301). CLUSTER_ID (an internal
+    """Sync parity -- monitor creation requires only the endpoint id +
+    region (CustomEndpointPlugin.connect). CLUSTER_ID (an internal
     wrapper alias) must NOT gate membership enforcement."""
     async def _body() -> None:
         aio_cleanup.clear_shutdown_hooks()
@@ -401,7 +401,7 @@ def test_plugin_registers_stop_hook_with_release_resources_async():
 
 
 def test_execute_passes_through_when_no_custom_endpoint_connection():
-    """Sync parity (custom_endpoint_plugin.py:351-352): a connection that
+    """Sync parity (CustomEndpointPlugin.execute): a connection that
     never went through a custom endpoint executes with zero overhead."""
     async def _body() -> None:
         props = Properties({"host": "plain.example.com"})
@@ -418,7 +418,7 @@ def test_execute_passes_through_when_no_custom_endpoint_connection():
 
 
 def test_execute_restarts_stopped_monitor_and_waits_for_info():
-    """Sync parity (custom_endpoint_plugin.py:350-358): execute re-creates
+    """Sync parity (CustomEndpointPlugin.execute): execute re-creates
     an absent/stopped monitor for the recorded custom endpoint and waits
     for its info before running the query."""
     async def _body() -> None:
@@ -493,7 +493,7 @@ def test_execute_raises_when_info_never_arrives():
 def test_connect_records_custom_endpoint_host_for_execute_path():
     """connect() to a custom endpoint records the host so later executes
     can re-ensure the monitor (sync stores _custom_endpoint_host_info the
-    same way, custom_endpoint_plugin.py:287)."""
+    same way in CustomEndpointPlugin.connect)."""
     async def _body() -> None:
         aio_cleanup.clear_shutdown_hooks()
         props = Properties({
