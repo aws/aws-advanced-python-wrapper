@@ -15,20 +15,9 @@
 import sys
 from logging import DEBUG, getLogger
 
-from aws_advanced_python_wrapper import _dbapi
+from aws_advanced_python_wrapper import _dbapi, errors
 from aws_advanced_python_wrapper.cleanup import release_resources
 from aws_advanced_python_wrapper.driver_info import DriverInfo
-from aws_advanced_python_wrapper.errors import (
-    AwsConnectError, AwsWrapperError, ConnectionLifetimeError,
-    ConnectionLifetimeExpiredError, ConnectionLifetimeFailedError,
-    ConnectionLifetimeSuccessError, DecryptionError, EncryptionConfigError,
-    EncryptionError, EncryptionFailedError, EncryptionPluginError,
-    FailoverError, FailoverFailedError, FailoverSuccessError,
-    IntegrityCheckError, InvalidAlgorithmError, InvalidKeyError,
-    InvalidKeyMetadataError, KeyManagementError, MetadataError,
-    QueryTimeoutError, ReadWriteSplittingError,
-    TransactionResolutionUnknownError, TypeConversionError,
-    UnauthorizedMasterKeyError, UnsupportedOperationError)
 from aws_advanced_python_wrapper.utils.utils import LogUtils
 from aws_advanced_python_wrapper.wrapper import AwsWrapperConnection
 
@@ -36,6 +25,12 @@ from aws_advanced_python_wrapper.wrapper import AwsWrapperConnection
 # apilevel/threadsafety/paramstyle). `connect` stays bound to
 # AwsWrapperConnection.connect for back-compat with existing callers.
 _dbapi.install(sys.modules[__name__].__dict__, connect=AwsWrapperConnection.connect)
+
+# Each error sets __module__ to this package, so pickle looks it up here.
+_ERROR_NAMES = tuple(
+    name for name, value in vars(errors).items()
+    if isinstance(value, type) and value.__module__ == __name__ and name not in _dbapi._PEP249_NAMES)
+globals().update({name: getattr(errors, name) for name in _ERROR_NAMES})
 
 __version__ = DriverInfo.DRIVER_VERSION
 
@@ -50,30 +45,5 @@ __all__ = (
     "set_logger",
     *_dbapi._PEP249_NAMES,
     "connect",
-    "AwsWrapperError",
-    "UnsupportedOperationError",
-    "QueryTimeoutError",
-    "FailoverError",
-    "TransactionResolutionUnknownError",
-    "FailoverFailedError",
-    "FailoverSuccessError",
-    "ConnectionLifetimeError",
-    "ConnectionLifetimeExpiredError",
-    "ConnectionLifetimeSuccessError",
-    "ConnectionLifetimeFailedError",
-    "ReadWriteSplittingError",
-    "AwsConnectError",
-    "EncryptionPluginError",
-    "EncryptionError",
-    "IntegrityCheckError",
-    "DecryptionError",
-    "EncryptionFailedError",
-    "InvalidKeyError",
-    "InvalidAlgorithmError",
-    "TypeConversionError",
-    "EncryptionConfigError",
-    "KeyManagementError",
-    "UnauthorizedMasterKeyError",
-    "InvalidKeyMetadataError",
-    "MetadataError",
+    *_ERROR_NAMES,
 )
