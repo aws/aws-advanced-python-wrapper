@@ -23,8 +23,11 @@ import pytest
 
 from aws_advanced_python_wrapper.cluster_topology_monitor import (
     ClusterTopologyMonitorImpl, HostMonitor)
+from aws_advanced_python_wrapper.errors import FailoverFailedError
+from aws_advanced_python_wrapper.failover_v2_plugin import FailoverV2Plugin
 from aws_advanced_python_wrapper.host_list_provider import RdsHostListProvider
 from aws_advanced_python_wrapper.hostinfo import HostInfo, HostRole, Topology
+from aws_advanced_python_wrapper.plugin_service import PluginServiceImpl
 from aws_advanced_python_wrapper.utils import services_container
 from aws_advanced_python_wrapper.utils.events import BatchingEventPublisher
 from aws_advanced_python_wrapper.utils.monitor_service import MonitorService
@@ -518,3 +521,30 @@ def test_dispose_closes_host_monitor_connections(
     assert [c for c in connections if not c.close.called] == []
     assert [t.name for t in threading.enumerate() if t.name.startswith(_CLUSTER_ID)] == []
     assert monitor._monitor_thread.is_alive() is False
+
+
+def test_reader_failover_after_disposal_and_topology_expiry_fails_fast(
+        mocker, provider, plugin_service_mock, storage_service, monitor_service, expiration_clock):
+    provider.refresh(mocker.MagicMock())
+    expiration_clock[0] += 16 * _MINUTE_NS
+    monitor_service._run_cleanup()
+    storage_service.clear(Topology)
+    # Holds the new monitor's first connect, as a real one takes longer than
+    # the zero-timeout refresh that reader failover makes.
+    release_connect = threading.Event()
+    plugin_service_mock.force_connect.side_effect = lambda *args: release_connect.wait(5) and mocker.MagicMock()
+    plugin_service = PluginServiceImpl(
+        mocker.MagicMock(), Properties({"host": "writer.com"}), lambda: None, mocker.MagicMock(), mocker.MagicMock())
+    plugin_service._all_hosts = _topology()
+    plugin_service.host_list_provider = provider
+    props = Properties()
+    WrapperProperties.FAILOVER_TIMEOUT_SEC.set(props, 1)
+    plugin = FailoverV2Plugin(plugin_service, props)
+
+    start_sec = time.perf_counter()
+    with pytest.raises(FailoverFailedError, match="Unable to refresh host list"):
+        plugin._failover_reader()
+    elapsed_sec = time.perf_counter() - start_sec
+    release_connect.set()
+
+    assert elapsed_sec < 0.5
