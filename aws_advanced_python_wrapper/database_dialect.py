@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import (TYPE_CHECKING, Any, Callable, ClassVar, Dict, FrozenSet,
                     List, Optional, Protocol, Sequence, Tuple,
                     runtime_checkable)
@@ -1130,6 +1131,15 @@ class DatabaseDialectManager(DatabaseDialectProvider):
     def _log_current_dialect(self):
         dialect_class = "<null>" if self._dialect is None else type(self._dialect).__name__
         logger.debug("DatabaseDialectManager.CurrentDialectCanUpdate", self._dialect_code, dialect_class, self._can_update)
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        # A parent thread may have held the cache's lock when the process forked.
+        cls._known_endpoint_dialects = CacheMap()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=DatabaseDialectManager._reset_after_fork)
 
 
 class DialectUtils:

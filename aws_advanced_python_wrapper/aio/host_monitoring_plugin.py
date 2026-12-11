@@ -52,6 +52,7 @@ collectable.
 from __future__ import annotations
 
 import asyncio
+import os
 import threading
 import time
 import weakref
@@ -147,6 +148,16 @@ def _register_shutdown_hook_once() -> None:
     if not _shutdown_hook_registered:
         register_shutdown_hook(_stop_all_monitors)
         _shutdown_hook_registered = True
+
+
+def _reset_after_fork() -> None:
+    # A forked child starts with no shutdown hooks, so the hook has to be registered again.
+    global _shutdown_hook_registered
+    _shutdown_hook_registered = False
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_reset_after_fork)
 
 
 def _cleanup_idle_monitors() -> None:

@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING, ClassVar, List, Type, TypeVar
 
 from aws_advanced_python_wrapper import LogUtils
@@ -884,6 +885,15 @@ class PluginServiceImpl(PluginService, HostListProviderService, CanReleaseResour
                     status))
 
         return status
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        # A parent thread may have held the cache's lock when the process forked.
+        cls._host_availability_expiring_cache = CacheMap()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=PluginServiceImpl._reset_after_fork)
 
 
 class PluginCallContext:

@@ -26,6 +26,8 @@ from weakref import WeakSet, ref
 import pytest
 
 from aws_advanced_python_wrapper.aio import cleanup as aio_cleanup
+from aws_advanced_python_wrapper.aio import \
+    host_monitoring_plugin as aio_host_monitoring
 from aws_advanced_python_wrapper.aurora_connection_tracker_plugin import (
     AuroraConnectionTrackerPlugin, OpenedConnectionTracker)
 from aws_advanced_python_wrapper.aws_credentials_manager import \
@@ -33,10 +35,15 @@ from aws_advanced_python_wrapper.aws_credentials_manager import \
 from aws_advanced_python_wrapper.blue_green_plugin import BlueGreenPlugin
 from aws_advanced_python_wrapper.connection_provider import \
     ConnectionProviderManager
+from aws_advanced_python_wrapper.custom_endpoint_plugin import \
+    CustomEndpointMonitor
+from aws_advanced_python_wrapper.database_dialect import DatabaseDialectManager
 from aws_advanced_python_wrapper.encryption import key_manager
 from aws_advanced_python_wrapper.fastest_response_strategy_plugin import \
     HostResponseTimeService
+from aws_advanced_python_wrapper.host_selector import RoundRobinHostSelector
 from aws_advanced_python_wrapper.limitless_plugin import LimitlessRouterService
+from aws_advanced_python_wrapper.plugin_service import PluginServiceImpl
 from aws_advanced_python_wrapper.sql_alchemy_connection_provider import \
     SqlAlchemyPooledConnectionProvider
 from aws_advanced_python_wrapper.utils import decorators, services_container
@@ -153,8 +160,13 @@ def _hold_in_another_thread(lock):
     (lambda: ConnectionProviderManager._reset_after_fork(), lambda: ConnectionProviderManager._lock),
     (lambda: HostResponseTimeService._reset_after_fork(), lambda: HostResponseTimeService._lock),
     (lambda: key_manager._reset_after_fork(), lambda: key_manager._FILTER_LOCK),
+    (lambda: DatabaseDialectManager._reset_after_fork(), lambda: DatabaseDialectManager._known_endpoint_dialects._lock),
+    (lambda: PluginServiceImpl._reset_after_fork(), lambda: PluginServiceImpl._host_availability_expiring_cache._lock),
+    (lambda: RoundRobinHostSelector._reset_after_fork(), lambda: RoundRobinHostSelector._round_robin_cache._lock),
+    (lambda: CustomEndpointMonitor._reset_after_fork(), lambda: CustomEndpointMonitor._custom_endpoint_info_cache._lock),
 ], ids=["tracker_refresh_lock", "limitless_router_lock", "abandoned_connections_lock", "connection_provider_lock",
-        "response_time_service_lock", "kms_filter_lock"])
+        "response_time_service_lock", "kms_filter_lock", "known_endpoint_dialects_lock", "host_availability_lock",
+        "round_robin_lock", "custom_endpoint_info_lock"])
 def test_reset_after_fork_replaces_lock_held_by_parent_thread(reset_after_fork, get_lock):
     release, holder = _hold_in_another_thread(get_lock())
     try:
@@ -177,6 +189,10 @@ def _shared_locks_and_pools() -> dict:
         "response_time_service_lock": HostResponseTimeService._lock,
         "kms_filter_lock": key_manager._FILTER_LOCK,
         "database_pools": SqlAlchemyPooledConnectionProvider._database_pools,
+        "known_endpoint_dialects": DatabaseDialectManager._known_endpoint_dialects,
+        "host_availability": PluginServiceImpl._host_availability_expiring_cache,
+        "round_robin": RoundRobinHostSelector._round_robin_cache,
+        "custom_endpoint_info": CustomEndpointMonitor._custom_endpoint_info_cache,
     }
 
 
@@ -204,3 +220,20 @@ def test_reset_after_fork_keeps_inherited_objects_alive(reset_after_fork, get_in
         assert inherited() is not None
     finally:
         services_container._kept_after_fork.clear()
+
+
+def _efm_shutdown_hook_after_first_use() -> dict:
+    aio_host_monitoring._register_shutdown_hook_once()
+    return {"registered": aio_host_monitoring._stop_all_monitors in aio_cleanup._registered_shutdown_hooks}
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+def test_forked_child_registers_efm_shutdown_hook_again():
+    aio_host_monitoring._register_shutdown_hook_once()
+    try:
+        state = _run_in_forked_child(_efm_shutdown_hook_after_first_use)
+    finally:
+        aio_host_monitoring._reset_monitor_registry()
+        aio_cleanup.clear_shutdown_hooks()
+
+    assert state["registered"] is True

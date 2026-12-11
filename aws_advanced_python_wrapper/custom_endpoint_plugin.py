@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import os
 from threading import Event, Thread
 from time import perf_counter_ns, sleep
 from typing import (TYPE_CHECKING, Any, Callable, ClassVar, Dict, List,
@@ -236,6 +237,15 @@ class CustomEndpointMonitor:
     def close(self):
         logger.debug("CustomEndpointMonitor.StoppingMonitor", self._custom_endpoint_host_info.host)
         CustomEndpointMonitor._custom_endpoint_info_cache.remove(self._custom_endpoint_host_info.host)
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        # A parent thread may have held the cache's lock when the process forked.
+        cls._custom_endpoint_info_cache = CacheMap()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=CustomEndpointMonitor._reset_after_fork)
 
 
 class CustomEndpointPlugin(Plugin):
