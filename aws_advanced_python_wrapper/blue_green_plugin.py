@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import os
 import socket
 from datetime import datetime, timedelta
 from time import perf_counter_ns
@@ -632,6 +633,7 @@ class BlueGreenPlugin(Plugin):
     _SUBSCRIBED_METHODS: Set[str] = {DbApiMethod.CONNECT.method_name}
     _CLOSE_METHODS: ClassVar[Set[str]] = {DbApiMethod.CONNECTION_CLOSE.method_name, DbApiMethod.CURSOR_CLOSE.method_name}
     _status_providers: ClassVar[ConcurrentDict[str, BlueGreenStatusProvider]] = ConcurrentDict()
+    _inherited_status_providers: ClassVar[List[ConcurrentDict[str, BlueGreenStatusProvider]]] = []
 
     def __init__(self, plugin_service: PluginService, props: Properties):
         self._plugin_service = plugin_service
@@ -730,6 +732,12 @@ class BlueGreenPlugin(Plugin):
             self._bg_id,
             lambda key: self._provider_supplier(self._plugin_service, self._props, self._bg_id))
 
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        # Collecting a provider's connection can end the parent's session, so keep the inherited providers referenced.
+        cls._inherited_status_providers.append(cls._status_providers)
+        cls._status_providers = ConcurrentDict()
+
     def execute(self, target: type, method_name: str, execute_func: Callable, *args: Any, **kwargs: Any) -> Any:
         self._reset_routing_time()
         try:
@@ -804,6 +812,10 @@ class BlueGreenPluginFactory(PluginFactory):
 
 
 BlueGreenInterimStatusProcessor = Callable[[BlueGreenRole, BlueGreenInterimStatus], None]
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=BlueGreenPlugin._reset_after_fork)
 
 
 class BlueGreenStatusMonitor:

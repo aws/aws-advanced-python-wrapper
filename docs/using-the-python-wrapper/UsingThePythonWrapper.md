@@ -72,6 +72,20 @@ finally:
 > - No resource leaks occur
 > - The application exits cleanly without hanging
 
+### Forked Processes
+
+Servers such as Gunicorn, uWSGI and Celery fork worker processes from a parent process.
+A forked child does not reuse the monitors, background threads and caches it inherits from the parent.
+The wrapper starts new ones when the child first uses it.
+The child does not close the connections that the parent's monitors use, and `release_resources()` in the child releases only the child's own resources.
+
+Do not use a connection in the child that was opened in the parent, because both processes would share its socket.
+Open connections in each child after the fork.
+
+> [!WARNING]
+> MySQL Connector/Python ends the server session of an inherited connection when the child closes it or no longer references it.
+> To keep the parent's sessions open, close the parent's connections and call `release_resources()` in the parent before it forks.
+
 ## Plugins
 
 The AWS Advanced Python Wrapper uses plugins to execute database API calls. You can think of a plugin as an extensible code module that adds extra logic around any database API calls. The AWS Advanced Python Wrapper has a number of [built-in plugins](#list-of-available-plugins) available for use. 

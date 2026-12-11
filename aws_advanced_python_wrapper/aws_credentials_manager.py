@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import os
 from threading import Lock
 from typing import TYPE_CHECKING, Any, Optional
 
@@ -75,3 +76,14 @@ class AwsCredentialsManager:
             AwsCredentialsManager._clients.clear()
             AwsCredentialsManager._sessions.clear()
         return None
+
+    @staticmethod
+    def _reset_after_fork() -> None:
+        # The clients' pooled HTTPS connections share their sockets with the parent process.
+        AwsCredentialsManager._lock = Lock()
+        AwsCredentialsManager._sessions = {}
+        AwsCredentialsManager._clients = {}
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=AwsCredentialsManager._reset_after_fork)

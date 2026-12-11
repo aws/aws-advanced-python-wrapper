@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 from threading import Thread
 from time import perf_counter_ns
@@ -69,6 +70,15 @@ class OpenedConnectionTracker:
             thread_to_join.join()
         with cls._lock:
             cls._opened_connections.clear()
+
+    @classmethod
+    def _reset_after_fork(cls):
+        # A forked child must not close the parent's connections.
+        cls._opened_connections = {}
+        cls._lock = threading.Lock()
+        cls._prune_thread = None
+        cls._prune_thread_started = False
+        cls._shutdown_event = threading.Event()
 
     @classmethod
     def _prune_connections_loop(cls):
@@ -248,6 +258,10 @@ class OpenedConnectionTracker:
         conn = "".join(conn_parts)
         msg = host + f"[{conn}\n]"
         logger.debug("OpenedConnectionTracker.InvalidatingConnections", msg)
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=OpenedConnectionTracker._reset_after_fork)
 
 
 class AuroraConnectionTrackerPlugin(Plugin):

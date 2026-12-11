@@ -29,12 +29,17 @@ plus a hook for SP-ers to register their per-instance shutdown coroutines
 from __future__ import annotations
 
 import asyncio
+import os
 from typing import Awaitable, Callable, List, Optional
 
 from aws_advanced_python_wrapper.cleanup import \
     release_resources as _sync_release_resources
 
 _registered_shutdown_hooks: List[Callable[[], Awaitable[None]]] = []
+
+if hasattr(os, "register_at_fork"):
+    # The hooks stop the parent's monitors, whose connections a forked child must not close.
+    os.register_at_fork(after_in_child=_registered_shutdown_hooks.clear)
 
 
 def cancel_task_threadsafe(
