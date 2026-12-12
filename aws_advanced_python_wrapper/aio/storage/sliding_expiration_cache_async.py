@@ -108,10 +108,9 @@ class AsyncSlidingExpirationCache(Generic[K, V]):
     async def put(self, key: K, value: V, item_expiration_ns: int) -> None:
         await self.cleanup()
         async with self._write_lock:
-            old = self._cdict.remove(key)
-            if old is not None and self._item_disposal_func is not None:
-                await self._item_disposal_func(old.item)
-            self._cdict.put(key, CacheItem(value, perf_counter_ns() + item_expiration_ns))
+            old = self._cdict.put(key, CacheItem(value, perf_counter_ns() + item_expiration_ns))
+        if old is not None and self._item_disposal_func is not None:
+            await self._item_disposal_func(old.item)
 
     async def remove(self, key: K) -> None:
         async with self._write_lock:
