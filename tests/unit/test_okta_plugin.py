@@ -15,16 +15,20 @@
 from __future__ import annotations
 
 import logging
+import pickle
+import traceback
 from datetime import datetime, timedelta
 
 import pytest
+import requests
 from boto3 import Session
 
 from aws_advanced_python_wrapper.aws_credentials_manager import \
     AwsCredentialsManager
 from aws_advanced_python_wrapper.errors import AwsWrapperError
 from aws_advanced_python_wrapper.hostinfo import HostInfo
-from aws_advanced_python_wrapper.okta_plugin import OktaAuthPlugin
+from aws_advanced_python_wrapper.okta_plugin import (
+    OktaAuthPlugin, OktaCredentialsProviderFactory)
 from aws_advanced_python_wrapper.utils import services_container
 from aws_advanced_python_wrapper.utils.iam_utils import TokenInfo
 from aws_advanced_python_wrapper.utils.log import Logger
@@ -37,6 +41,8 @@ _TEST_TOKEN = "test_token"
 _DEFAULT_PG_PORT = 5432
 _PG_CACHE_KEY = f"us-east-2:pg.testdb.us-east-2.rds.amazonaws.com:{_DEFAULT_PG_PORT}:postgresqlUser"
 _DB_USER = "postgresqlUser"
+_IDP_PASSWORD = "okta-password"
+_SESSION_TOKEN = "okta-session-token"
 
 _PG_HOST_INFO = HostInfo("pg.testdb.us-east-2.rds.amazonaws.com")
 
@@ -82,6 +88,16 @@ def mock_dialect(mocker):
 @pytest.fixture
 def mock_credentials_provider_factory(mocker):
     return mocker.MagicMock()
+
+
+@pytest.fixture
+def okta_props():
+    props = Properties()
+    WrapperProperties.IDP_ENDPOINT.set(props, "example.okta.com")
+    WrapperProperties.APP_ID.set(props, "example-app-id")
+    WrapperProperties.IDP_USERNAME.set(props, "okta-user")
+    WrapperProperties.IDP_PASSWORD.set(props, _IDP_PASSWORD)
+    return props
 
 
 @pytest.fixture(autouse=True)
@@ -269,3 +285,35 @@ def test_connect_debug_log_omits_token(
     assert (_TEST_TOKEN if cached else _GENERATED_TOKEN) not in caplog.text
     assert "token = {}" not in caplog.text
     assert not [c for c in debug.call_args_list if any((_TEST_TOKEN if cached else _GENERATED_TOKEN) in str(a) for a in c.args)]
+
+
+def test_session_token_request_error_omits_password(mocker, mock_plugin_service, okta_props):
+    request = requests.Request(
+        "POST", "https://example.okta.com/api/v1/authn", json={"password": _IDP_PASSWORD}).prepare()
+    mocker.patch("requests.post", side_effect=requests.ConnectionError("Connection refused", request=request))
+    factory = OktaCredentialsProviderFactory(mock_plugin_service, okta_props)
+
+    with pytest.raises(AwsWrapperError) as e_info:
+        factory.get_saml_assertion(okta_props)
+
+    assert e_info.value.driver_error is None
+    assert _IDP_PASSWORD.encode() not in pickle.dumps(e_info.value)
+
+
+def test_saml_request_error_omits_session_token(caplog, mocker, mock_plugin_service, okta_props):
+    session_response = mocker.MagicMock(status_code=200)
+    session_response.json.return_value = {"sessionToken": _SESSION_TOKEN}
+    mocker.patch("requests.post", return_value=session_response)
+    error_text = ("HTTPSConnectionPool(host='example.okta.com', port=443): Max retries exceeded with url: "
+                  f"/app/amazon_aws/example-app-id/sso/saml?onetimetoken={_SESSION_TOKEN}")
+    mocker.patch("requests.get", side_effect=requests.ConnectionError(error_text))
+    factory = OktaCredentialsProviderFactory(mock_plugin_service, okta_props)
+    caplog.set_level(logging.DEBUG)
+
+    with pytest.raises(AwsWrapperError) as e_info:
+        factory.get_saml_assertion(okta_props)
+
+    assert _SESSION_TOKEN not in str(e_info.value)
+    assert _SESSION_TOKEN.encode() not in pickle.dumps(e_info.value)
+    assert _SESSION_TOKEN not in caplog.text
+    assert _SESSION_TOKEN not in "".join(traceback.format_exception(e_info.value))

@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import pickle
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -1094,6 +1095,8 @@ def test_secrets_plugin_json_decode_error_raises_json_decode_key():
                 await plugin._resolve_credentials(host, props)
         assert str(exc.value).startswith(
             "[AwsSecretsManagerPlugin] Error occurred while retrieving credentials")
+        assert exc.value.driver_error is None
+        assert b"not-json" not in pickle.dumps(exc.value)
 
     asyncio.run(_body())
 
