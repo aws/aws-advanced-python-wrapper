@@ -135,8 +135,7 @@ class AsyncCustomEndpointMonitor:
                     # Enforce membership: restrict the host list used by
                     # failover / RWS / connect to the endpoint's members.
                     # StaticMembers map to allowed host ids and
-                    # ExcludedMembers to blocked host ids (mirrors sync
-                    # custom_endpoint_plugin.py:193-194). Setting an attribute
+                    # ExcludedMembers to blocked host ids. Setting an attribute
                     # from this thread is GIL-atomic; filter_hosts reads it on
                     # the event loop (eventual consistency is fine).
                     if self._plugin_service is not None:
@@ -230,7 +229,7 @@ class AsyncCustomEndpointPlugin(AsyncPlugin):
         connection URL (the endpoint name is the leftmost DNS label).
     """
 
-    # Sync parity: custom_endpoint_plugin.py:246+271 -- CONNECT plus the
+    # Sync parity: CustomEndpointPlugin._SUBSCRIBED_METHODS -- CONNECT plus the
     # network-bound execute methods, so an expired/stopped monitor is
     # re-ensured (and its info awaited) before queries run. The async
     # pipeline enumerates concrete method names (same set as
@@ -255,10 +254,10 @@ class AsyncCustomEndpointPlugin(AsyncPlugin):
         self._props = props
         self._monitor: Optional[AsyncCustomEndpointMonitor] = None
         # Recorded on connect to a custom endpoint host; the execute-path
-        # monitor re-ensure (sync custom_endpoint_plugin.py:351-359) keys
+        # monitor re-ensure (sync CustomEndpointPlugin.execute) keys
         # off it.
         self._custom_endpoint_host_info: Optional[HostInfo] = None
-        # Telemetry counter -- mirrors sync custom_endpoint_plugin.py:263's
+        # Telemetry counter -- mirrors sync CustomEndpointPlugin's
         # "customEndpoint.waitForInfo.counter". Emitted only when the
         # plugin actually awaits ``monitor.wait_for_info(...)`` -- the
         # early-return paths (no monitor, wait disabled) skip the inc.
@@ -318,7 +317,7 @@ class AsyncCustomEndpointPlugin(AsyncPlugin):
             execute_func: Callable[..., Awaitable[Any]],
             *args: Any,
             **kwargs: Any) -> Any:
-        # Sync parity: custom_endpoint_plugin.py:351-359 -- if this
+        # Sync parity: CustomEndpointPlugin.execute -- if this
         # connection went through a custom endpoint, re-ensure the monitor
         # is running (it may have been stopped/expired) and wait for its
         # info before letting the query through.
@@ -345,8 +344,8 @@ class AsyncCustomEndpointPlugin(AsyncPlugin):
             props: Properties) -> Optional[AsyncCustomEndpointMonitor]:
         """Return a running monitor, restarting/creating one if needed.
 
-        Mirrors sync ``_create_monitor_if_absent`` (custom_endpoint_plugin.py
-        :310-324): the sync monitor service re-runs an expired monitor; here
+        Mirrors sync ``CustomEndpointPlugin._create_monitor_if_absent``: the
+        sync monitor service re-runs an expired monitor; here
         we rebuild one when the current monitor is absent or stopped.
         """
         if self._monitor is not None and self._monitor.is_running():
@@ -365,8 +364,8 @@ class AsyncCustomEndpointPlugin(AsyncPlugin):
         """Wait for the monitor's first successful refresh, if configured.
 
         No-op when WAIT_FOR_CUSTOM_ENDPOINT_INFO is disabled or the info is
-        already available (sync ``_wait_for_info`` early-return,
-        custom_endpoint_plugin.py:326-329). Raises AwsWrapperError on
+        already available (the early return in sync
+        ``CustomEndpointPlugin._wait_for_info``). Raises AwsWrapperError on
         timeout, mirroring sync's hard-failure contract.
         """
         wait_enabled = WrapperProperties.WAIT_FOR_CUSTOM_ENDPOINT_INFO.get_bool(props)
@@ -397,7 +396,7 @@ class AsyncCustomEndpointPlugin(AsyncPlugin):
         derived from the hostname (the host encodes it), mirroring the sync
         CustomEndpointPlugin -- NOT from a DBClusterIdentifier / IAM_REGION.
         Only the endpoint id + region are required (sync
-        custom_endpoint_plugin.py:291-302); CLUSTER_ID is an internal alias
+        ``CustomEndpointPlugin.connect``); CLUSTER_ID is an internal alias
         kept for logging only and no longer gates monitor creation.
         """
         # Aurora custom endpoint host format:
@@ -417,7 +416,7 @@ class AsyncCustomEndpointPlugin(AsyncPlugin):
         if not region:
             # Can't query RDS describe_db_cluster_endpoints without a region.
             return None
-        # Sync parity: custom_endpoint_plugin.py:322 -- the monitor's refresh
+        # Sync parity: CustomEndpointPlugin._create_monitor_if_absent -- the monitor's refresh
         # cadence comes from CUSTOM_ENDPOINT_INFO_REFRESH_RATE_MS.
         refresh_rate_ms = WrapperProperties.CUSTOM_ENDPOINT_INFO_REFRESH_RATE_MS.get_int(props)
         if refresh_rate_ms is None or refresh_rate_ms <= 0:
