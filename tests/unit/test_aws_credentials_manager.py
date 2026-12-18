@@ -398,3 +398,34 @@ class TestAwsCredentialsManagerBasic:
         mock_rds_client.close.assert_called_once()
         mock_secrets_client.close.assert_called_once()
         mock_sts_client.close.assert_called_once()
+
+
+def test_reset_after_fork_creates_new_clients_without_closing_inherited_ones(host_info, props, region, mocker):
+    inherited_session = mocker.MagicMock(spec=Session)
+    new_session = mocker.MagicMock(spec=Session)
+    mocker.patch('aws_advanced_python_wrapper.aws_credentials_manager.Session',
+                 side_effect=[inherited_session, new_session])
+    inherited_client = AwsCredentialsManager.get_client(
+        "secretsmanager", AwsCredentialsManager.get_session(host_info, props, region), host_info.host, region)
+
+    AwsCredentialsManager._reset_after_fork()
+    session = AwsCredentialsManager.get_session(host_info, props, region)
+    client = AwsCredentialsManager.get_client("secretsmanager", session, host_info.host, region)
+    AwsCredentialsManager.release_resources()
+
+    assert session is new_session
+    assert client is not inherited_client
+    inherited_client.close.assert_not_called()
+
+
+def test_reset_after_fork_replaces_held_credentials_lock():
+    held = AwsCredentialsManager._lock
+    held.acquire()
+    try:
+        AwsCredentialsManager._reset_after_fork()
+
+        lock = AwsCredentialsManager._lock
+        assert lock.acquire(blocking=False) is True
+        lock.release()
+    finally:
+        held.release()

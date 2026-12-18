@@ -45,6 +45,7 @@ from aws_advanced_python_wrapper.encryption.models import (DEFAULT_KEY_SPEC,
 from aws_advanced_python_wrapper.errors import (InvalidKeyMetadataError,
                                                 KeyManagementError,
                                                 UnauthorizedMasterKeyError)
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.properties import WrapperProperties
@@ -103,6 +104,14 @@ class _NoKmsRequestCredentials(logging.Filter):
 # removed.
 _FILTER_LOCK = threading.Lock()
 _filters_installed = False
+
+
+def _reset_after_fork() -> None:
+    global _FILTER_LOCK
+    _FILTER_LOCK = threading.Lock()
+
+
+register_after_fork(_reset_after_fork)
 
 
 def _install_botocore_filters() -> None:

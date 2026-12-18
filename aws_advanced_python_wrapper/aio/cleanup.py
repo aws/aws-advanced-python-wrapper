@@ -33,8 +33,12 @@ from typing import Awaitable, Callable, List, Optional
 
 from aws_advanced_python_wrapper.cleanup import \
     release_resources as _sync_release_resources
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 
 _registered_shutdown_hooks: List[Callable[[], Awaitable[None]]] = []
+
+# The hooks stop the parent's monitors, whose connections a forked child must not close.
+register_after_fork(_registered_shutdown_hooks.clear)
 
 
 def cancel_task_threadsafe(

@@ -30,6 +30,7 @@ from aws_advanced_python_wrapper.hostinfo import HostInfo, HostRole
 from aws_advanced_python_wrapper.pep249_methods import DbApiMethod
 from aws_advanced_python_wrapper.plugin import Plugin
 from aws_advanced_python_wrapper.utils import services_container
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.concurrent import ConcurrentDict
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
@@ -562,3 +563,10 @@ class LimitlessRouterService:
     def clear_cache(self) -> None:
         LimitlessRouterService._force_get_limitless_routers_lock_map.clear()
         self._storage_service.clear(LimitlessRouters)
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        cls._force_get_limitless_routers_lock_map = ConcurrentDict()
+
+
+register_after_fork(LimitlessRouterService._reset_after_fork)

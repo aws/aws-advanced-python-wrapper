@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Optional
 
 from boto3 import Session
 
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.properties import WrapperProperties
 
 if TYPE_CHECKING:
@@ -75,3 +76,13 @@ class AwsCredentialsManager:
             AwsCredentialsManager._clients.clear()
             AwsCredentialsManager._sessions.clear()
         return None
+
+    @staticmethod
+    def _reset_after_fork() -> None:
+        # The clients' pooled HTTPS connections share their sockets with the parent process.
+        AwsCredentialsManager._lock = Lock()
+        AwsCredentialsManager._sessions = {}
+        AwsCredentialsManager._clients = {}
+
+
+register_after_fork(AwsCredentialsManager._reset_after_fork)
