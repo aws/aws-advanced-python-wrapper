@@ -228,7 +228,7 @@ class AdfsCredentialsProviderFactory(SamlCredentialsProviderFactory):
         except IOError as e:
             error_message = "FederatedAuthPlugin.UnhandledException"
             logger.debug(error_message, e)
-            raise AwsWrapperError(Messages.get_formatted(error_message, e), e) from e
+            raise AwsWrapperError(Messages.get_formatted(error_message, e)) from e
 
     def _get_sign_in_page_body(self, url: str, props: Properties) -> str:
         logger.debug("AdfsCredentialsProviderFactory.SignOnPageUrl", url)

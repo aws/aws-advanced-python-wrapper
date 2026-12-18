@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import pickle
 import threading
 from types import SimpleNamespace
 
@@ -231,6 +232,20 @@ def test_failed_to_read_secrets(
     with pytest.raises(AwsWrapperError):
         target_plugin.connect(
             mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, test_properties, True, mock_func)
+
+
+def test_failed_to_parse_secret_keeps_secret_out_of_pickle(
+        mocker, mock_plugin_service, mock_session, mock_func, mock_client, test_properties):
+    mock_client.get_secret_value.return_value = {'SecretString': _TEST_PASSWORD}
+    target_plugin: AwsSecretsManagerPlugin = AwsSecretsManagerPlugin(
+        mock_plugin_service, test_properties, mock_session)
+
+    with pytest.raises(AwsWrapperError) as e_info:
+        target_plugin.connect(
+            mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, test_properties, True, mock_func)
+
+    assert e_info.value.driver_error is None
+    assert _TEST_PASSWORD.encode() not in pickle.dumps(e_info.value)
 
 
 def test_failed_to_get_secrets(

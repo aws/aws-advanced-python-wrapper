@@ -188,8 +188,7 @@ class AwsSecretsManagerPlugin(Plugin):
                         Messages.get_formatted("AwsSecretsManagerPlugin.FailedToFetchDbCredentials", e), e) from e
                 except JSONDecodeError as e:
                     logger.debug("AwsSecretsManagerPlugin.JsonDecodeError", e)
-                    raise AwsWrapperError(
-                        Messages.get_formatted("AwsSecretsManagerPlugin.JsonDecodeError", e), e) from e
+                    raise AwsWrapperError(Messages.get_formatted("AwsSecretsManagerPlugin.JsonDecodeError", e)) from e
                 except EndpointConnectionError as e:
                     logger.debug("AwsSecretsManagerPlugin.EndpointOverrideInvalidConnection", endpoint)
                     raise AwsWrapperError(
