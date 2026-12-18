@@ -40,7 +40,7 @@ HOSTS = (HostInfo("writer.example", 5432, HostRole.WRITER),)
 def _utils(topology=()) -> AsyncAuroraTopologyUtils:
     utils = AsyncAuroraTopologyUtils(
         Properties({"host": "cluster-xyz.us-east-1.rds.amazonaws.com", "port": "5432"}),
-        "SELECT 1", 5432)
+        MagicMock(), "SELECT 1", 5432)
     utils.query_for_topology = AsyncMock(return_value=topology)  # type: ignore[method-assign]
     return utils
 

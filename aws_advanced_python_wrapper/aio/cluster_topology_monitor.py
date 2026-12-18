@@ -880,6 +880,8 @@ def build_probe_host(
         probe_props["host"] = host_info.host
         if host_info.is_port_specified():
             probe_props["port"] = str(host_info.port)
+        # A winning probe becomes the monitoring connection, so it needs autocommit too.
+        probe_props["autocommit"] = True
         conn = await plugin_service.force_connect(host_info, probe_props)
         role = await plugin_service.get_host_role(conn)
         return conn, role
