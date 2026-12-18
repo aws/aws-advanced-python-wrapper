@@ -178,33 +178,24 @@ class CustomEndpointMonitor:
                     endpoint_info = CustomEndpointInfo.from_db_cluster_endpoint(endpoints[0])
                     cached_info = \
                         CustomEndpointMonitor._custom_endpoint_info_cache.get(self._custom_endpoint_host_info.host)
-                    if cached_info is not None and cached_info == endpoint_info:
-                        elapsed_time = perf_counter_ns() - start_ns
-                        sleep_duration = max(0, self._refresh_rate_ns - elapsed_time)
-                        if self._stop_event.wait(sleep_duration / 1_000_000_000):
-                            break
-                        continue
-
-                    logger.debug(
-                        "CustomEndpointMonitor.DetectedChangeInCustomEndpointInfo",
-                        self._custom_endpoint_host_info.host, endpoint_info)
-
-                    # The custom endpoint info has changed, so we need to update the set of allowed/blocked hosts.
-                    hosts = AllowedAndBlockedHosts(endpoint_info.static_members, endpoint_info.excluded_members)
-                    self._plugin_service.allowed_and_blocked_hosts = hosts
+                    # The hosts and the info both expire, so renew them on every poll and not only on a change.
+                    self._plugin_service.allowed_and_blocked_hosts = AllowedAndBlockedHosts(
+                        endpoint_info.static_members, endpoint_info.excluded_members)
                     CustomEndpointMonitor._custom_endpoint_info_cache.put(
                         self._custom_endpoint_host_info.host,
                         endpoint_info,
                         CustomEndpointMonitor._CUSTOM_ENDPOINT_INFO_EXPIRATION_NS)
-
-                    if self._info_changed_counter is not None:
-                        self._info_changed_counter.inc()
+                    if cached_info != endpoint_info:
+                        logger.debug(
+                            "CustomEndpointMonitor.DetectedChangeInCustomEndpointInfo",
+                            self._custom_endpoint_host_info.host, endpoint_info)
+                        if self._info_changed_counter is not None:
+                            self._info_changed_counter.inc()
 
                     elapsed_time = perf_counter_ns() - start_ns
                     sleep_duration = max(0, self._refresh_rate_ns - elapsed_time)
                     if self._stop_event.wait(sleep_duration / 1_000_000_000):
                         break
-                    continue
                 except InterruptedError as e:
                     raise e
                 except Exception as e:

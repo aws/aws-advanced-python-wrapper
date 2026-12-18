@@ -65,6 +65,12 @@ def wait_then_return():
 
 
 @pytest.fixture
+def cache_clock(mocker):
+    return mocker.patch(
+        "aws_advanced_python_wrapper.utils.storage.sliding_expiration_cache.perf_counter_ns", return_value=0)
+
+
+@pytest.fixture
 def timeout_dialect(mocker):
     dialect = PgDriverDialect(Properties({WrapperProperties.SOCKET_TIMEOUT_SEC.name: "0.05"}))
     event = threading.Event()

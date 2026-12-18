@@ -22,7 +22,7 @@ def test_compute_if_absent():
     cache = SlidingExpirationCache(50_000_000)
     result1 = cache.compute_if_absent(1, lambda _: "a", 1)
     original_item_expiration = cache._cdict._dict[1].expiration_time
-    result2 = cache.compute_if_absent(1, lambda _: "b", 5)
+    result2 = cache.compute_if_absent(1, lambda _: "b", 50_000_000)
     updated_item_expiration = cache._cdict._dict[1].expiration_time
 
     assert updated_item_expiration > original_item_expiration
@@ -31,7 +31,7 @@ def test_compute_if_absent():
     assert "a" == cache.get(1)
 
     time.sleep(0.07)  # Python may sleep slightly less than the given value
-    result3 = cache.compute_if_absent(1, lambda _: "b", 5)
+    result3 = cache.compute_if_absent(1, lambda _: "b", 15_000_000_000)
     assert "b" == result3
     assert "b" == cache.get(1)
 
@@ -114,6 +114,29 @@ def test_put_disposes_old_item():
     assert new_item == cache.get("key")
 
 
+def test_put_replaces_item_without_exposing_absent_key():
+    seen_during_disposal = []
+    cache = SlidingExpirationCache(
+        50_000_000, item_disposal_func=lambda item: seen_during_disposal.append(cache.get("key")))
+    cache.put("key", "old", 15_000_000_000)
+
+    cache.put("key", "new", 15_000_000_000)
+
+    assert seen_during_disposal == ["new"]
+    assert "new" == cache.get("key")
+
+
+def test_put_without_disposal_func_never_removes_key(mocker):
+    cache = SlidingExpirationCache(50_000_000)
+    cache.put("key", "old", 15_000_000_000)
+    remove = mocker.spy(cache._cdict, "remove")
+
+    cache.put("key", "new", 15_000_000_000)
+
+    remove.assert_not_called()
+    assert "new" == cache.get("key")
+
+
 class DisposableItem:
     def __init__(self, should_dispose):
         self.should_dispose = should_dispose
@@ -121,3 +144,33 @@ class DisposableItem:
 
     def dispose(self):
         self.disposed = True
+
+
+def test_get_expired_item_returns_none_and_disposes_it(cache_clock):
+    cache = SlidingExpirationCache(15_000_000_000, item_disposal_func=lambda item: item.dispose())
+    item = DisposableItem(should_dispose=True)
+    cache.put("key", item, 1_000)
+    cache_clock.return_value = 2_000
+
+    assert cache.get("key") is None
+    assert 0 == len(cache)
+    assert item.disposed is True
+
+
+def test_get_expired_non_disposable_item_returns_it(cache_clock):
+    cache = SlidingExpirationCache(15_000_000_000, lambda item: item.should_dispose, lambda item: item.dispose())
+    item = DisposableItem(should_dispose=False)
+    cache.put("key", item, 1_000)
+    cache_clock.return_value = 2_000
+
+    assert item == cache.get("key")
+    assert item.disposed is False
+
+
+def test_contains_expired_item_returns_false(cache_clock):
+    cache = SlidingExpirationCache(15_000_000_000)
+    cache.put("key", "value", 1_000)
+    assert "key" in cache
+    cache_clock.return_value = 2_000
+
+    assert "key" not in cache
