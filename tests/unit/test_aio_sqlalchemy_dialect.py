@@ -25,6 +25,8 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+import sqlalchemy.dialects.postgresql.psycopg as sa_psycopg
 from sqlalchemy.dialects.postgresql.psycopg import PGDialectAsync_psycopg
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -63,39 +65,70 @@ def test_async_dialect_import_dbapi_returns_adapter_wrapping_aio_submodule():
     assert adapter.apilevel == "2.0"
 
 
-def test_async_dialect_import_dbapi_sets_exec_status_on_cursor_class():
-    """Regression guard for AttributeError at
-    sqlalchemy/dialects/postgresql/psycopg.py:679 ("'NoneType' object
-    has no attribute 'TUPLES_OK'").
+def test_async_dbapi_connect_returns_adapter_that_runs_queries(mocker):
+    """The connection returned by the DBAPI adapter's ``connect`` must work
+    with SQLAlchemy's async cursor on every supported SQLAlchemy version.
 
-    SA's native ``PGDialectAsync_psycopg.import_dbapi`` has a side
-    effect: it sets ``AsyncAdapt_psycopg_cursor._psycopg_ExecStatus``
-    to ``psycopg.pq.ExecStatus``. SA's async cursor.execute()
-    dereferences ``self._psycopg_ExecStatus.TUPLES_OK`` on every call.
-    Our dialect overrides ``import_dbapi`` wholesale, so without
-    mirroring that side effect the class attribute stays at its
-    default ``None`` and first cursor.execute() crashes.
-
-    This test resets the attribute to None, calls our
-    ``import_dbapi``, and confirms the assignment happens and matches
-    the real ``psycopg.pq.ExecStatus`` (identity check).
+    SQLAlchemy 2.1 builds ``AsyncAdapt_psycopg_connection`` from
+    ``(dbapi, connection)`` and its cursor reads ``dbapi.ExecStatus`` to
+    decide whether to buffer rows; 2.0 takes ``(connection)`` and reads a
+    cursor class attribute set by ``import_dbapi``. A row-returning query
+    returning no rows, or a TypeError at connect, means the adapter is out
+    of step with the installed SQLAlchemy.
     """
     from psycopg.pq import ExecStatus
-    from sqlalchemy.dialects.postgresql.psycopg import \
-        AsyncAdapt_psycopg_cursor
+    from sqlalchemy.util.concurrency import greenlet_spawn
 
-    # Blank slate: ensure the assignment must happen now, not rely
-    # on a prior test's leftover.
-    AsyncAdapt_psycopg_cursor._psycopg_ExecStatus = None
+    native_cursor = MagicMock(name="native_cursor")
+    native_cursor.execute = AsyncMock()
+    native_cursor.fetchall = AsyncMock(return_value=[(1,)])
+    native_cursor.close = AsyncMock()
+    native_cursor.pgresult.status = ExecStatus.TUPLES_OK
+    # psycopg's AsyncCursor.__aenter__ returns the cursor itself.
+    native_cursor.__aenter__ = AsyncMock(return_value=native_cursor)
+    wrapper_conn = MagicMock(name="AsyncAwsWrapperConnection")
+    wrapper_conn.cursor = MagicMock(return_value=native_cursor)
+    connect = mocker.patch.object(
+        aio_wrapper_psycopg, "connect", AsyncMock(return_value=wrapper_conn))
+
+    dbapi = AwsWrapperPGPsycopgAsyncDialect.import_dbapi()
+
+    def _connect_and_query():
+        adapted = dbapi.connect("host=h dbname=db", plugins="failover")
+        cursor = adapted.cursor()
+        cursor.execute("SELECT 1")
+        return adapted, cursor.fetchall()
+
+    adapted, rows = asyncio.run(greenlet_spawn(_connect_and_query))
+
+    connect.assert_awaited_once_with("host=h dbname=db", plugins="failover")
+    assert adapted.driver_connection is wrapper_conn
+    assert rows == [(1,)]
+
+
+@pytest.mark.skipif(
+    not hasattr(sa_psycopg, "AsyncAdaptFallback_psycopg_connection"),
+    reason="SQLAlchemy 2.1 removed the async_fallback mode")
+def test_async_dbapi_connect_supports_async_fallback_on_sqlalchemy_2_0(mocker):
+    """SQLAlchemy 2.0's ``async_fallback=True`` runs the connect coroutine
+    outside a greenlet and returns the fallback adapter; without it the
+    connect raises because ``await_only`` needs a greenlet."""
+    wrapper_conn = MagicMock(name="AsyncAwsWrapperConnection")
+    mocker.patch.object(
+        aio_wrapper_psycopg, "connect", AsyncMock(return_value=wrapper_conn))
+
+    # await_fallback runs the coroutine on the current event loop.
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
     try:
-        AwsWrapperPGPsycopgAsyncDialect.import_dbapi()
-        assert AsyncAdapt_psycopg_cursor._psycopg_ExecStatus is ExecStatus
-        # Sanity: the thing SA's execute() actually reads is present.
-        assert AsyncAdapt_psycopg_cursor._psycopg_ExecStatus.TUPLES_OK \
-            is ExecStatus.TUPLES_OK
+        adapted = AwsWrapperPGPsycopgAsyncDialect.import_dbapi().connect(
+            "host=h dbname=db", async_fallback="true")
     finally:
-        # Restore to the real value so downstream tests don't see None.
-        AsyncAdapt_psycopg_cursor._psycopg_ExecStatus = ExecStatus
+        asyncio.set_event_loop(None)
+        loop.close()
+
+    assert isinstance(adapted, sa_psycopg.AsyncAdaptFallback_psycopg_connection)
+    assert adapted.driver_connection is wrapper_conn
 
 
 # ---- Async resolution via get_async_dialect_cls -------------------------
@@ -216,11 +249,14 @@ def test_async_dialect_type_info_fetch_unwraps_target_connection(mocker):
     wrapper = MagicMock(name="AsyncAwsWrapperConnection")
     wrapper.target_connection = native_conn
 
-    adapted = MagicMock(name="AsyncAdapt_psycopg_connection")
+    # SQLAlchemy 2.1's adapter has no ``await_`` method, so the spec
+    # leaves it out; the dialect must use the module-level await_only.
+    adapted = MagicMock(name="AsyncAdapt_psycopg_connection",
+                        spec=["driver_connection"])
     adapted.driver_connection = wrapper
-    # await_ unwraps the awaitable passed to it synchronously in the
-    # test -- matches SA's ``staticmethod(await_only)`` shape.
-    adapted.await_ = lambda coro: "type-info-sentinel"
+    mocker.patch(
+        "aws_advanced_python_wrapper.sqlalchemy_dialects.pg_async.await_only",
+        side_effect=lambda coro: "type-info-sentinel")
 
     sa_connection = MagicMock()
     sa_connection.connection = adapted
@@ -323,9 +359,11 @@ def test_async_dialect_type_info_fetch_falls_through_without_wrapper(mocker):
         pass
     native = _NativeLike()
 
-    adapted = MagicMock()
+    adapted = MagicMock(spec=["driver_connection"])
     adapted.driver_connection = native
-    adapted.await_ = lambda coro: "ok"
+    mocker.patch(
+        "aws_advanced_python_wrapper.sqlalchemy_dialects.pg_async.await_only",
+        side_effect=lambda coro: "ok")
 
     sa_connection = MagicMock()
     sa_connection.connection = adapted
@@ -338,6 +376,24 @@ def test_async_dialect_type_info_fetch_falls_through_without_wrapper(mocker):
 
     called_arg = fetch_mock.call_args.args[0]
     assert called_arg is native
+
+
+def test_async_dialect_do_ping_runs_select_one_on_target_connection():
+    """``pool_pre_ping`` must reach the native connection without the
+    adapter's ``await_`` method, which SQLAlchemy 2.1 removed; a ping that
+    returns False makes the pool discard every healthy connection."""
+    from sqlalchemy.util.concurrency import greenlet_spawn
+
+    native = MagicMock(name="native_psycopg_AsyncConnection")
+    native.execute = AsyncMock()
+    wrapper = MagicMock(name="AsyncAwsWrapperConnection")
+    wrapper.target_connection = native
+    adapted = MagicMock(spec=["driver_connection"])
+    adapted.driver_connection = wrapper
+
+    dialect = AwsWrapperPGPsycopgAsyncDialect()
+    assert asyncio.run(greenlet_spawn(dialect.do_ping, adapted)) is True
+    native.execute.assert_awaited_once_with("SELECT 1")
 
 
 # ---- is_disconnect classification ---------------------------------------
