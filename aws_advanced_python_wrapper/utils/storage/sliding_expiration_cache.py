@@ -62,10 +62,9 @@ class SlidingExpirationCache(Generic[K, V]):
 
     def put(self, key: K, value: V, item_expiration_ns: int) -> None:
         self.cleanup()
-        old = self._cdict.remove(key)
+        old = self._cdict.put(key, CacheItem(value, perf_counter_ns() + item_expiration_ns))
         if old is not None and self._item_disposal_func is not None:
             self._item_disposal_func(old.item)
-        self._cdict.put(key, CacheItem(value, perf_counter_ns() + item_expiration_ns))
 
     def get(self, key: K) -> Optional[V]:
         self.cleanup()

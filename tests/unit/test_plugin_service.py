@@ -668,3 +668,14 @@ def test_could_not_determine_current_host_raises_resolved_message():
     message = str(exc_info.value)
     assert "The current host could not be determined." in message
     assert "PluginServiceImpl.CouldNotDetermineCurrentHost" not in message
+
+
+def test_force_monitoring_refresh_host_list_empty_topology_fails(mocker):
+    writer = HostInfo("instance-1.xyz.us-east-2.rds.amazonaws.com", 5432, HostRole.WRITER)
+    service, container = _service_with_hosts(mocker, (writer,))
+    service.host_list_provider = mocker.MagicMock()
+    service.host_list_provider.force_monitoring_refresh.return_value = ()
+
+    assert service.force_monitoring_refresh_host_list(True, 5) is False
+    assert service.all_hosts == (writer,)
+    container.plugin_manager.notify_host_list_changed.assert_not_called()

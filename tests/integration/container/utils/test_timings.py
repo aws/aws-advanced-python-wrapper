@@ -61,15 +61,17 @@ WRITER_CHANGED_PROBE_CONNECT_TIMEOUT_SEC: int = 5
 WRITER_CHANGED_PROBE_POLL_INTERVAL_SEC: float = 2.0
 
 # ───── Failover helper deadline ────────────────────────────────────────
-# ``RdsTestUtility.failover_cluster_and_wait_until_writer_changed`` waits
-# for a new writer, for the initial writer to restart as a reader, for the
-# cluster endpoint's DNS and for the other instances. Every wait shares one
-# deadline, so a cluster that stops answering for minutes fails one test
-# instead of running past pytest's 600 s ``--timeout``, which ends the
-# whole session. This bounds one call to about 420 s (one RDS status read,
-# and one connect attempt for each instance, can run past it); the setup
-# hook's waits are separate. A normal failover takes 20 to 35 s.
+# Every wait in the failover helper shares one deadline, so a dead
+# cluster fails one test instead of running past pytest's 600 s
+# ``--timeout``, which ends the whole session. A call is bounded to about
+# 420 s, less when the test's remaining pytest timeout is below this plus
+# ``WRAPPER_FAILOVER_RESERVE_SEC``. A normal failover takes 16 to 35 s.
 FAILOVER_DEADLINE_SEC: float = 420
+# 300 s for the wrapper's own failover (``failover_timeout_sec`` default)
+# plus 30 s for asserts, teardown, helper overrun and pytest-timeout
+# starting before setup. With this much or less left in the test's
+# timeout, the helper fails at once as an outage.
+WRAPPER_FAILOVER_RESERVE_SEC: float = 330
 # How long one failover request gets to produce a new writer before the
 # helper checks whether the initial writer is still the writer.
 WRITER_CHANGE_TIMEOUT_SEC: float = 180
@@ -119,6 +121,9 @@ RDS_EVENTS_BUDGET_SEC: float = 20
 # cluster stopped accepting connections is run once more after this delay,
 # so the instances can come back first.
 CLUSTER_OUTAGE_RERUN_DELAY_SEC: float = 60
+# A failover slower than this means the cluster was slow, so the test is
+# rerun once if that attempt fails for any reason.
+SLOW_FAILOVER_SEC: float = 120
 
 # ───── Long-running failover-during-transaction test ───────────────────
 # ``test_writer_fail_within_transaction_start_transaction`` exercises a
