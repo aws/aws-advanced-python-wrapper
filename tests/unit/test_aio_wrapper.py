@@ -990,6 +990,71 @@ def test_connection_set_autocommit_awaits_driver_dialect():
     fake_dialect.set_autocommit.assert_awaited_once_with(raw_conn, True)
 
 
+def test_connection_set_autocommit_routes_through_the_plugin_pipeline():
+    # set_autocommit must reach the plugins, not just the driver. The driver
+    # dialects declare Connection.autocommit_setter network-bound, and the
+    # connection-lifetime, failover and read/write-splitting plugins all
+    # subscribe to it; applying the value straight to the driver skipped every
+    # one of them, so setting autocommit on a connection past its maximum
+    # lifetime ran on the old physical connection instead of taking the
+    # lifetime action.
+    log: List[str] = []
+    plugin = RecorderPlugin(log)
+    raw_conn = _make_mock_async_conn()
+
+    async def _body() -> None:
+        wrapper = await AsyncAwsWrapperConnection.connect(
+            target=_build_mock_psycopg_connect(raw_conn),
+            conninfo="host=h user=u password=p dbname=d port=5432", **_NAMED_DIALECT,
+            plugins=[plugin],
+        )
+        fake_dialect = MagicMock()
+        fake_dialect.set_autocommit = AsyncMock()
+        wrapper._plugin_service._driver_dialect = fake_dialect
+        await wrapper.set_autocommit(False)
+        # The terminal still ran, on the connection the pipeline settled on.
+        fake_dialect.set_autocommit.assert_awaited_once_with(raw_conn, False)
+
+    asyncio.run(_body())
+    assert f"execute:{DbApiMethod.CONNECTION_AUTOCOMMIT_SETTER.method_name}" in log
+
+
+def test_connection_set_autocommit_lets_a_plugin_block_the_call():
+    # A plugin that raises instead of calling execute_func stops the set from
+    # reaching the driver at all. This is what the connection-lifetime plugin
+    # does on an expired connection (ConnectionLifetimeExpiredError), and what
+    # the direct-to-driver implementation made impossible.
+    raw_conn = _make_mock_async_conn()
+
+    class BlockingPlugin(RecorderPlugin):
+        async def execute(
+                self,
+                target: object,
+                method_name: str,
+                execute_func: Callable[..., Awaitable[Any]],
+                *args: Any,
+                **kwargs: Any) -> Any:
+            if method_name == DbApiMethod.CONNECTION_AUTOCOMMIT_SETTER.method_name:
+                raise AwsWrapperError("blocked by plugin")
+            return await execute_func()
+
+    async def _body() -> None:
+        wrapper = await AsyncAwsWrapperConnection.connect(
+            target=_build_mock_psycopg_connect(raw_conn),
+            conninfo="host=h user=u password=p dbname=d port=5432", **_NAMED_DIALECT,
+            plugins=[BlockingPlugin([])],
+        )
+        fake_dialect = MagicMock()
+        fake_dialect.set_autocommit = AsyncMock()
+        wrapper._plugin_service._driver_dialect = fake_dialect
+
+        with pytest.raises(AwsWrapperError, match="blocked by plugin"):
+            await wrapper.set_autocommit(False)
+        fake_dialect.set_autocommit.assert_not_awaited()
+
+    asyncio.run(_body())
+
+
 def test_connection_isolation_level_roundtrip():
     """``isolation_level`` getter reads the target's attribute; setter
     delegates to the target's ``set_isolation_level`` if present, else

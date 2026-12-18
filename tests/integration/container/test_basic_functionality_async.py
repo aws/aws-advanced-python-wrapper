@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from aws_advanced_python_wrapper.errors import ConnectionLifetimeExpiredError
 from aws_advanced_python_wrapper.utils.properties import (Properties,
                                                           WrapperProperties)
 from tests.integration.container.utils.async_connection_helpers import (
@@ -69,6 +70,44 @@ class TestBasicFunctionalityAsync:
                     await cur.execute("SELECT %s", params=(some_number,))
                     result = await cur.fetchone()
                     assert 1 == result[0]
+            finally:
+                await conn.close()
+                await cleanup_async()
+
+        asyncio.run(inner())
+
+    def test_set_autocommit__reaches_the_plugins_async(
+            self, test_environment: TestEnvironment, test_driver: TestDriver, conn_utils: ConnectionUtils):
+        # The driver dialects declare Connection.autocommit_setter network-bound
+        # and plugins subscribe to it, so set_autocommit() has to go through the
+        # plugin pipeline. The connection-lifetime plugin is the cheapest proof
+        # against a live server: an expired connection must raise on the next
+        # network-bound call, and set_autocommit() is one. A set that reaches the
+        # driver directly returns normally, leaving the caller on a connection
+        # the plugin had already written off.
+        lifetime_ms = 1000
+        p: Properties = Properties({
+            "plugins": "connection_lifetime",
+            "connection_lifetime_ms": lifetime_ms,
+            "connection_lifetime_action": "close",
+            "connect_timeout": 10})
+
+        async def inner() -> None:
+            conn = await connect_async(
+                test_driver=test_driver, connect_params=conn_utils.get_connect_params(), **dict(p))
+            try:
+                # Establish the connection so the plugin has stamped it. Both
+                # async drivers default autocommit off, so this leaves an open
+                # transaction; the plugin defers its action while one is active,
+                # so end it before waiting for the lifetime to pass.
+                async with conn.cursor() as cur:
+                    await cur.execute("SELECT 1")
+                    await cur.fetchone()
+                await conn.rollback()
+                await asyncio.sleep(lifetime_ms / 1000 + 0.5)
+
+                with pytest.raises(ConnectionLifetimeExpiredError):
+                    await conn.set_autocommit(False)
             finally:
                 await conn.close()
                 await cleanup_async()

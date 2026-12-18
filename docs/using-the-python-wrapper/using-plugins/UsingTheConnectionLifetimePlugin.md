@@ -121,6 +121,12 @@ except ConnectionLifetimeExpiredError:
 
 The asynchronous wrapper raises the same errors.
 
+:::warning Reading `autocommit` or `read_only` on the asynchronous wrapper does not check the lifetime
+A property getter cannot await, so `conn.autocommit` and `conn.read_only` read the driver connection directly and return a value from a connection that may already be expired.
+No error is raised.
+Use the coroutines `await conn.get_autocommit()` and `await conn.get_read_only()` where you want the check, and note that `await conn.set_autocommit(...)` and `await conn.set_read_only(...)` do run it.
+:::
+
 ## Connection Pooling
 
 The plugin measures the lifetime of the connection held by one wrapper connection.
