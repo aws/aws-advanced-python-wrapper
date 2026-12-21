@@ -26,16 +26,25 @@ from aws_advanced_python_wrapper.errors import AwsWrapperError
 from aws_advanced_python_wrapper.hostinfo import HostInfo
 from aws_advanced_python_wrapper.okta_plugin import OktaAuthPlugin
 from aws_advanced_python_wrapper.utils import services_container
-from aws_advanced_python_wrapper.utils.iam_utils import TokenInfo
+from aws_advanced_python_wrapper.utils.iam_utils import IamAuthUtils, TokenInfo
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.properties import (Properties,
                                                           WrapperProperties)
+from aws_advanced_python_wrapper.utils.saml_utils import SamlUtils
 
 _GENERATED_TOKEN = "generated_token"
 _TEST_TOKEN = "test_token"
 _DEFAULT_PG_PORT = 5432
-_PG_CACHE_KEY = f"us-east-2:pg.testdb.us-east-2.rds.amazonaws.com:{_DEFAULT_PG_PORT}:postgresqlUser"
+
+
+def _cache_key(props, host="pg.testdb.us-east-2.rds.amazonaws.com", port=_DEFAULT_PG_PORT,
+               region="us-east-2", user="postgresqlUser"):
+    """The token cache key the plugin builds for a connection with these properties."""
+    return IamAuthUtils.get_identity_cache_key(
+        IamAuthUtils.CACHE_KEY_SCOPE_OKTA, OktaAuthPlugin.credentials_identity(props), user, host, port, region)
+
+
 _DB_USER = "postgresqlUser"
 
 _PG_HOST_INFO = HostInfo("pg.testdb.us-east-2.rds.amazonaws.com")
@@ -108,7 +117,8 @@ def test_pg_connect_valid_token_in_cache(mocker, mock_plugin_service, mock_sessi
     WrapperProperties.DB_USER.set(properties, _DB_USER)
     initial_token = TokenInfo(_TEST_TOKEN, datetime.now() + timedelta(minutes=5))
     storage = services_container.get_storage_service()
-    storage.put(TokenInfo, _PG_CACHE_KEY, initial_token)
+    SamlUtils.check_idp_credentials_with_fallback(properties)
+    storage.put(TokenInfo, _cache_key(properties), initial_token)
 
     target_plugin: OktaAuthPlugin = OktaAuthPlugin(mock_plugin_service, mock_session)
     key = "us-east-2:pg.testdb.us-east-2.rds.amazonaws.com:" + str(_DEFAULT_PG_PORT) + ":postgesqlUser"
@@ -124,7 +134,7 @@ def test_pg_connect_valid_token_in_cache(mocker, mock_plugin_service, mock_sessi
 
     mock_client.generate_db_auth_token.assert_not_called()
 
-    actual_token = storage.get(TokenInfo, _PG_CACHE_KEY)
+    actual_token = storage.get(TokenInfo, _cache_key(properties))
     assert _GENERATED_TOKEN != actual_token.token
     assert _TEST_TOKEN == actual_token.token
     assert actual_token.is_expired() is False
@@ -134,7 +144,7 @@ def test_expired_cached_token(mocker, mock_plugin_service, mock_session, mock_fu
     test_props: Properties = Properties({"plugins": "okta", "user": "postgresqlUser", "idp_username": "user", "idp_password": "password"})
     WrapperProperties.DB_USER.set(test_props, _DB_USER)
     initial_token = TokenInfo(_TEST_TOKEN, datetime.now() - timedelta(minutes=5))
-    services_container.get_storage_service().put(TokenInfo, _PG_CACHE_KEY, initial_token)
+    services_container.get_storage_service().put(TokenInfo, _cache_key(test_props), initial_token)
 
     target_plugin: OktaAuthPlugin = OktaAuthPlugin(mock_plugin_service, mock_credentials_provider_factory)
 
@@ -227,7 +237,9 @@ def test_connect_with_specified_iam_host_port_region(mocker,
     WrapperProperties.IAM_REGION.set(properties, expected_region)
     test_token_info = TokenInfo(_TEST_TOKEN, datetime.now() + timedelta(minutes=5))
 
-    key = "us-west-2:pg.testdb.us-west-2.rds.amazonaws.com:" + str(expected_port) + ":specifiedUser"
+    SamlUtils.check_idp_credentials_with_fallback(properties)
+    key = _cache_key(properties, host=expected_host, port=int(expected_port),
+                     region=expected_region, user="specifiedUser")
     services_container.get_storage_service().put(TokenInfo, key, test_token_info)
 
     mock_client.generate_db_auth_token.return_value = f"{_TEST_TOKEN}:{expected_region}"
@@ -249,11 +261,11 @@ def test_connect_with_specified_iam_host_port_region(mocker,
 def test_connect_debug_log_omits_token(
         cached, caplog, mocker, mock_plugin_service, mock_func, mock_client, mock_dialect, mock_credentials_provider_factory):
     mock_client.generate_db_auth_token.return_value = _GENERATED_TOKEN
-    if cached:
-        services_container.get_storage_service().put(
-            TokenInfo, _PG_CACHE_KEY, TokenInfo(_TEST_TOKEN, datetime.now() + timedelta(minutes=5)))
     props: Properties = Properties({"plugins": "okta", "idp_username": "user", "idp_password": "password"})
     WrapperProperties.DB_USER.set(props, _DB_USER)
+    if cached:
+        services_container.get_storage_service().put(
+            TokenInfo, _cache_key(props), TokenInfo(_TEST_TOKEN, datetime.now() + timedelta(minutes=5)))
     caplog.set_level(logging.DEBUG)
     debug = mocker.spy(Logger, "debug")
 

@@ -17,7 +17,7 @@ from __future__ import annotations
 from copy import deepcopy
 from html import unescape
 from re import DOTALL, findall, search
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING, Any, List
 from urllib.parse import urlencode
 
 from aws_advanced_python_wrapper.aws_credentials_manager import \
@@ -104,7 +104,9 @@ class FederatedAuthPlugin(Plugin):
             raise AwsWrapperError(Messages.get_formatted(error_message, host))
 
         user = WrapperProperties.DB_USER.get(props)
-        cache_key: str = IamAuthUtils.get_cache_key(
+        cache_key: str = IamAuthUtils.get_identity_cache_key(
+            IamAuthUtils.CACHE_KEY_SCOPE_FEDERATED_AUTH,
+            FederatedAuthPlugin.credentials_identity(props),
             user,
             host,
             port,
@@ -140,6 +142,17 @@ class FederatedAuthPlugin(Plugin):
                 error_message = "FederatedAuthPlugin.UnhandledException"
                 logger.debug(error_message, e)
                 raise AwsWrapperError(Messages.get_formatted(error_message, e), e) from e
+
+    @staticmethod
+    def credentials_identity(props: Properties) -> List[Any]:
+        """The properties that select the federated identity a token is signed for."""
+        return [WrapperProperties.IDP_ENDPOINT.get(props),
+                WrapperProperties.IDP_PORT.get(props),
+                WrapperProperties.RELAYING_PARTY_ID.get(props),
+                WrapperProperties.IDP_USERNAME.get(props),
+                IamAuthUtils.hash_cache_key_secret(WrapperProperties.IDP_PASSWORD.get(props)),
+                WrapperProperties.IAM_ROLE_ARN.get(props),
+                WrapperProperties.IAM_IDP_ARN.get(props)]
 
     def force_connect(
             self,

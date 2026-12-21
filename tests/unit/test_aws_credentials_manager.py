@@ -18,6 +18,7 @@ from time import sleep
 
 import pytest
 from boto3 import Session
+from botocore.credentials import ReadOnlyCredentials
 
 from aws_advanced_python_wrapper.aws_credentials_manager import \
     AwsCredentialsManager
@@ -68,9 +69,18 @@ def regions():
     return ["us-east-1", "us-west-2", "eu-west-1", "ap-southeast-1", "ca-central-1"]
 
 
+TEST_CREDENTIALS = ReadOnlyCredentials("AKIATESTACCESSKEY", "test-secret-key", None)
+
+
+def _with_credentials(session):
+    """get_client reads the credentials to build its cache key, so a mock has to resolve to some."""
+    session.get_credentials.return_value.get_frozen_credentials.return_value = TEST_CREDENTIALS
+    return session
+
+
 @pytest.fixture
 def mock_session(mocker):
-    session = mocker.MagicMock(spec=Session)
+    session = _with_credentials(mocker.MagicMock(spec=Session))
     mocker.patch('aws_advanced_python_wrapper.aws_credentials_manager.Session', return_value=session)
     return session
 
@@ -99,9 +109,9 @@ class TestAwsCredentialsManagerBasic:
         assert session1 is session2
 
     def test_get_session_different_regions(self, host_info, props, mocker):
-        mock_session1 = mocker.MagicMock(spec=Session)
+        mock_session1 = _with_credentials(mocker.MagicMock(spec=Session))
         mock_session1.region_name = "us-east-1"
-        mock_session2 = mocker.MagicMock(spec=Session)
+        mock_session2 = _with_credentials(mocker.MagicMock(spec=Session))
         mock_session2.region_name = "us-west-2"
 
         mock_session_class = mocker.patch('aws_advanced_python_wrapper.aws_credentials_manager.Session')
@@ -118,8 +128,8 @@ class TestAwsCredentialsManagerBasic:
         host1 = HostInfo("host1.rds.amazonaws.com", 5432)
         host2 = HostInfo("host2.rds.amazonaws.com", 5432)
 
-        mock_session1 = mocker.MagicMock(spec=Session)
-        mock_session2 = mocker.MagicMock(spec=Session)
+        mock_session1 = _with_credentials(mocker.MagicMock(spec=Session))
+        mock_session2 = _with_credentials(mocker.MagicMock(spec=Session))
 
         mock_session_class = mocker.patch('aws_advanced_python_wrapper.aws_credentials_manager.Session')
         mock_session_class.side_effect = [mock_session1, mock_session2]
@@ -169,8 +179,8 @@ class TestAwsCredentialsManagerBasic:
         assert rds_client is not secrets_client
 
     def test_release_resources_clears_caches(self, host_info, props, region, mocker):
-        mock_session1 = mocker.MagicMock(spec=Session)
-        mock_session2 = mocker.MagicMock(spec=Session)
+        mock_session1 = _with_credentials(mocker.MagicMock(spec=Session))
+        mock_session2 = _with_credentials(mocker.MagicMock(spec=Session))
         mock_client = mocker.MagicMock()
 
         mock_session_class = mocker.patch('aws_advanced_python_wrapper.aws_credentials_manager.Session')
@@ -217,7 +227,7 @@ class TestAwsCredentialsManagerBasic:
         results = []
 
         # One session per host
-        mock_sessions = [mocker.MagicMock(spec=Session) for _ in range(num_threads)]
+        mock_sessions = [_with_credentials(mocker.MagicMock(spec=Session)) for _ in range(num_threads)]
         mock_session_class = mocker.patch('aws_advanced_python_wrapper.aws_credentials_manager.Session')
         mock_session_class.side_effect = mock_sessions
 
@@ -249,7 +259,7 @@ class TestAwsCredentialsManagerBasic:
         results = []
 
         # One session per region
-        mock_sessions = {region: mocker.MagicMock(spec=Session) for region in regions}
+        mock_sessions = {region: _with_credentials(mocker.MagicMock(spec=Session)) for region in regions}
 
         def session_factory(region_name=None, **kwargs):
             return mock_sessions[region_name]
@@ -290,7 +300,7 @@ class TestAwsCredentialsManagerBasic:
         assert len(set(id(s) for s in unique_sessions)) == len(regions)
         assert concurrent_counter.get() > 0
 
-    def test_concurrent_get_client_same_parameters(self, host_info, props, region, counter, concurrent_counter, mocker):
+    def test_concurrent_get_client_same_parameters(self, mock_session, host_info, props, region, counter, concurrent_counter, mocker):
         num_threads = 20
         barrier = Barrier(num_threads)
         clients = []
@@ -321,7 +331,7 @@ class TestAwsCredentialsManagerBasic:
         session.client.assert_called_once_with(service_name="rds")
         assert concurrent_counter.get() > 0
 
-    def test_concurrent_get_client_different_services(self, host_info, props, region, counter, concurrent_counter, mocker):
+    def test_concurrent_get_client_different_services(self, mock_session, host_info, props, region, counter, concurrent_counter, mocker):
         num_threads = 20
         services = ["rds", "secretsmanager", "sts", "iam"]
         barrier = Barrier(num_threads)

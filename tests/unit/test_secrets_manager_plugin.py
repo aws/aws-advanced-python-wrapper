@@ -21,6 +21,7 @@ from types import SimpleNamespace
 
 import pytest
 from boto3 import Session
+from botocore.credentials import ReadOnlyCredentials
 from botocore.exceptions import ClientError
 
 from aws_advanced_python_wrapper.aws_credentials_manager import \
@@ -30,6 +31,7 @@ from aws_advanced_python_wrapper.aws_secrets_manager_plugin import (
 from aws_advanced_python_wrapper.errors import AwsWrapperError
 from aws_advanced_python_wrapper.hostinfo import HostInfo
 from aws_advanced_python_wrapper.utils import services_container
+from aws_advanced_python_wrapper.utils.iam_utils import IamAuthUtils
 from aws_advanced_python_wrapper.utils.properties import Properties
 
 _TEST_REGION = "us-east-2"
@@ -43,7 +45,11 @@ _TEST_PORT = 5432
 _VALID_SECRET_STRING = {'SecretString': f'{{"username":"{_TEST_USERNAME}","password":"{_TEST_PASSWORD}"}}'}
 _INVALID_SECRET_STRING = {'SecretString': {"username": "invalid", "password": "invalid"}}
 _TEST_HOST = "test-domain"
-_SECRET_CACHE_KEY = (_TEST_SECRET_ID, _TEST_REGION, _TEST_ENDPOINT)
+_TEST_ACCESS_KEY = "AKIATESTACCESSKEY"
+_TEST_SECRET_KEY = "test-secret-key"
+_TEST_CREDENTIALS = ReadOnlyCredentials(_TEST_ACCESS_KEY, _TEST_SECRET_KEY, None)
+_SECRET_CACHE_KEY = (_TEST_SECRET_ID, _TEST_REGION, _TEST_ENDPOINT,
+                     IamAuthUtils.get_credentials_identity(_TEST_ACCESS_KEY, _TEST_SECRET_KEY, None))
 _TEST_HOST_INFO = HostInfo(_TEST_HOST, _TEST_PORT)
 _TEST_SECRET = SimpleNamespace(username="testUser", password="testPassword")
 _INVALID_TEST_SECRET = SimpleNamespace(username="oldUser", password="oldPassword")
@@ -86,6 +92,7 @@ def mock_client(mocker):
 @pytest.fixture
 def mock_session(mocker):
     session = mocker.MagicMock(spec=Session)
+    session.get_credentials.return_value.get_frozen_credentials.return_value = _TEST_CREDENTIALS
     return session
 
 

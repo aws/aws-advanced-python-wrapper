@@ -27,6 +27,7 @@ from botocore.exceptions import ClientError, EndpointConnectionError
 from aws_advanced_python_wrapper.aws_credentials_manager import \
     AwsCredentialsManager
 from aws_advanced_python_wrapper.utils import services_container
+from aws_advanced_python_wrapper.utils.iam_utils import IamAuthUtils
 
 if TYPE_CHECKING:
     from boto3 import Session
@@ -173,14 +174,16 @@ class AwsSecretsManagerPlugin(Plugin):
 
         try:
             fetched: bool = False
-            cached_secret = self._storage_service.get(Secret, self._secret_key)
+            session = AwsCredentialsManager.get_session(host_info, props, self._secret_key[1])
+            secret_key = self._secret_key + (IamAuthUtils.get_session_credentials_identity(session),)
+            cached_secret = self._storage_service.get(Secret, secret_key)
             self._secret = cached_secret.value if cached_secret is not None else None
             endpoint = self._secret_key[2]
             if not self._secret or force_refetch:
                 try:
-                    self._secret = self._fetch_latest_credentials(host_info, props)
+                    self._secret = self._fetch_latest_credentials(host_info, session)
                     if self._secret:
-                        self._storage_service.put(Secret, self._secret_key, Secret(self._secret), item_expiration_ns=token_expiration_ns)
+                        self._storage_service.put(Secret, secret_key, Secret(self._secret), item_expiration_ns=token_expiration_ns)
                         fetched = True
                 except (ClientError, AttributeError) as e:
                     logger.debug("AwsSecretsManagerPlugin.FailedToFetchDbCredentials", e)
@@ -209,13 +212,14 @@ class AwsSecretsManagerPlugin(Plugin):
             if context is not None:
                 context.close_context()
 
-    def _fetch_latest_credentials(self, host_info: HostInfo, props: Properties):
+    def _fetch_latest_credentials(self, host_info: HostInfo, session: Session):
         """
         Fetches the current credentials from AWS Secrets Manager service.
 
+        :param session: the session whose credentials the cache key was built from, so the secret is
+            fetched with the same identity the entry is keyed under.
         :return: a Secret object containing the credentials fetched from the AWS Secrets Manager service.
         """
-        session = AwsCredentialsManager.get_session(host_info, props, self._secret_key[1])
         client = AwsCredentialsManager.get_client("secretsmanager", session, host_info.host, self._secret_key[1], self._secret_key[2])
 
         secret = _get_secret_value(client, self._secret_key[0])

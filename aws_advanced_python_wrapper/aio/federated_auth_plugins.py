@@ -35,7 +35,7 @@ import re
 import ssl as _ssl
 from datetime import datetime, timedelta
 from html import unescape
-from typing import TYPE_CHECKING, Any, ClassVar, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Optional, Tuple
 from urllib.parse import urlencode, urljoin
 
 from aws_advanced_python_wrapper.aio.auth_plugins import (AsyncAuthPluginBase,
@@ -43,6 +43,8 @@ from aws_advanced_python_wrapper.aio.auth_plugins import (AsyncAuthPluginBase,
 from aws_advanced_python_wrapper.aws_credentials_manager import \
     AwsCredentialsManager
 from aws_advanced_python_wrapper.errors import AwsConnectError, AwsWrapperError
+from aws_advanced_python_wrapper.federated_plugin import FederatedAuthPlugin
+from aws_advanced_python_wrapper.okta_plugin import OktaAuthPlugin
 from aws_advanced_python_wrapper.utils import services_container
 from aws_advanced_python_wrapper.utils.iam_utils import IamAuthUtils, TokenInfo
 from aws_advanced_python_wrapper.utils.log import Logger
@@ -73,19 +75,30 @@ class _RdsTokenMixin:
         self._storage_service.register(
             TokenInfo, item_expiration_time=timedelta(minutes=30))
 
-    @staticmethod
+    _CACHE_KEY_SCOPE: ClassVar[str] = IamAuthUtils.CACHE_KEY_SCOPE_FEDERATED_AUTH
+
+    def _credentials_identity(self, props: Properties) -> List[Any]:
+        return FederatedAuthPlugin.credentials_identity(props)
+
     def _rds_token_cache_key(
+            self,
+            props: Properties,
             host: str,
             port: int,
             user: str,
             region: Optional[str]) -> str:
-        """Cache key for the RDS token -- sync-parity string form
-        (IamAuthUtils.get_cache_key), shared with the sync plugins' entries.
+        """Cache key for the RDS token, shared with the sync plugins' entries.
+
+        The token is signed with the role assumed for the federated user, so the IdP, the user, the
+        user's password and the role are part of the key: connections using different identities, or
+        a password the IdP did not accept, must not reuse a token. The password is kept as an HMAC,
+        not in plain text.
 
         Extracted so ``_resolve_credentials`` and ``_invalidate_cache``
         (plus any future code that touches the cache) stay aligned.
         """
-        return IamAuthUtils.get_cache_key(user, host, port, region)
+        return IamAuthUtils.get_identity_cache_key(
+            self._CACHE_KEY_SCOPE, self._credentials_identity(props), user, host, port, region)
 
     async def _sts_assume_role_with_saml(
             self,
@@ -155,6 +168,7 @@ class _RdsTokenMixin:
 
     async def _cached_rds_token(
             self,
+            props: Properties,
             host: str,
             port: int,
             user: str,
@@ -162,13 +176,14 @@ class _RdsTokenMixin:
         # Sync-parity lookup (federated_plugin.py:114-118): wall-clock
         # TokenInfo expiry, no regeneration grace window.
         token_info = self._storage_service.get(
-            TokenInfo, self._rds_token_cache_key(host, port, user, region))
+            TokenInfo, self._rds_token_cache_key(props, host, port, user, region))
         if token_info is not None and not token_info.is_expired():
             return token_info.token
         return None
 
     def _store_rds_token(
             self,
+            props: Properties,
             host: str,
             port: int,
             user: str,
@@ -180,7 +195,7 @@ class _RdsTokenMixin:
         token_expiry = datetime.now() + timedelta(seconds=ttl_sec)
         self._storage_service.put(
             TokenInfo,
-            self._rds_token_cache_key(host, port, user, region),
+            self._rds_token_cache_key(props, host, port, user, region),
             TokenInfo(token, token_expiry))
 
 
@@ -262,7 +277,7 @@ class AsyncFederatedAuthPlugin(AsyncAuthPluginBase, _RdsTokenMixin):
                 Messages.get_formatted("RdsUtils.UnsupportedHostname", host))
 
         # 1. Token cache check before the expensive SAML round-trip.
-        cached = await self._cached_rds_token(host, int(port), db_user, region)
+        cached = await self._cached_rds_token(props, host, int(port), db_user, region)
         if cached is not None:
             logger.debug("FederatedAuthPlugin.UseCachedToken")
             return db_user, cached, True
@@ -291,7 +306,7 @@ class AsyncFederatedAuthPlugin(AsyncAuthPluginBase, _RdsTokenMixin):
             self._plugin_service, host_info, props, db_user, host, int(port), region, creds,
         )
         ttl_sec = WrapperProperties.IAM_TOKEN_EXPIRATION.get_int(props)
-        self._store_rds_token(host, int(port), db_user, region, token, ttl_sec)
+        self._store_rds_token(props, host, int(port), db_user, region, token, ttl_sec)
         return db_user, token, False
 
     def _invalidate_cache(
@@ -312,7 +327,7 @@ class AsyncFederatedAuthPlugin(AsyncAuthPluginBase, _RdsTokenMixin):
         region = _resolve_iam_region(props, host, host_info)
         self._storage_service.remove(
             TokenInfo,
-            self._rds_token_cache_key(host, int(port), db_user, region))
+            self._rds_token_cache_key(props, host, int(port), db_user, region))
 
     # ---- error-key mapping (parity with sync FederatedAuthPlugin) --------
 
@@ -489,6 +504,11 @@ class AsyncOktaAuthPlugin(AsyncFederatedAuthPlugin):
 
     # Distinct metric per IdP -- matches sync okta_plugin.py:65.
     _FETCH_TOKEN_COUNTER_NAME: ClassVar[str] = "okta.fetch_token.count"
+
+    _CACHE_KEY_SCOPE: ClassVar[str] = IamAuthUtils.CACHE_KEY_SCOPE_OKTA
+
+    def _credentials_identity(self, props: Properties) -> List[Any]:
+        return OktaAuthPlugin.credentials_identity(props)
 
     _OKTA_AUTHN_PATH = "/api/v1/authn"
     _OKTA_APP_SAML_PATH_TEMPLATE = "/app/amazon_aws/{app_id}/sso/saml"
