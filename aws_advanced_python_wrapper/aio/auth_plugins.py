@@ -326,7 +326,28 @@ class AsyncIamAuthPlugin(AsyncAuthPluginBase):
         region = _resolve_iam_region(props, host, host_info)
         if not region:
             return None
-        return IamAuthUtils.get_cache_key(user, host, port, region)
+        return self._cache_key(host_info, props, user, host, port, region)
+
+    def _cache_key(
+            self,
+            host_info: HostInfo,
+            props: Properties,
+            user: str,
+            host: str,
+            port: int,
+            region: str) -> str:
+        """The token cache key, scoped to the credentials that sign the token.
+
+        A token is only valid for the credentials that signed it, so they are part of the key: a
+        connection that signs with different credentials must not be served this token. The session
+        is resolved here and reused for signing, so a token is never cached under a key for
+        credentials other than the ones that signed it.
+        """
+        session = AwsCredentialsManager.get_session(host_info, props, region)
+        return IamAuthUtils.get_identity_cache_key(
+            IamAuthUtils.CACHE_KEY_SCOPE_IAM,
+            [IamAuthUtils.get_session_credentials_identity(session)],
+            user, host, port, region)
 
     async def _resolve_credentials(
             self,
@@ -346,7 +367,7 @@ class AsyncIamAuthPlugin(AsyncAuthPluginBase):
             raise AwsWrapperError(
                 Messages.get_formatted("RdsUtils.UnsupportedHostname", host))
 
-        cache_key = IamAuthUtils.get_cache_key(user, host, port, region)
+        cache_key = self._cache_key(host_info, props, user, host, int(port), region)
 
         ttl_sec = WrapperProperties.IAM_EXPIRATION.get_int(props)
         if not ttl_sec:
@@ -378,7 +399,10 @@ class AsyncIamAuthPlugin(AsyncAuthPluginBase):
         Called by :class:`AsyncAuthPluginBase` when cached credentials
         fail authentication (retry-on-login path).
         """
-        cache_key = self._cache_key_for(host_info, props)
+        try:
+            cache_key = self._cache_key_for(host_info, props)
+        except AwsWrapperError:
+            return
         if cache_key is not None:
             self._storage_service.remove(TokenInfo, cache_key)
 
@@ -471,8 +495,8 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
             self,
             host_info: HostInfo,
             props: Properties) -> Tuple[Optional[str], Optional[str], bool]:
-        cache_key = self._secret_key_for(props)
-        secret_id, region, endpoint = cache_key
+        cache_key = self._secret_key_for(host_info, props)
+        secret_id, region, endpoint, _ = cache_key
 
         # Sync-parity lookup (aws_secrets_manager_plugin.py:158-159): the
         # shared StorageService owns expiration (30-min registration, or the
@@ -547,8 +571,10 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
         return user_key, password_key
 
     def _secret_key_for(
-            self, props: Properties) -> Tuple[str, Optional[str], Optional[str]]:
-        """Return the ``(secret_id, region, endpoint)`` cache key, raising
+            self,
+            host_info: HostInfo,
+            props: Properties) -> Tuple[str, Optional[str], Optional[str], str]:
+        """Return the ``(secret_id, region, endpoint, identity)`` cache key, raising
         ``MissingRequiredConfigParameter`` when a required value is absent.
 
         Mirrors sync ``AwsSecretsManagerPlugin.__init__`` + ``_get_rds_region``
@@ -569,7 +595,9 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
                 "AwsSecretsManagerPlugin.MissingRequiredConfigParameter",
                 WrapperProperties.SECRETS_MANAGER_REGION.name))
         endpoint = WrapperProperties.SECRETS_MANAGER_ENDPOINT.get(props)
-        return (secret_id, region, endpoint)
+        session = AwsCredentialsManager.get_session(host_info, props, region)
+        return (secret_id, region, endpoint,
+                IamAuthUtils.get_session_credentials_identity(session))
 
     def _invalidate_cache(
             self,
@@ -578,7 +606,7 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
         """Drop the cached secret for this (secret_id, region, endpoint) so a
         subsequent ``_resolve_credentials`` call refetches it."""
         try:
-            self._storage_service.remove(Secret, self._secret_key_for(props))
+            self._storage_service.remove(Secret, self._secret_key_for(host_info, props))
         except AwsWrapperError:
             # No valid key derivable (missing secret_id/region) -- nothing to drop.
             pass

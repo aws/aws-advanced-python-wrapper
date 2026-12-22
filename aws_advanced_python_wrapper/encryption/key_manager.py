@@ -82,7 +82,17 @@ class _NoKmsRequestCredentials(logging.Filter):
     the target prefix of every KMS operation, so other services' signed
     requests keep these records. The separate signature record is dropped for
     every service: it doesn't name its service, and other services' sent
-    requests keep their signatures in their other request records."""
+    requests keep their signatures in their other request records.
+
+    The record of the request parameters goes too, even though it holds no
+    credential when the filter runs. Its argument is the request dictionary
+    itself, which the signer fills in afterwards with the signing access key,
+    and a record formats its arguments when a handler writes it, not when it is
+    logged. So its text at filter time is not the text that reaches a log, and
+    the only reliable test is which record it is."""
+
+    _CREDENTIAL_MARKERS = ("authorization", "x-amz-security-token", "signing_access_key")
+    _REQUEST_PARAMS_PREFIX = "Making request for "
 
     def filter(self, record: logging.LogRecord) -> bool:
         try:
@@ -93,8 +103,10 @@ class _NoKmsRequestCredentials(logging.Filter):
             return False
         if "TrentService." not in message:
             return True
+        if message.startswith(self._REQUEST_PARAMS_PREFIX):
+            return False
         lowered = message.lower()
-        return "authorization" not in lowered and "x-amz-security-token" not in lowered
+        return not any(marker in lowered for marker in self._CREDENTIAL_MARKERS)
 
 
 # A logger's filters don't see its children's records, so each filter goes on

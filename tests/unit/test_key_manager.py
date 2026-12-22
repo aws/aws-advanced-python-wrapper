@@ -830,11 +830,7 @@ class TestBotocoreLogFilters:
         assert _records(records, "botocore.auth", "Signature:\n%s") == []
         assert len(signatures) == 2
         assert all(_holding(records, s) == [] for s in signatures)
-        # The unsigned record names the KMS target but carries no credential,
-        # so it stays: the rule needs both parts.
-        making = _records(records, "botocore.endpoint", "Making request for %s with params: %s")
-        assert len(making) == 2
-        assert all("TrentService." in r.getMessage() for r in making)
+        assert _records(records, "botocore.endpoint", "Making request for %s with params: %s") == []
 
     def test_other_services_lose_only_signature_record(self, caplog):
         session = _session()
@@ -966,7 +962,8 @@ class TestBotocoreLogFilterRules:
         ("CanonicalRequest:\n%s", ("X-AMZ-SECURITY-TOKEN:t\nx-amz-target:TrentService.Decrypt",), False),
         ("Signature:\n%s", ("0f3a" * 16,), False),
         ("Signature:\n%s", ("TrentService.Decrypt " + "0f3a" * 16,), False),
-        ("Making request for %s with params: %s", ("Decrypt", "{'X-Amz-Target': 'TrentService.Decrypt'}"), True),
+        ("Making request for %s with params: %s", ("Decrypt", "{'X-Amz-Target': 'TrentService.Decrypt'}"), False),
+        ("Making request for %s with params: %s", ("Decrypt", "{'X-Amz-Target': 'Other.Op'}"), True),
         ("Sending http request: %s", ("{'X-Amz-Target': b'Other.Op', 'Authorization': b'AWS4'}",), True),
         ("Calculating signature using v4 auth.", None, True),
         ("StringToSign:\n%s", ("AWS4-HMAC-SHA256\nSignature:\n" + "0f3a" * 16,), True),

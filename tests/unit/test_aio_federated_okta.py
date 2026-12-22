@@ -691,7 +691,7 @@ def test_federated_stores_token_with_iam_token_expiration_ttl():
 
         captured: dict = {}
 
-        def _capture(host, port, user, region, token, ttl_sec=None):
+        def _capture(props, host, port, user, region, token, ttl_sec=None):
             captured["ttl"] = ttl_sec
 
         plugin._store_rds_token = _capture

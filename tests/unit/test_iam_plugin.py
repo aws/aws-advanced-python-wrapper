@@ -19,6 +19,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from boto3 import Session
+from botocore.credentials import ReadOnlyCredentials
 
 from aws_advanced_python_wrapper.aws_credentials_manager import \
     AwsCredentialsManager
@@ -26,7 +27,7 @@ from aws_advanced_python_wrapper.errors import AwsWrapperError
 from aws_advanced_python_wrapper.hostinfo import HostInfo
 from aws_advanced_python_wrapper.iam_plugin import IamAuthPlugin
 from aws_advanced_python_wrapper.utils import services_container
-from aws_advanced_python_wrapper.utils.iam_utils import TokenInfo
+from aws_advanced_python_wrapper.utils.iam_utils import IamAuthUtils, TokenInfo
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.properties import (Properties,
                                                           WrapperProperties)
@@ -35,7 +36,20 @@ _GENERATED_TOKEN = "generated_token"
 _TEST_TOKEN = "test_token"
 _DEFAULT_PG_PORT = 5432
 _DEFAULT_MYSQL_PORT = 3306
-_PG_CACHE_KEY = f"us-east-2:pg.testdb.us-east-2.rds.amazonaws.com:{_DEFAULT_PG_PORT}:postgresqlUser"
+_TEST_ACCESS_KEY = "AKIATESTACCESSKEY"
+_TEST_SECRET_KEY = "test-secret-key"
+_TEST_CREDENTIALS = ReadOnlyCredentials(_TEST_ACCESS_KEY, _TEST_SECRET_KEY, None)
+
+
+def _cache_key(host, port, region="us-east-2", user="postgresqlUser"):
+    """The token cache key the plugin builds for a connection signed with _TEST_CREDENTIALS."""
+    return IamAuthUtils.get_identity_cache_key(
+        IamAuthUtils.CACHE_KEY_SCOPE_IAM,
+        [IamAuthUtils.get_credentials_identity(_TEST_ACCESS_KEY, _TEST_SECRET_KEY, None)],
+        user, host, port, region)
+
+
+_PG_CACHE_KEY = _cache_key("pg.testdb.us-east-2.rds.amazonaws.com", _DEFAULT_PG_PORT)
 
 _MYSQL_HOST_INFO = HostInfo("mysql.testdb.us-east-2.rds.amazonaws.com")
 _PG_HOST_INFO = HostInfo("pg.testdb.us-east-2.rds.amazonaws.com")
@@ -58,7 +72,9 @@ def mock_client(mocker):
 
 @pytest.fixture
 def mock_session(mocker, mock_client):
-    return mocker.MagicMock(spec=Session)
+    session = mocker.MagicMock(spec=Session)
+    session.get_credentials.return_value.get_frozen_credentials.return_value = _TEST_CREDENTIALS
+    return session
 
 
 @pytest.fixture
@@ -146,7 +162,7 @@ def test_pg_connect_with_invalid_port_fall_backs_to_host_port(
         DBUsername="postgresqlUser"
     )
 
-    actual_token = services_container.get_storage_service().get(TokenInfo, "us-east-2:pg.testdb.us-east-2.rds.amazonaws.com:1234:postgresqlUser")
+    actual_token = services_container.get_storage_service().get(TokenInfo, _cache_key("pg.testdb.us-east-2.rds.amazonaws.com", 1234))
     assert _GENERATED_TOKEN == actual_token.token
     assert actual_token.is_expired() is False
 
@@ -181,7 +197,7 @@ def test_pg_connect_with_invalid_port_and_no_host_port_fall_backs_to_host_port(
     )
 
     actual_token = services_container.get_storage_service().get(
-        TokenInfo, f"us-east-2:pg.testdb.us-east-2.rds.amazonaws.com:{expected_default_pg_port}:postgresqlUser")
+        TokenInfo, _cache_key("pg.testdb.us-east-2.rds.amazonaws.com", expected_default_pg_port))
     assert _GENERATED_TOKEN == actual_token.token
     assert actual_token.is_expired() is False
 
@@ -243,7 +259,7 @@ def test_connect_empty_cache(mocker, mock_plugin_service, mock_connection, mock_
 
 def test_connect_with_specified_port(mocker, mock_plugin_service, mock_session, mock_func, mock_client, mock_dialect):
     test_props: Properties = Properties({"user": "postgresqlUser"})
-    cache_key_with_new_port: str = "us-east-2:pg.testdb.us-east-2.rds.amazonaws.com:1234:postgresqlUser"
+    cache_key_with_new_port: str = _cache_key("pg.testdb.us-east-2.rds.amazonaws.com", 1234)
     initial_token = TokenInfo(f"{_TEST_TOKEN}:1234", datetime.now() + timedelta(minutes=5))
     services_container.get_storage_service().put(TokenInfo, cache_key_with_new_port, initial_token)
 
@@ -276,7 +292,7 @@ def test_connect_with_specified_iam_default_port(mocker, mock_plugin_service, mo
     test_props: Properties = Properties({"user": "postgresqlUser"})
     iam_default_port: str = "9999"
     test_props[WrapperProperties.IAM_DEFAULT_PORT.name] = iam_default_port
-    cache_key_with_new_port = f"us-east-2:pg.testdb.us-east-2.rds.amazonaws.com:{iam_default_port}:postgresqlUser"
+    cache_key_with_new_port = _cache_key("pg.testdb.us-east-2.rds.amazonaws.com", iam_default_port)
     initial_token = TokenInfo(f"{_TEST_TOKEN}:{iam_default_port}", datetime.now() + timedelta(minutes=5))
     services_container.get_storage_service().put(TokenInfo, cache_key_with_new_port, initial_token)
 
@@ -310,7 +326,7 @@ def test_connect_with_specified_region(mocker, mock_plugin_service, mock_session
     iam_region: str = "us-east-1"
 
     # Cache a token with a different region
-    cache_key_with_region = "us-east-2:pg.testdb.us-east-2.rds.amazonaws.com:5432:postgresqlUser"
+    cache_key_with_region = _cache_key("pg.testdb.us-east-2.rds.amazonaws.com", 5432)
     initial_token = TokenInfo("us-east-2", datetime.now() + timedelta(minutes=5))
     services_container.get_storage_service().put(TokenInfo, cache_key_with_region, initial_token)
 
@@ -336,7 +352,8 @@ def test_connect_with_specified_region(mocker, mock_plugin_service, mock_session
         DBUsername="postgresqlUser"
     )
 
-    actual_token = services_container.get_storage_service().get(TokenInfo, "us-east-1:pg.testdb.us-east-2.rds.amazonaws.com:5432:postgresqlUser")
+    actual_token = services_container.get_storage_service().get(
+        TokenInfo, _cache_key("pg.testdb.us-east-2.rds.amazonaws.com", 5432, region="us-east-1"))
     assert f"{_TEST_TOKEN}:{iam_region}" == actual_token.token
     assert actual_token.is_expired() is False
 
@@ -377,7 +394,7 @@ def test_connect_with_specified_host(iam_host: str, mocker, mock_plugin_service,
         DBUsername="postgresqlUser"
     )
 
-    actual_token = services_container.get_storage_service().get(TokenInfo, f"us-east-2:{iam_host}:5432:postgresqlUser")
+    actual_token = services_container.get_storage_service().get(TokenInfo, _cache_key(iam_host, 5432))
     assert actual_token is not None
     assert _GENERATED_TOKEN != actual_token.token
     assert f"{_TEST_TOKEN}:{iam_host}" == actual_token.token

@@ -14,7 +14,6 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
 from typing import TYPE_CHECKING
 
 from aws_advanced_python_wrapper.aws_credentials_manager import \
@@ -99,7 +98,10 @@ class IamAuthPlugin(Plugin):
         port = IamAuthUtils.get_port(props, host_info, self._plugin_service.database_dialect.default_port)
         token_expiration_sec: int = WrapperProperties.IAM_EXPIRATION.get_int(props)
 
-        cache_key: str = IamAuthUtils.get_cache_key(
+        session = AwsCredentialsManager.get_session(host_info, props, region)
+        cache_key: str = IamAuthUtils.get_identity_cache_key(
+            IamAuthUtils.CACHE_KEY_SCOPE_IAM,
+            [IamAuthUtils.get_session_credentials_identity(session)],
             user,
             host,
             port,
@@ -116,9 +118,6 @@ class IamAuthPlugin(Plugin):
             if self._fetch_token_counter is not None:
                 self._fetch_token_counter.inc()
 
-            session_host_info = deepcopy(host_info)
-            session_host_info.host = host
-            session = AwsCredentialsManager.get_session(host_info, props, region)
             token: str = IamAuthUtils.generate_authentication_token(
                 self._plugin_service,
                 user,
@@ -147,9 +146,6 @@ class IamAuthPlugin(Plugin):
             if self._fetch_token_counter is not None:
                 self._fetch_token_counter.inc()
 
-            session_host_info = deepcopy(host_info)
-            session_host_info.host = host
-            session = AwsCredentialsManager.get_session(session_host_info, props, region)
             token = IamAuthUtils.generate_authentication_token(self._plugin_service, user, host, port, region, session)
             self._plugin_service.driver_dialect.set_password(props, token)
             self._storage_service.put(TokenInfo, cache_key, TokenInfo(token, token_expiry))
