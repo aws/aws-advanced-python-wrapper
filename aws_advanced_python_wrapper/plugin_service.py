@@ -58,6 +58,8 @@ from aws_advanced_python_wrapper.aurora_connection_tracker_plugin import \
     AuroraConnectionTrackerPluginFactory
 from aws_advanced_python_wrapper.aws_secrets_manager_plugin import \
     AwsSecretsManagerPluginFactory
+from aws_advanced_python_wrapper.aws_secrets_manager_v2_plugin import \
+    AwsSecretsManagerV2PluginFactory
 from aws_advanced_python_wrapper.connect_time_plugin import \
     ConnectTimePluginFactory
 from aws_advanced_python_wrapper.connection_lifetime_plugin import \
@@ -939,6 +941,7 @@ class PluginManager(CanReleaseResources):
     PLUGIN_FACTORIES: Dict[str, Type[PluginFactory]] = {
         "iam": IamAuthPluginFactory,
         "aws_secrets_manager": AwsSecretsManagerPluginFactory,
+        "aws_secrets_manager_v2": AwsSecretsManagerV2PluginFactory,
         "aurora_connection_tracker": AuroraConnectionTrackerPluginFactory,
         "host_monitoring": HostMonitoringPluginFactory,
         "host_monitoring_v2": HostMonitoringV2PluginFactory,
@@ -987,6 +990,7 @@ class PluginManager(CanReleaseResources):
         FastestResponseStrategyPluginFactory: 600,
         IamAuthPluginFactory: 700,
         AwsSecretsManagerPluginFactory: 800,
+        AwsSecretsManagerV2PluginFactory: 810,
         FederatedAuthPluginFactory: 900,
         LimitlessPluginFactory: 950,
         OktaAuthPluginFactory: 1000,

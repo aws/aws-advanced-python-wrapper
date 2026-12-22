@@ -134,6 +134,8 @@ Metrics can be one of 3 types: counters, gauges or histograms.
 |-----------------------------------------|-------------|---------------------------------------------------------------|
 | secrets_manager.fetch_credentials.count | Counter     | Number of times credentials were fetched from Secrets Manager |
 
+The [AWS Secrets Manager Plugin v2](./using-plugins/UsingTheAwsSecretsManagerPlugin2.md) submits the same counter, but counts only the calls to AWS Secrets Manager.
+
 ### IAM Authentication Plugin
 
 | Metric name           | Metric type | Description                                  |

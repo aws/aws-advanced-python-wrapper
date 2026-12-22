@@ -220,3 +220,17 @@ KMS_CLOUDTRAIL_POLL_SEC: float = 60
 KMS_ROLE_SESSION_SEC: int = 900
 KMS_ROLE_SESSION_EXPIRY_WAIT_SEC: float = KMS_ROLE_SESSION_SEC + 600
 KMS_ROLE_SESSION_EXPIRY_POLL_SEC: float = 30
+
+# ───── Secrets Manager v2 plugin tests ─────────────────────────────────
+# Secrets Manager can return the previous value of a secret for about a
+# second after a write; the rotation tests poll until it returns the new one.
+SECRETS_MANAGER_READ_AFTER_WRITE_TIMEOUT_SEC: float = 15
+SECRETS_MANAGER_READ_AFTER_WRITE_POLL_SEC: float = 0.5
+
+SECRETS_MANAGER_V2_SHORT_EXPIRATION_SEC: int = 1
+# Half a second past the short expiration, the cached secret is stale but still usable.
+SECRETS_MANAGER_V2_STALE_WAIT_SEC: float = SECRETS_MANAGER_V2_SHORT_EXPIRATION_SEC + 0.5
+
+# The delay the stale-secret tests add to each GetSecretValue call; a connect
+# that waited for a call takes at least this long.
+SECRETS_MANAGER_V2_SLOW_FETCH_SEC: float = 3.0

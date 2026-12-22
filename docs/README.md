@@ -22,6 +22,7 @@
         - [Host Availability Strategy](using-the-python-wrapper/HostAvailabilityStrategy.md)
       - [IAM Authentication Plugin](using-the-python-wrapper/using-plugins/UsingTheIamAuthenticationPlugin.md)
       - [AWS Secrets Manager Plugin](using-the-python-wrapper/using-plugins/UsingTheAwsSecretsManagerPlugin.md)
+      - [AWS Secrets Manager Plugin v2](using-the-python-wrapper/using-plugins/UsingTheAwsSecretsManagerPlugin2.md)
       - [Federated Authentication Plugin](using-the-python-wrapper/using-plugins/UsingTheFederatedAuthenticationPlugin.md)
       - [Read Write Splitting Plugin](using-the-python-wrapper/using-plugins/UsingTheReadWriteSplittingPlugin.md)
         - [Reader Selection Strategies](using-the-python-wrapper/ReaderSelectionStrategies.md)

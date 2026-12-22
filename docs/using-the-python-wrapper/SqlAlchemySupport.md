@@ -174,6 +174,7 @@ Plugins are configured identically to non-SA usage — via the `plugins` connect
 | [Host Monitoring Plugin](using-plugins/UsingTheHostMonitoringPlugin.md)                       | `host_monitoring_v2` or `host_monitoring` | <span style="color:yellow;font-size:15px">&check;</span> |
 | [IAM Authentication Plugin](using-plugins/UsingTheIamAuthenticationPlugin.md)                 | `iam`                                     | <span style="color:yellow;font-size:15px">&check;</span> |
 | [AWS Secrets Manager Plugin](using-plugins/UsingTheAwsSecretsManagerPlugin.md)                | `aws_secrets_manager`                     | <span style="color:yellow;font-size:15px">&check;</span> |
+| [AWS Secrets Manager Plugin v2](using-plugins/UsingTheAwsSecretsManagerPlugin2.md)            | `aws_secrets_manager_v2`                  | <span style="color:yellow;font-size:15px">&check;</span> |
 | [Federated Authentication Plugin](using-plugins/UsingTheFederatedAuthenticationPlugin.md)     | `federated_auth`                          | <span style="color:yellow;font-size:15px">&check;</span> |
 | [Okta Authentication Plugin](using-plugins/UsingTheOktaAuthenticationPlugin.md)               | `okta`                                    | <span style="color:yellow;font-size:15px">&check;</span> |
 | [Custom Endpoint Plugin](using-plugins/UsingTheCustomEndpointPlugin.md)                       | `custom_endpoint`                         | <span style="color:yellow;font-size:15px">&check;</span> |

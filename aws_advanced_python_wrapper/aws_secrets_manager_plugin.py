@@ -266,9 +266,18 @@ class AwsSecretsManagerPlugin(Plugin):
             raise AwsWrapperError(
                 Messages.get_formatted("AwsSecretsManagerPlugin.EndpointOverrideMisconfigured", endpoint), e) from e
 
+        self._validate_secret(secret, cache_key)
         if secret:
             store_secret(storage_service, cache_key, secret, self._expiration_sec)
         return secret
+
+    def _validate_secret(self, secret: Any, cache_key: SecretCacheKey) -> None:
+        """
+        Called with each parsed secret before it is stored. This plugin accepts any value.
+
+        :param secret: the parsed secret.
+        :param cache_key: the key the secret will be stored under.
+        """
 
     def _fetch_latest_credentials(self, host_info: HostInfo, session: Session):
         """
@@ -282,7 +291,16 @@ class AwsSecretsManagerPlugin(Plugin):
 
         secret = _get_secret_value(client, self._secret_key[0])
 
-        return loads(secret.get("SecretString"), object_hook=lambda d: SimpleNamespace(**d))
+        return self._parse_secret_string(secret.get("SecretString"))
+
+    def _parse_secret_string(self, secret_string: Any) -> Any:
+        """
+        Parses the SecretString of the fetched secret.
+
+        :param secret_string: the SecretString, or None for a binary secret, for which ``loads`` raises a TypeError.
+        :return: the parsed secret, with each JSON object as a SimpleNamespace.
+        """
+        return loads(secret_string, object_hook=lambda d: SimpleNamespace(**d))
 
     def _apply_secret_to_properties(self, properties: Properties):
         """

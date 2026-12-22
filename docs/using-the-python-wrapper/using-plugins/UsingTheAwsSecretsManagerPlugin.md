@@ -2,6 +2,10 @@
 
 The AWS Advanced Python Wrapper supports usage of database credentials stored as secrets in the [AWS Secrets Manager](https://aws.amazon.com/secrets-manager/) through the AWS Secrets Manager Connection Plugin. When you create a new connection with this plugin enabled, the plugin will retrieve the secret and the connection will be created with the credentials inside that secret.
 
+> [!NOTE]\
+> The [AWS Secrets Manager Plugin v2](./UsingTheAwsSecretsManagerPlugin2.md) connects with an expired cached secret while it fetches the new one in the background.
+> Load either this plugin or the AWS Secrets Manager Plugin v2, not both.
+
 ## Enabling the AWS Secrets Manager Connection Plugin
 > [!WARNING]\
 > This plugin requires the AWS SDK for Python - [Boto3](https://pypi.org/project/boto3/). Boto3 is a runtime dependency and must be resolved. It can be installed via `pip install boto3`.

@@ -15,7 +15,7 @@
 from __future__ import annotations
 
 import threading
-from typing import TYPE_CHECKING, Tuple
+from typing import TYPE_CHECKING, Any, Optional, Tuple
 
 import pytest
 
@@ -26,6 +26,8 @@ from aws_advanced_python_wrapper.aio.plugin_service import \
     AsyncPluginServiceImpl
 from aws_advanced_python_wrapper.aws_secrets_manager_plugin import (
     Secret, get_secret_storage_service)
+from aws_advanced_python_wrapper.aws_secrets_manager_v2_plugin import \
+    SecretRefresher
 from aws_advanced_python_wrapper.connection_provider import \
     ConnectionProviderManager
 from aws_advanced_python_wrapper.database_dialect import DatabaseDialectManager
@@ -53,6 +55,7 @@ def pytest_runtest_setup(item):
     DatabaseDialectManager._known_endpoint_dialects.clear()
     AsyncOpenedConnectionTracker._tracked.clear()
     AsyncDeveloperPlugin.clear()
+    SecretRefresher._pending.clear()
 
     ConnectionProviderManager.reset_provider()
     DatabaseDialectManager.reset_custom_dialect()
@@ -60,9 +63,11 @@ def pytest_runtest_setup(item):
     ExceptionManager.reset_custom_handler()
 
 
-def _wait_then_return(event, value):
-    def wait(*args):
-        event.wait(timeout=1)
+def _wait_then_return(event: threading.Event, value: Any, started: Optional[threading.Event] = None):
+    def wait(*args, **kwargs):
+        if started is not None:
+            started.set()
+        event.wait(timeout=5)
         return value
     return wait
 
@@ -81,6 +86,17 @@ def _put_secret(cache_key: Tuple, value: SimpleNamespace, age_sec: int = 0) -> N
 @pytest.fixture
 def put_secret():
     return _put_secret
+
+
+def _join_refresh_threads() -> None:
+    for thread in threading.enumerate():
+        if thread.name == "aws-sm2-refresh":
+            thread.join(5)
+
+
+@pytest.fixture
+def join_refresh_threads():
+    return _join_refresh_threads
 
 
 @pytest.fixture
