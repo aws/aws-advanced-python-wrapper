@@ -496,7 +496,7 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
             host_info: HostInfo,
             props: Properties) -> Tuple[Optional[str], Optional[str], bool]:
         cache_key = self._secret_key_for(host_info, props)
-        secret_id, region, endpoint, _ = cache_key
+        secret_id, region, endpoint = cache_key[:3]
 
         # Sync-parity lookup (aws_secrets_manager_plugin.py:158-159): the
         # shared StorageService owns expiration (30-min registration, or the
@@ -573,12 +573,11 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
     def _secret_key_for(
             self,
             host_info: HostInfo,
-            props: Properties) -> Tuple[str, Optional[str], Optional[str], str]:
-        """Return the ``(secret_id, region, endpoint, identity)`` cache key, raising
+            props: Properties) -> Tuple[str, Optional[str], Optional[str], str, str, str]:
+        """Return the ``(secret_id, region, endpoint, identity, username_key, password_key)`` cache key, raising
         ``MissingRequiredConfigParameter`` when a required value is absent.
 
-        Mirrors sync ``AwsSecretsManagerPlugin.__init__`` + ``_get_rds_region``
-        (aws_secrets_manager_plugin.py:76-86, 223-238): region comes from the
+        Mirrors sync ``AwsSecretsManagerPlugin.__init__`` and ``_get_rds_region``: region comes from the
         explicit property first, then the secret ARN."""
         secret_id = WrapperProperties.SECRETS_MANAGER_SECRET_ID.get(props)
         if not secret_id:
@@ -596,15 +595,16 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
                 WrapperProperties.SECRETS_MANAGER_REGION.name))
         endpoint = WrapperProperties.SECRETS_MANAGER_ENDPOINT.get(props)
         session = AwsCredentialsManager.get_session(host_info, props, region)
+        user_key, password_key = self._credential_keys(props)
         return (secret_id, region, endpoint,
-                IamAuthUtils.get_session_credentials_identity(session))
+                IamAuthUtils.get_session_credentials_identity(session), user_key, password_key)
 
     def _invalidate_cache(
             self,
             host_info: HostInfo,
             props: Properties) -> None:
-        """Drop the cached secret for this (secret_id, region, endpoint) so a
-        subsequent ``_resolve_credentials`` call refetches it."""
+        """Drop the cached secret for this cache key so a subsequent
+        ``_resolve_credentials`` call refetches it."""
         try:
             self._storage_service.remove(Secret, self._secret_key_for(host_info, props))
         except AwsWrapperError:

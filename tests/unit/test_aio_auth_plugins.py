@@ -1080,6 +1080,33 @@ def test_secrets_plugin_cache_key_includes_endpoint():
     asyncio.run(_body())
 
 
+def test_secrets_plugin_cache_key_includes_secret_key_names():
+    async def _body():
+        base = {
+            "host": "h", "port": "5432",
+            "secrets_manager_secret_id": "my-secret",
+            "secrets_manager_region": "us-east-1",
+        }
+        props1 = Properties(base)
+        props2 = Properties({
+            **base,
+            "secrets_manager_secret_username_key": "db_login",
+            "secrets_manager_secret_password_key": "db_pass",
+        })
+        plugin = AsyncAwsSecretsManagerPlugin(_svc(props1), props1)
+        host = HostInfo("h", 5432)
+        secret = {"username": "u", "password": "p", "db_login": "u2", "db_pass": "p2"}
+
+        with patch.object(AsyncAwsSecretsManagerPlugin, "_fetch_secret_blocking",
+                          return_value=secret) as fetch:
+            await plugin._resolve_credentials(host, props1)
+            user, password, was_cached = await plugin._resolve_credentials(host, props2)
+        assert fetch.call_count == 2
+        assert (user, password, was_cached) == ("u2", "p2", False)
+
+    asyncio.run(_body())
+
+
 def test_secrets_plugin_json_decode_error_raises_json_decode_key():
     """A non-JSON SecretString (JSONDecodeError) surfaces as the JsonDecodeError
     message key rather than being swallowed to {} (sync aws_secrets_manager_plugin.py:171-174)."""

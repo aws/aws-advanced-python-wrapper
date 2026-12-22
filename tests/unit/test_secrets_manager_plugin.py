@@ -49,7 +49,8 @@ _TEST_ACCESS_KEY = "AKIATESTACCESSKEY"
 _TEST_SECRET_KEY = "test-secret-key"
 _TEST_CREDENTIALS = ReadOnlyCredentials(_TEST_ACCESS_KEY, _TEST_SECRET_KEY, None)
 _SECRET_CACHE_KEY = (_TEST_SECRET_ID, _TEST_REGION, _TEST_ENDPOINT,
-                     IamAuthUtils.get_credentials_identity(_TEST_ACCESS_KEY, _TEST_SECRET_KEY, None))
+                     IamAuthUtils.get_credentials_identity(_TEST_ACCESS_KEY, _TEST_SECRET_KEY, None),
+                     "username", "password")
 _TEST_HOST_INFO = HostInfo(_TEST_HOST, _TEST_PORT)
 _TEST_SECRET = SimpleNamespace(username="testUser", password="testPassword")
 _INVALID_TEST_SECRET = SimpleNamespace(username="oldUser", password="oldPassword")
@@ -318,6 +319,27 @@ def test_connect_with_different_secret_keys(
     mock_func.assert_called_once()
     assert _TEST_USERNAME == test_properties.get("user")
     assert _TEST_PASSWORD == test_properties.get("password")
+
+
+def test_connect_with_other_secret_key_names_ignores_cached_secret(
+        mocker, mock_plugin_service, mock_session, mock_func, mock_client, test_properties):
+    storage = services_container.get_storage_service()
+    mock_client.get_secret_value.return_value = {'SecretString': (
+        f'{{"username":"{_TEST_USERNAME}","password":"{_TEST_PASSWORD}",'
+        f'"{_TEST_USERNAME_KEY}":"keyedUser","{_TEST_PASSWORD_KEY}":"keyedPassword"}}')}
+    AwsSecretsManagerPlugin(mock_plugin_service, test_properties, mock_session).connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, Properties(test_properties), True, mock_func)
+
+    keyed_properties = Properties(test_properties)
+    keyed_properties["secrets_manager_secret_username_key"] = _TEST_USERNAME_KEY
+    keyed_properties["secrets_manager_secret_password_key"] = _TEST_PASSWORD_KEY
+    AwsSecretsManagerPlugin(mock_plugin_service, keyed_properties, mock_session).connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, keyed_properties, True, mock_func)
+
+    assert 2 == storage.size(Secret)
+    assert 2 == mock_client.get_secret_value.call_count
+    assert "keyedUser" == keyed_properties.get("user")
+    assert "keyedPassword" == keyed_properties.get("password")
 
 
 def test_connect_drops_botocore_response_body_log(

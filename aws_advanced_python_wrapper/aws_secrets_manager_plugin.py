@@ -175,7 +175,10 @@ class AwsSecretsManagerPlugin(Plugin):
         try:
             fetched: bool = False
             session = AwsCredentialsManager.get_session(host_info, props, self._secret_key[1])
-            secret_key = self._secret_key + (IamAuthUtils.get_session_credentials_identity(session),)
+            secret_key = self._secret_key + (
+                IamAuthUtils.get_session_credentials_identity(session),
+                WrapperProperties.SECRETS_MANAGER_SECRET_USERNAME_KEY.get(props),
+                WrapperProperties.SECRETS_MANAGER_SECRET_PASSWORD_KEY.get(props))
             cached_secret = self._storage_service.get(Secret, secret_key)
             self._secret = cached_secret.value if cached_secret is not None else None
             endpoint = self._secret_key[2]
