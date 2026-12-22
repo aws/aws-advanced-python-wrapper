@@ -66,8 +66,10 @@ def wait_then_return():
 
 @pytest.fixture
 def cache_clock(mocker):
-    return mocker.patch(
-        "aws_advanced_python_wrapper.utils.storage.sliding_expiration_cache.perf_counter_ns", return_value=0)
+    clock = mocker.MagicMock(return_value=0)
+    mocker.patch("aws_advanced_python_wrapper.utils.storage.sliding_expiration_cache.perf_counter_ns", clock)
+    mocker.patch("aws_advanced_python_wrapper.aio.storage.sliding_expiration_cache_async.perf_counter_ns", clock)
+    return clock
 
 
 @pytest.fixture

@@ -178,17 +178,19 @@ def test_register_is_idempotent(storage):
 
 
 def test_get_expired_value_returns_none(storage, publisher, cache_clock):
+    item_expiration_ns = 60_000_000_000
     storage.register(TypeA, item_expiration_time=timedelta(minutes=30))
-    storage.put(TypeA, "key1", "value1", item_expiration_ns=60_000_000_000)
-    cache_clock.return_value = 61_000_000_000
+    storage.put(TypeA, "key1", "value1", item_expiration_ns=item_expiration_ns)
+    cache_clock.return_value = item_expiration_ns + 1
 
     assert storage.get(TypeA, "key1") is None
     publisher.publish.assert_not_called()
 
 
 def test_exists_expired_value_returns_false(storage, cache_clock):
+    item_expiration_ns = 60_000_000_000
     storage.register(TypeA, item_expiration_time=timedelta(minutes=30))
-    storage.put(TypeA, "key1", "value1", item_expiration_ns=60_000_000_000)
-    cache_clock.return_value = 61_000_000_000
+    storage.put(TypeA, "key1", "value1", item_expiration_ns=item_expiration_ns)
+    cache_clock.return_value = item_expiration_ns + 1
 
     assert storage.exists(TypeA, "key1") is False

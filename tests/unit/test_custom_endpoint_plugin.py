@@ -14,8 +14,6 @@
 
 from threading import Event
 
-import pytest
-
 from aws_advanced_python_wrapper.custom_endpoint_plugin import \
     CustomEndpointMonitor
 from aws_advanced_python_wrapper.hostinfo import HostInfo
@@ -31,52 +29,40 @@ _ENDPOINT = {
 }
 
 
-@pytest.fixture
-def session(mocker):
+def _run_until_third_poll_starts(mocker, plugin_service):
     session = mocker.MagicMock()
-    session.client.return_value.describe_db_cluster_endpoints.return_value = {"DBClusterEndpoints": [_ENDPOINT]}
-    return session
+    describe = session.client.return_value.describe_db_cluster_endpoints
+    third_poll_started = Event()
 
+    def describe_endpoint(**kwargs):
+        if describe.call_count == 3:
+            third_poll_started.set()
+        return {"DBClusterEndpoints": [_ENDPOINT]}
 
-def _run_monitor_until(event, plugin_service, session):
+    describe.side_effect = describe_endpoint
     monitor = CustomEndpointMonitor(
         plugin_service, HostInfo(_ENDPOINT_HOST), "my-endpoint", "us-east-2", refresh_rate_ns=1_000_000, session=session)
     try:
-        assert event.wait(timeout=5) is True
+        assert third_poll_started.wait(timeout=5)
     finally:
         monitor.stop()
         monitor._thread.join(timeout=5)
 
 
-def test_monitor_unchanged_info_renews_allowed_and_blocked_hosts(mocker, session):
-    hosts_renewed = Event()
-
-    def set_hosts(hosts):
-        if allowed_and_blocked_hosts.call_count == 2:
-            hosts_renewed.set()
-
-    allowed_and_blocked_hosts = mocker.PropertyMock(side_effect=set_hosts)
+def test_monitor_unchanged_info_renews_allowed_and_blocked_hosts(mocker):
+    allowed_and_blocked_hosts = mocker.PropertyMock()
     plugin_service = mocker.MagicMock()
     type(plugin_service).allowed_and_blocked_hosts = allowed_and_blocked_hosts
 
-    _run_monitor_until(hosts_renewed, plugin_service, session)
+    _run_until_third_poll_starts(mocker, plugin_service)
 
     renewed_hosts = allowed_and_blocked_hosts.call_args_list[1].args[0]
     assert renewed_hosts.allowed_host_ids == {"instance-1", "instance-2"}
 
 
-def test_monitor_unchanged_info_renews_endpoint_info(mocker, session):
-    info_renewed = Event()
-    info_cache = CustomEndpointMonitor._custom_endpoint_info_cache
-    real_put = info_cache.put
+def test_monitor_unchanged_info_renews_endpoint_info(mocker):
+    info_put = mocker.spy(CustomEndpointMonitor._custom_endpoint_info_cache, "put")
 
-    def renew_info(*args):
-        real_put(*args)
-        if info_put.call_count == 2:
-            info_renewed.set()
-
-    info_put = mocker.patch.object(info_cache, "put", side_effect=renew_info)
-
-    _run_monitor_until(info_renewed, mocker.MagicMock(), session)
+    _run_until_third_poll_starts(mocker, mocker.MagicMock())
 
     assert info_put.call_args_list[1].args[0] == _ENDPOINT_HOST

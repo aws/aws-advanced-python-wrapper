@@ -176,19 +176,17 @@ class CustomEndpointMonitor:
                         continue
 
                     endpoint_info = CustomEndpointInfo.from_db_cluster_endpoint(endpoints[0])
-                    cached_info = \
-                        CustomEndpointMonitor._custom_endpoint_info_cache.get(self._custom_endpoint_host_info.host)
-                    # The hosts and the info both expire, so renew them on every poll and not only on a change.
+                    endpoint_host = self._custom_endpoint_host_info.host
+                    info_changed = CustomEndpointMonitor._custom_endpoint_info_cache.get(endpoint_host) != endpoint_info
+
+                    # The hosts and the info both expire, so renew them on every poll.
                     self._plugin_service.allowed_and_blocked_hosts = AllowedAndBlockedHosts(
                         endpoint_info.static_members, endpoint_info.excluded_members)
                     CustomEndpointMonitor._custom_endpoint_info_cache.put(
-                        self._custom_endpoint_host_info.host,
-                        endpoint_info,
-                        CustomEndpointMonitor._CUSTOM_ENDPOINT_INFO_EXPIRATION_NS)
-                    if cached_info != endpoint_info:
-                        logger.debug(
-                            "CustomEndpointMonitor.DetectedChangeInCustomEndpointInfo",
-                            self._custom_endpoint_host_info.host, endpoint_info)
+                        endpoint_host, endpoint_info, CustomEndpointMonitor._CUSTOM_ENDPOINT_INFO_EXPIRATION_NS)
+
+                    if info_changed:
+                        logger.debug("CustomEndpointMonitor.DetectedChangeInCustomEndpointInfo", endpoint_host, endpoint_info)
                         if self._info_changed_counter is not None:
                             self._info_changed_counter.inc()
 

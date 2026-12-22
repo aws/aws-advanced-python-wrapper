@@ -345,8 +345,8 @@ class AsyncCustomEndpointPlugin(AsyncPlugin):
         """Return a running monitor, restarting/creating one if needed.
 
         Mirrors sync ``CustomEndpointPlugin._create_monitor_if_absent``: the
-        sync monitor service re-runs an expired monitor; here
-        we rebuild one when the current monitor is absent or stopped.
+        sync monitor service re-runs an expired monitor; here we rebuild one
+        when the current monitor is absent or stopped.
         """
         if self._monitor is not None and self._monitor.is_running():
             return self._monitor
@@ -416,8 +416,8 @@ class AsyncCustomEndpointPlugin(AsyncPlugin):
         if not region:
             # Can't query RDS describe_db_cluster_endpoints without a region.
             return None
-        # Sync parity: CustomEndpointPlugin._create_monitor_if_absent -- the monitor's refresh
-        # cadence comes from CUSTOM_ENDPOINT_INFO_REFRESH_RATE_MS.
+        # Sync parity: CustomEndpointPlugin._create_monitor_if_absent -- the
+        # monitor's refresh cadence comes from CUSTOM_ENDPOINT_INFO_REFRESH_RATE_MS.
         refresh_rate_ms = WrapperProperties.CUSTOM_ENDPOINT_INFO_REFRESH_RATE_MS.get_int(props)
         if refresh_rate_ms is None or refresh_rate_ms <= 0:
             refresh_rate_ms = 30_000
