@@ -22,8 +22,7 @@ in shape and semantics. Differences:
 * ``remove`` / ``clear`` / ``cleanup`` are ``async def`` because the
   disposal callback is async (closes pooled async connections).
 * ``should_dispose_func`` stays sync because it's a quick predicate.
-* ``get`` stays sync: it returns ``None`` for an item that ``cleanup``
-  would remove, and leaves the removal and disposal to ``cleanup``.
+* ``get`` stays sync, so it does not run ``cleanup``.
 
 Cross-loop usage is callers' responsibility — the cache itself uses
 ``asyncio.Lock`` for in-loop write serialization.

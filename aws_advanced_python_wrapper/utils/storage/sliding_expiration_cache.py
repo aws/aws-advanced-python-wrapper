@@ -70,15 +70,9 @@ class SlidingExpirationCache(Generic[K, V]):
     def get(self, key: K) -> Optional[V]:
         self.cleanup()
         cache_item = self._cdict.get(key)
-        if cache_item is None:
+        if cache_item is None or self._should_cleanup_item(cache_item):
             return None
-        if not self._should_cleanup_item(cache_item):
-            return cache_item.item
-
-        expired_item = self._cdict.remove_key_if(key, self._should_cleanup_item)
-        if expired_item is not None and self._item_disposal_func is not None:
-            self._item_disposal_func(expired_item.item)
-        return None
+        return cache_item.item
 
     def remove(self, key: K):
         cache_item = self._cdict.remove(key)

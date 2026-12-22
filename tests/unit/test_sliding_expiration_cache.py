@@ -146,13 +146,19 @@ class DisposableItem:
         self.disposed = True
 
 
-def test_get_expired_item_returns_none_and_disposes_it(cache_clock):
+def test_get_expired_item_returns_none_and_cleanup_disposes_it(cache_clock):
     cache = SlidingExpirationCache(15_000_000_000, item_disposal_func=lambda item: item.dispose())
     item = DisposableItem(should_dispose=True)
     cache.put("key", item, 1_000)
     cache_clock.return_value = 2_000
 
     assert cache.get("key") is None
+    assert 1 == len(cache)
+    assert item.disposed is False
+
+    cache_clock.return_value = 15_000_000_001
+    cache.cleanup()
+
     assert 0 == len(cache)
     assert item.disposed is True
 

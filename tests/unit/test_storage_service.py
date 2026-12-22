@@ -183,7 +183,6 @@ def test_get_expired_value_returns_none(storage, publisher, cache_clock):
     cache_clock.return_value = 61_000_000_000
 
     assert storage.get(TypeA, "key1") is None
-    assert storage.size(TypeA) == 0
     publisher.publish.assert_not_called()
 
 
