@@ -384,3 +384,63 @@ def test_connect_keeps_other_botocore_parsers_logs(
     assert _TEST_PASSWORD == test_properties.get("password")
     assert "other-thread-pw" in caplog.text
     assert "after-fetch-pw" in caplog.text
+
+
+def test_connect_refetches_secret_older_than_own_expiration(
+        mocker, mock_plugin_service, mock_session, mock_func, mock_client, test_properties, put_secret):
+    put_secret(_SECRET_CACHE_KEY, _INVALID_TEST_SECRET, age_sec=10)
+    test_properties["secrets_manager_expiration"] = "5"
+
+    AwsSecretsManagerPlugin(mock_plugin_service, test_properties, mock_session).connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, test_properties, True, mock_func)
+
+    mock_client.get_secret_value.assert_called_once()
+    assert _TEST_USERNAME == test_properties.get("user")
+
+
+def test_connect_uses_secret_younger_than_own_expiration(
+        mocker, mock_plugin_service, mock_session, mock_func, mock_client, test_properties, put_secret):
+    put_secret(_SECRET_CACHE_KEY, _TEST_SECRET, age_sec=10)
+    test_properties["secrets_manager_expiration"] = "60"
+
+    AwsSecretsManagerPlugin(mock_plugin_service, test_properties, mock_session).connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, test_properties, True, mock_func)
+
+    mock_client.get_secret_value.assert_not_called()
+
+
+def test_connect_keeps_secret_in_storage_for_cache_disposal_time(
+        mocker, mock_plugin_service, mock_session, mock_func, test_properties):
+    put = mocker.spy(services_container.get_storage_service(), "put")
+    test_properties["secrets_manager_expiration"] = "5"
+
+    AwsSecretsManagerPlugin(mock_plugin_service, test_properties, mock_session).connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, test_properties, True, mock_func)
+
+    assert 30 * 60 * 1_000_000_000 == put.call_args.kwargs["item_expiration_ns"]
+
+
+def test_connect_after_release_resources_fetches_secret(
+        mocker, mock_plugin_service, mock_session, mock_func, mock_client, test_properties):
+    target_plugin = AwsSecretsManagerPlugin(mock_plugin_service, test_properties, mock_session)
+    services_container.release_resources()
+
+    target_plugin.connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, test_properties, True, mock_func)
+
+    mock_client.get_secret_value.assert_called_once()
+    assert 1 == services_container.get_storage_service().size(Secret)
+
+
+def test_fetch_that_ends_after_release_resources_starts_no_services(
+        mocker, mock_plugin_service, mock_session, mock_func, mock_client, test_properties):
+    def _release_during_fetch(**kwargs):
+        services_container.release_resources()
+        return _VALID_SECRET_STRING
+    mock_client.get_secret_value.side_effect = _release_during_fetch
+
+    AwsSecretsManagerPlugin(mock_plugin_service, test_properties, mock_session).connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, test_properties, True, mock_func)
+
+    assert _TEST_USERNAME == test_properties.get("user")
+    assert "BatchingEventPublisher" not in [thread.name for thread in threading.enumerate()]

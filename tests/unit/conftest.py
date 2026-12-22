@@ -12,7 +12,10 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
+from __future__ import annotations
+
 import threading
+from typing import TYPE_CHECKING, Tuple
 
 import pytest
 
@@ -21,6 +24,8 @@ from aws_advanced_python_wrapper.aio.aurora_connection_tracker import \
 from aws_advanced_python_wrapper.aio.minor_plugins import AsyncDeveloperPlugin
 from aws_advanced_python_wrapper.aio.plugin_service import \
     AsyncPluginServiceImpl
+from aws_advanced_python_wrapper.aws_secrets_manager_plugin import (
+    Secret, get_secret_storage_service)
 from aws_advanced_python_wrapper.connection_provider import \
     ConnectionProviderManager
 from aws_advanced_python_wrapper.database_dialect import DatabaseDialectManager
@@ -32,6 +37,9 @@ from aws_advanced_python_wrapper.plugin_service import PluginServiceImpl
 from aws_advanced_python_wrapper.utils import services_container
 from aws_advanced_python_wrapper.utils.properties import (Properties,
                                                           WrapperProperties)
+
+if TYPE_CHECKING:
+    from types import SimpleNamespace
 
 
 def pytest_runtest_setup(item):
@@ -62,6 +70,17 @@ def _wait_then_return(event, value):
 @pytest.fixture
 def wait_then_return():
     return _wait_then_return
+
+
+def _put_secret(cache_key: Tuple, value: SimpleNamespace, age_sec: int = 0) -> None:
+    secret = Secret(value)
+    secret.fetch_time_ns -= age_sec * 1_000_000_000
+    get_secret_storage_service().put(Secret, cache_key, secret, item_expiration_ns=60 * 60 * 1_000_000_000)
+
+
+@pytest.fixture
+def put_secret():
+    return _put_secret
 
 
 @pytest.fixture
