@@ -64,7 +64,7 @@ sqlglot = { version = ">=30.14.0,<31.0.0", optional = true }
 encryption = ["cryptography", "sqlglot"]
 
 [tool.poetry.group.dev.dependencies]
-mypy = "^1.20.2"
+mypy = ">=1.20.2,<3.0.0"
 flake8 = ">=7.3.0,<8"
 flake8-type-checking = ">=3.2.0,<4.0"
 isort = "^9.0.2"
