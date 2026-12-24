@@ -5,7 +5,7 @@ The AWS Advanced Python Wrapper can be used as a PEP 249 DBAPI module with SQLAl
 ## Prerequisites
 
 - Python 3.10 – 3.14 (inclusive)
-- SQLAlchemy 2.0, version 2.0.49 or later (`pip install "sqlalchemy>=2.0.49,<2.1"`); SQLAlchemy 2.1 is not supported yet
+- SQLAlchemy 2.0.49 or later, or SQLAlchemy 2.1 (`pip install "sqlalchemy>=2.0.49,<2.2"`)
 - One of:
   - [psycopg v3](https://www.psycopg.org/psycopg3/) for PostgreSQL
   - [mysql-connector-python](https://dev.mysql.com/doc/connector-python/en/) for MySQL
@@ -194,7 +194,7 @@ The KMS Encryption Plugin works with synchronous engines only, and its guide's [
 ## Async usage
 
 > [!NOTE]\
-> Async engines require SQLAlchemy's asyncio support (`pip install "sqlalchemy[asyncio]>=2.0.49,<2.1"`, which includes `greenlet`), plus the async driver: Psycopg for PostgreSQL, [aiomysql](https://github.com/aio-libs/aiomysql) for MySQL.
+> Async engines require SQLAlchemy's asyncio support (`pip install "sqlalchemy[asyncio]>=2.0.49,<2.2"`, which includes `greenlet`), plus the async driver: Psycopg for PostgreSQL, [aiomysql](https://github.com/aio-libs/aiomysql) for MySQL.
 
 > [!IMPORTANT]\
 > **On Windows**, select a selector event loop before running any async code, or every
