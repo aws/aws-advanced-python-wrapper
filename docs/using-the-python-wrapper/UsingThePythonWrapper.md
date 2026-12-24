@@ -113,6 +113,15 @@ The AWS Advanced Python Wrapper has several built-in plugins that are available 
 In addition to the built-in plugins, you can also create custom plugins more suitable for your needs.
 For more information, see [Custom Plugins](../development-guide/LoadablePlugins.md#using-custom-plugins).
 
+## Runtime Guidance
+
+The default plugins assume a long-lived process that holds a small number of connections for many transactions.
+For short-lived runtimes (Spark executors, per-task connections, jobs that open and close a connection per invocation), see:
+
+- [Using Short-Lived Connections](./UsingShortLivedConnections.md): a plugin set without host monitoring or read/write splitting that keeps the failover errors.
+- [Using the AWS Advanced Python Wrapper from AWS Glue PySpark](./UsingFromGluePySpark.md): an opinionated guide to using the Python wrapper on the driver and the JDBC wrapper for bulk I/O in the executors.
+- [Not For Executors: When the Python Wrapper Doesn't Fit](./NotForExecutors.md): where the Python wrapper is at the wrong layer, what symptoms to expect, and what to use instead.
+
 ## Logging
 
 The AWS Advanced Python Wrapper uses the standard [Python logging module](https://docs.python.org/3/library/logging.html) to log information. To configure logging for the AWS Advanced Python Wrapper, refer to [this section of the Python logging docs](https://docs.python.org/3/howto/logging.html#configuring-logging). Please note the following:

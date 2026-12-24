@@ -50,7 +50,8 @@ class AwsCredentialsManager:
 
     @staticmethod
     def get_client(service_name: str, session: Session, host: Optional[str], region: Optional[str], endpoint_url: Optional[str] = None):
-        key = f'{host}{region}{service_name}{endpoint_url}'
+        from aws_advanced_python_wrapper.utils.iam_utils import IamAuthUtils
+        key = f'{host}{region}{service_name}{endpoint_url}{IamAuthUtils.get_session_credentials_identity(session)}'
 
         with AwsCredentialsManager._lock:
             if key in AwsCredentialsManager._clients:

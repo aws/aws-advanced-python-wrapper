@@ -22,6 +22,7 @@ import logging
 from unittest.mock import MagicMock, patch
 
 import pytest
+from botocore.credentials import ReadOnlyCredentials
 
 from aws_advanced_python_wrapper.aio.auth_plugins import (
     AsyncAwsSecretsManagerPlugin, AsyncIamAuthPlugin)
@@ -712,6 +713,14 @@ def test_secrets_plugin_uses_secrets_manager_expiration_property():
     assert fetch.call_count == 1  # second call cached
 
 
+def _session_with_credentials():
+    """A session mock that resolves to credentials, which the cache key is built from."""
+    session = MagicMock()
+    session.get_credentials.return_value.get_frozen_credentials.return_value = ReadOnlyCredentials(
+        "AKIATESTACCESSKEY", "test-secret-key", None)
+    return session
+
+
 def _patch_secrets_client(secret_json: str):
     """Patch AwsCredentialsManager.get_session/get_client so the secrets fetch
     routes through the credentials manager (parity with sync) without a real
@@ -719,7 +728,7 @@ def _patch_secrets_client(secret_json: str):
     mock_client = MagicMock()
     mock_client.get_secret_value.return_value = {"SecretString": secret_json}
     return (
-        patch.object(AwsCredentialsManager, "get_session", return_value=MagicMock()),
+        patch.object(AwsCredentialsManager, "get_session", return_value=_session_with_credentials()),
         patch.object(AwsCredentialsManager, "get_client", return_value=mock_client),
     )
 
