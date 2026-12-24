@@ -25,6 +25,7 @@ timeouts, provider machinery, monitor) live in
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 from typing import Any, Optional, Tuple
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -40,6 +41,7 @@ from aws_advanced_python_wrapper.database_dialect import BlueGreenDialect
 from aws_advanced_python_wrapper.errors import AwsWrapperError
 from aws_advanced_python_wrapper.hostinfo import HostInfo
 from aws_advanced_python_wrapper.pep249_methods import DbApiMethod
+from aws_advanced_python_wrapper.utils import services_container
 from aws_advanced_python_wrapper.utils.concurrent import ConcurrentDict
 from aws_advanced_python_wrapper.utils.properties import (Properties,
                                                           WrapperProperties)
@@ -388,6 +390,7 @@ def test_bg_plugin_dispatches_through_set_status():
             None, BlueGreenRole.SOURCE)],
         role_by_host={"source.example.com": BlueGreenRole.SOURCE},
     )
+    services_container.get_storage_service().register(BlueGreenStatus, item_expiration_time=timedelta(hours=1))
     svc.set_status(BlueGreenStatus, status, "my-bg")
 
     async def _cf():

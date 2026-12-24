@@ -36,6 +36,7 @@ from aws_advanced_python_wrapper.exception_handling import (ExceptionHandler,
                                                             ExceptionManager)
 from aws_advanced_python_wrapper.host_availability import HostAvailability
 from aws_advanced_python_wrapper.hostinfo import HostRole
+from aws_advanced_python_wrapper.utils import services_container
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.notifications import (
@@ -258,9 +259,9 @@ class AsyncPluginService(ExceptionHandler, Protocol):
             clazz: type,
             status: Any,
             key: str) -> None:
-        """Publish ``status`` under (clazz, key). Plugins use this for
-        shared state within the connection's lifetime (e.g. BlueGreen
-        status, custom endpoint member cache)."""
+        """Publish ``status`` under (clazz, key) for every connection in the
+        process (e.g. BlueGreen status). ``clazz`` must be registered with the
+        storage service."""
         ...
 
     def get_status(
@@ -421,7 +422,6 @@ class AsyncPluginServiceImpl(AsyncPluginService):
         self._current_connection: Optional[Any] = None
         self._telemetry_factory: Optional[TelemetryFactory] = None
         self._target_driver_func: Optional[Callable] = None
-        self._status_store: Dict[Tuple[type, str], Any] = {}
         self._connection_provider_manager: AsyncConnectionProviderManager = (
             AsyncConnectionProviderManager()
         )
@@ -1171,10 +1171,10 @@ class AsyncPluginServiceImpl(AsyncPluginService):
         return self._target_driver_func
 
     def set_status(self, clazz, status, key):
-        self._status_store[(clazz, key)] = status
+        services_container.get_storage_service().put(clazz, key, status)
 
     def get_status(self, clazz, key):
-        value = self._status_store.get((clazz, key))
+        value = services_container.get_storage_service().get(clazz, key)
         if value is None:
             return None
         if not isinstance(value, clazz):
@@ -1182,7 +1182,7 @@ class AsyncPluginServiceImpl(AsyncPluginService):
         return value
 
     def remove_status(self, clazz, key):
-        self._status_store.pop((clazz, key), None)
+        services_container.get_storage_service().remove(clazz, key)
 
     @property
     def network_bound_methods(self) -> Set[str]:

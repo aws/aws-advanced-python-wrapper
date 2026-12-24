@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 from typing import Optional
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -502,6 +503,7 @@ def test_set_and_get_status_round_trip():
         pass
 
     obj = _Fake()
+    services_container.get_storage_service().register(_Fake, item_expiration_time=timedelta(minutes=1))
     svc.set_status(_Fake, obj, "k")
     assert svc.get_status(_Fake, "k") is obj
 
@@ -524,6 +526,7 @@ def test_get_status_returns_none_on_type_mismatch():
     class _B:
         pass
 
+    services_container.get_storage_service().register(_A, item_expiration_time=timedelta(minutes=1))
     svc.set_status(_A, _A(), "k")
     # Looking up under _B should return None, not raise
     assert svc.get_status(_B, "k") is None
@@ -535,6 +538,7 @@ def test_remove_status_drops_entry():
     class _Fake:
         pass
 
+    services_container.get_storage_service().register(_Fake, item_expiration_time=timedelta(minutes=1))
     svc.set_status(_Fake, _Fake(), "k")
     svc.remove_status(_Fake, "k")
     assert svc.get_status(_Fake, "k") is None
@@ -1597,3 +1601,14 @@ def test_the_seed_host_is_a_fresh_object_on_every_report():
     first[0].set_availability(HostAvailability.UNAVAILABLE)
     assert second[0].get_availability() == HostAvailability.AVAILABLE
     assert provider._seed_topology()[0].get_availability() == HostAvailability.AVAILABLE
+
+
+def test_status_is_shared_between_plugin_services():
+    class _Fake:
+        pass
+
+    services_container.get_storage_service().register(_Fake, item_expiration_time=timedelta(minutes=1))
+    status = _Fake()
+    _make_service().set_status(_Fake, status, "k")
+
+    assert _make_service().get_status(_Fake, "k") is status

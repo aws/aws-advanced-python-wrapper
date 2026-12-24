@@ -38,7 +38,14 @@ from aws_advanced_python_wrapper.aio.blue_green_plugin import (
     BlueGreenIntervalRate, BlueGreenPhase, BlueGreenRole, BlueGreenStatus,
     RejectConnectRouting, SubstituteConnectRouting, SuspendConnectRouting,
     SuspendExecuteRouting, SuspendUntilCorrespondingHostFoundConnectRouting)
-from aws_advanced_python_wrapper.database_dialect import BlueGreenDialect
+from aws_advanced_python_wrapper.aio.driver_dialect.base import \
+    AsyncDriverDialect
+from aws_advanced_python_wrapper.aio.host_list_provider import \
+    AsyncAuroraHostListProvider
+from aws_advanced_python_wrapper.aio.plugin_service import \
+    AsyncPluginServiceImpl
+from aws_advanced_python_wrapper.database_dialect import (AuroraMysqlDialect,
+                                                          BlueGreenDialect)
 from aws_advanced_python_wrapper.errors import AwsWrapperError
 from aws_advanced_python_wrapper.hostinfo import HostInfo, HostRole
 from aws_advanced_python_wrapper.utils.concurrent import ConcurrentDict
@@ -772,3 +779,61 @@ def test_monitor_poll_hands_interim_to_processor(monkeypatch) -> None:
 
     assert len(published) == 1
     assert published[0].phase == BlueGreenPhase.IN_PROGRESS
+
+
+def test_monitor_gets_its_topology_provider_from_the_dialect(monkeypatch) -> None:
+    """The monitor keeps its connection and gets a topology provider with its own cluster id."""
+    conn = _mock_conn([("1.0", GREEN_WRITER, 3306, "BLUE_GREEN_DEPLOYMENT_TARGET", "AVAILABLE")])
+    svc = _mock_plugin_service(conn)
+    svc.database_dialect = AuroraMysqlDialect()
+    monitor = AsyncBlueGreenStatusMonitor(
+        BlueGreenRole.TARGET, "bg", HostInfo(GREEN_WRITER, 3306), svc, Properties({"host": GREEN_WRITER}), {}, None)
+    monkeypatch.setattr(monitor, "_get_ip_address", AsyncMock(return_value=ValueContainer.empty()))
+
+    async def _open_and_collect() -> None:
+        await monitor._open_connection()
+        await monitor._collect_status()
+
+    _run(_open_and_collect())
+
+    assert isinstance(monitor._host_list_provider, AsyncAuroraHostListProvider)
+    assert monitor._host_list_provider.get_cluster_id().startswith("bg::BlueGreenRole.TARGET::")
+    assert monitor._connection is conn
+
+
+def test_monitor_is_not_running_when_its_loop_closed_with_the_task_pending() -> None:
+    monitor = AsyncBlueGreenStatusMonitor(
+        BlueGreenRole.SOURCE, "bg", HostInfo("h", 5432), _mock_plugin_service(), Properties(), {}, None)
+    monitor._task = MagicMock()
+    monitor._task.done.return_value = False
+    monitor._loop = asyncio.new_event_loop()
+    assert monitor.is_running() is True
+
+    monitor._loop.close()
+    assert monitor.is_running() is False
+
+
+def test_status_provider_is_replaced_after_its_loop_closes_during_a_switchover() -> None:
+    """A phase that can no longer advance does not hold calls made from another event loop."""
+    host = HostInfo("h", 3306)
+    props = Properties({"host": "h", "bg_id": "bg", "bg_connect_timeout_ms": 100})
+    driver_dialect = MagicMock(spec=AsyncDriverDialect)
+    driver_dialect.network_bound_methods = {"Cursor.execute"}
+    svc = AsyncPluginServiceImpl(props, driver_dialect, host)
+    svc.database_dialect = AuroraMysqlDialect()
+    plugin = AsyncBlueGreenPlugin(svc, props)
+    roles: ConcurrentDict[str, BlueGreenRole] = ConcurrentDict()
+    roles.put("h", BlueGreenRole.SOURCE)
+
+    async def _start_then_switch_over() -> None:
+        await plugin.connect(MagicMock(), driver_dialect, host, props, True, AsyncMock())
+        await asyncio.sleep(0.05)
+        svc.set_status(BlueGreenStatus, BlueGreenStatus(
+            "bg", BlueGreenPhase.IN_PROGRESS, execute_routings=[SuspendExecuteRouting(None, None, "bg")],
+            role_by_host=roles), "bg")
+
+    _run(_start_then_switch_over())
+    stopped_provider = AsyncBlueGreenPlugin._status_providers.get("bg")
+
+    assert _run(plugin.execute(MagicMock(), "Cursor.execute", AsyncMock(return_value="ran"))) == "ran"
+    assert AsyncBlueGreenPlugin._status_providers.get("bg") is not stopped_provider

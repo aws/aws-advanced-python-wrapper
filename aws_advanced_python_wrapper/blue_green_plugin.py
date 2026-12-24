@@ -268,7 +268,8 @@ class ConnectRouting(ABC):
             props: Properties,
             is_initial_connection: bool,
             connect_func: Callable,
-            plugin_service: PluginService) -> Optional[Connection]:
+            plugin_service: PluginService,
+            use_force_connect: bool = False) -> Optional[Connection]:
         ...
 
 
@@ -335,7 +336,8 @@ class PassThroughConnectRouting(BaseRouting, ConnectRouting):
             props: Properties,
             is_initial_connection: bool,
             connect_func: Callable,
-            plugin_service: PluginService) -> Optional[Connection]:
+            plugin_service: PluginService,
+            use_force_connect: bool = False) -> Optional[Connection]:
         return connect_func()
 
 
@@ -350,7 +352,8 @@ class RejectConnectRouting(BaseRouting, ConnectRouting):
             props: Properties,
             is_initial_connection: bool,
             connect_func: Callable,
-            plugin_service: PluginService) -> Optional[Connection]:
+            plugin_service: PluginService,
+            use_force_connect: bool = False) -> Optional[Connection]:
         raise AwsWrapperError(Messages.get("RejectConnectRouting.InProgressCantConnect"))
 
 
@@ -388,13 +391,15 @@ class SubstituteConnectRouting(BaseRouting, ConnectRouting):
             props: Properties,
             is_initial_connection: bool,
             connect_func: Callable,
-            plugin_service: PluginService) -> Optional[Connection]:
+            plugin_service: PluginService,
+            use_force_connect: bool = False) -> Optional[Connection]:
+        connect = plugin_service.force_connect if use_force_connect else plugin_service.connect
         if not SubstituteConnectRouting._rds_utils.is_ip(self._substitute_host_info.host):
-            return plugin_service.connect(self._substitute_host_info, props, plugin)
+            return connect(self._substitute_host_info, props, plugin)
 
         is_iam_in_use = any(plugin_service.is_plugin_in_use(p) for p in (IamAuthPlugin, FederatedAuthPlugin, OktaAuthPlugin))
         if not is_iam_in_use:
-            return plugin_service.connect(self._substitute_host_info, props, plugin)
+            return connect(self._substitute_host_info, props, plugin)
 
         if not self._iam_hosts:
             raise AwsWrapperError(Messages.get("SubstituteConnectRouting.RequireIamHost"))
@@ -410,7 +415,7 @@ class SubstituteConnectRouting(BaseRouting, ConnectRouting):
                 WrapperProperties.IAM_DEFAULT_PORT.set(rerouted_props, iam_host.port)
 
             try:
-                conn = plugin_service.connect(rerouted_host_info, rerouted_props)
+                conn = connect(rerouted_host_info, rerouted_props)
                 if self._iam_auth_success_handler is not None:
                     try:
                         self._iam_auth_success_handler(iam_host.host)
@@ -447,7 +452,8 @@ class SuspendConnectRouting(BaseRouting, ConnectRouting):
             props: Properties,
             is_initial_connection: bool,
             connect_func: Callable,
-            plugin_service: PluginService) -> Optional[Connection]:
+            plugin_service: PluginService,
+            use_force_connect: bool = False) -> Optional[Connection]:
         logger.debug("SuspendConnectRouting.InProgressSuspendConnect")
 
         telemetry_factory = plugin_service.get_telemetry_factory()
@@ -501,7 +507,8 @@ class SuspendUntilCorrespondingHostFoundConnectRouting(BaseRouting, ConnectRouti
             props: Properties,
             is_initial_connection: bool,
             connect_func: Callable,
-            plugin_service: PluginService) -> Optional[Connection]:
+            plugin_service: PluginService,
+            use_force_connect: bool = False) -> Optional[Connection]:
         logger.debug("SuspendConnectRouting.WaitConnectUntilCorrespondingHostFound", host_info.host)
 
         telemetry_factory = plugin_service.get_telemetry_factory()
@@ -629,7 +636,7 @@ class SuspendExecuteRouting(BaseRouting, ExecuteRouting):
 
 
 class BlueGreenPlugin(Plugin):
-    _SUBSCRIBED_METHODS: Set[str] = {DbApiMethod.CONNECT.method_name}
+    _SUBSCRIBED_METHODS: Set[str] = {DbApiMethod.CONNECT.method_name, DbApiMethod.FORCE_CONNECT.method_name}
     _CLOSE_METHODS: ClassVar[Set[str]] = {DbApiMethod.CONNECTION_CLOSE.method_name, DbApiMethod.CURSOR_CLOSE.method_name}
     _status_providers: ClassVar[ConcurrentDict[str, BlueGreenStatusProvider]] = ConcurrentDict()
 
@@ -643,7 +650,6 @@ class BlueGreenPlugin(Plugin):
         self._bg_id = bg_id.strip().lower() if bg_id is not None else "1"
         self._rds_utils = RdsUtils()
         self._bg_status: Optional[BlueGreenStatus] = None
-        self._is_iam_in_use = False
         self._start_time_ns = AtomicInt(0)
         self._end_time_ns = AtomicInt(0)
 
@@ -663,67 +669,74 @@ class BlueGreenPlugin(Plugin):
             connect_func: Callable) -> Connection:
         self._reset_routing_time()
         try:
-            self._bg_status = self._plugin_service.get_status(BlueGreenStatus, self._bg_id)
-            if self._bg_status is None:
-                return self._open_direct_connection(connect_func, is_initial_connection)
-
-            if is_initial_connection:
-                self._is_iam_in_use = self._plugin_service.is_plugin_in_use(IamAuthPlugin)
-
-            bg_role = self._bg_status.get_role(host_info)
-            if bg_role is None:
-                # The host is not participating in BG switchover - connect directly
-                return self._open_direct_connection(connect_func, is_initial_connection)
-
-            routing = next((r for r in self._bg_status.connect_routings if r.is_match(host_info, bg_role)), None)
-            if not routing:
-                return self._open_direct_connection(connect_func, is_initial_connection)
-
-            self._start_time_ns.set(perf_counter_ns())
-            conn: Optional[Connection] = None
-            while routing is not None and conn is None:
-                conn = routing.apply(self, host_info, props, is_initial_connection, connect_func, self._plugin_service)
-                if conn is not None:
-                    break
-
-                # Re-select against the LATEST published status: a suspend/wait
-                # routing returns None once switchover moves past its phase, so
-                # the current routing table (not the stale captured one) decides
-                # what happens next. Falls through to connect_func when the
-                # latest status no longer matches.
-                latest_status = self._plugin_service.get_status(BlueGreenStatus, self._bg_id)
-                if latest_status is None:
-                    self._end_time_ns.set(perf_counter_ns())
-                    return self._open_direct_connection(connect_func, is_initial_connection)
-
-                self._bg_status = latest_status
-                bg_role = latest_status.get_role(host_info)
-                if bg_role is None:
-                    break
-                routing = next((r for r in latest_status.connect_routings if r.is_match(host_info, bg_role)), None)
-
-            self._end_time_ns.set(perf_counter_ns())
-            if conn is None:
-                conn = connect_func()
-
-            if is_initial_connection:
-                self._init_status_provider()
-
-            return conn
+            conn = self._apply_connect_routings(host_info, props, is_initial_connection, False, connect_func)
         finally:
             if self._start_time_ns.get() > 0:
-                self._end_time_ns.compare_and_set(0, perf_counter_ns())
+                self._end_time_ns.set(perf_counter_ns())
 
-    def _reset_routing_time(self):
-        self._start_time_ns.set(0)
-        self._end_time_ns.set(0)
+        if conn is None:
+            conn = connect_func()
 
-    def _open_direct_connection(self, connect_func: Callable, is_initial_connection: bool) -> Connection:
-        conn = connect_func()
         if is_initial_connection:
             self._init_status_provider()
 
         return conn
+
+    def force_connect(
+            self,
+            target_driver_func: Callable,
+            driver_dialect: DriverDialect,
+            host_info: HostInfo,
+            props: Properties,
+            is_initial_connection: bool,
+            force_connect_func: Callable) -> Connection:
+        """
+        Routes the connections that failover and the monitors open, except those of the Blue/Green status monitors,
+        which have to reach the host they watch in every phase.
+        """
+        if BlueGreenStatusProvider.SKIP_ROUTING_PROPERTY in props:
+            return force_connect_func()
+
+        conn = self._apply_connect_routings(host_info, props, False, True, force_connect_func)
+        return force_connect_func() if conn is None else conn
+
+    def _apply_connect_routings(
+            self,
+            host_info: HostInfo,
+            props: Properties,
+            is_initial_connection: bool,
+            use_force_connect: bool,
+            connect_func: Callable) -> Optional[Connection]:
+        """
+        Applies the routing that the latest published status has for the host, until one opens a connection. A suspend
+        routing returns None once the switchover moves past its phase, and the new status then decides what is next.
+
+        Monitor threads force connections through the plugin instance of the application's connection, so a forced
+        connection doesn't change the instance's fields, which describe the application's current call.
+
+        :return: the connection, or `None` if no routing applies and the caller should connect to the host itself.
+        """
+        conn: Optional[Connection] = None
+        while conn is None:
+            bg_status = self._plugin_service.get_status(BlueGreenStatus, self._bg_id)
+            bg_role = None if bg_status is None else bg_status.get_role(host_info)
+            if bg_status is None or bg_role is None:
+                return None
+
+            routing = next((r for r in bg_status.connect_routings if r.is_match(host_info, bg_role)), None)
+            if routing is None:
+                return None
+
+            if not use_force_connect:
+                self._start_time_ns.compare_and_set(0, perf_counter_ns())
+            conn = routing.apply(
+                self, host_info, props, is_initial_connection, connect_func, self._plugin_service, use_force_connect)
+
+        return conn
+
+    def _reset_routing_time(self):
+        self._start_time_ns.set(0)
+        self._end_time_ns.set(0)
 
     def _init_status_provider(self):
         self._status_providers.compute_if_absent(
@@ -1230,6 +1243,8 @@ class BlueGreenDbStatusInfo:
 
 class BlueGreenStatusProvider:
     _MONITORING_PROPERTY_PREFIX: ClassVar[str] = "blue-green-monitoring-"
+    # The "monitoring-" prefix gets the property removed before the target driver is called.
+    SKIP_ROUTING_PROPERTY: ClassVar[str] = "monitoring-bg-skip-routing"
     _DEFAULT_CONNECT_TIMEOUT_MS: ClassVar[int] = 10_000
     _DEFAULT_SOCKET_TIMEOUT_MS: ClassVar[int] = 10_000
 
@@ -1264,8 +1279,6 @@ class BlueGreenStatusProvider:
         self._rds_utils = RdsUtils()
 
         self._switchover_timeout_ns = WrapperProperties.BG_SWITCHOVER_TIMEOUT_MS.get_int(props) * 1_000_000
-        self._suspend_blue_connections_when_in_progress = (
-            WrapperProperties.BG_SUSPEND_NEW_BLUE_CONNECTIONS.get_bool(props))
         self._status_check_intervals_ms.update({
             BlueGreenIntervalRate.BASELINE: WrapperProperties.BG_INTERVAL_BASELINE_MS.get_int(props),
             BlueGreenIntervalRate.INCREASED: WrapperProperties.BG_INTERVAL_INCREASED_MS.get_int(props),
@@ -1315,6 +1328,7 @@ class BlueGreenStatusProvider:
             WrapperProperties.CONNECT_TIMEOUT_SEC.name, BlueGreenStatusProvider._DEFAULT_CONNECT_TIMEOUT_MS // 1_000)
         monitoring_props.put_if_absent(
             WrapperProperties.SOCKET_TIMEOUT_SEC.name, BlueGreenStatusProvider._DEFAULT_SOCKET_TIMEOUT_MS // 1_000)
+        monitoring_props[BlueGreenStatusProvider.SKIP_ROUTING_PROPERTY] = True
         return monitoring_props
 
     def _process_interim_status(self, bg_role: BlueGreenRole, interim_status: BlueGreenInterimStatus):
@@ -1611,7 +1625,7 @@ class BlueGreenStatusProvider:
 
     def _get_status_of_in_progress(self) -> BlueGreenStatus:
         """
-        New connect requests to blue: suspend or route to corresponding IP address (depending on settings).
+        New connect requests to blue: suspend.
         New connect requests to green: suspend.
         New connect requests with IP address: suspend.
         Existing connections: default behaviour; no action.
@@ -1624,27 +1638,21 @@ class BlueGreenStatusProvider:
                 return self._get_status_of_created()
             return self._get_status_of_completed()
 
-        connect_routings: List[ConnectRouting] = []
-        if self._suspend_blue_connections_when_in_progress:
-            connect_routings.append(SuspendConnectRouting(None, BlueGreenRole.SOURCE, self._bg_id))
-        else:
-            # If we aren't suspending new blue connections, we should use IP addresses.
-            connect_routings.extend(self._get_blue_ip_address_connect_routings())
-
-        connect_routings.append(SuspendConnectRouting(None, BlueGreenRole.TARGET, self._bg_id))
+        connect_routings: List[ConnectRouting] = [
+            SuspendConnectRouting(None, BlueGreenRole.SOURCE, self._bg_id),
+            SuspendConnectRouting(None, BlueGreenRole.TARGET, self._bg_id)]
 
         ip_addresses: Set[str] = {address_container.get() for address_container in self._host_ip_addresses.values()
                                   if address_container.is_present()}
         for ip_address in ip_addresses:
-            if self._suspend_blue_connections_when_in_progress:
-                # Check if the IP address belongs to one of the blue hosts.
-                interim_status = self._interim_statuses[BlueGreenRole.SOURCE.value]
-                if interim_status is not None and self._interim_status_contains_ip_address(interim_status, ip_address):
-                    host_connect_routing = SuspendConnectRouting(ip_address, None, self._bg_id)
-                    host_and_port = self._get_host_and_port(ip_address, interim_status.port)
-                    host_port_connect_routing = SuspendConnectRouting(host_and_port, None, self._bg_id)
-                    connect_routings.extend([host_connect_routing, host_port_connect_routing])
-                    continue
+            # Check if the IP address belongs to one of the blue hosts.
+            interim_status = self._interim_statuses[BlueGreenRole.SOURCE.value]
+            if interim_status is not None and self._interim_status_contains_ip_address(interim_status, ip_address):
+                host_connect_routing = SuspendConnectRouting(ip_address, None, self._bg_id)
+                host_and_port = self._get_host_and_port(ip_address, interim_status.port)
+                host_port_connect_routing = SuspendConnectRouting(host_and_port, None, self._bg_id)
+                connect_routings.extend([host_connect_routing, host_port_connect_routing])
+                continue
 
             # Check if the IP address belongs to one of the green hosts.
             interim_status = self._interim_statuses[BlueGreenRole.TARGET.value]
