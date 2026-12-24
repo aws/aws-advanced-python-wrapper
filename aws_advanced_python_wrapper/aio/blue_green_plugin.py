@@ -46,7 +46,7 @@ import socket
 from abc import ABC, abstractmethod
 from copy import copy
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import Enum, auto
 from threading import Lock
 from time import perf_counter_ns
@@ -658,6 +658,7 @@ class AsyncBlueGreenPlugin(AsyncPlugin):
             is_initial_connection: bool,
             connect_func: Callable[..., Awaitable[Any]]) -> Any:
         self._reset_routing_time()
+        self._discard_dead_status_provider()
         try:
             self._bg_status = self._plugin_service.get_status(BlueGreenStatus, self._bg_id)
             if self._bg_status is None:
@@ -723,6 +724,11 @@ class AsyncBlueGreenPlugin(AsyncPlugin):
 
         return conn
 
+    def _discard_dead_status_provider(self) -> None:
+        """Drop a provider that can no longer publish, and its last status, so a frozen phase does not hold calls."""
+        if AsyncBlueGreenPlugin._status_providers.remove_key_if(self._bg_id, lambda provider: provider.is_dead()) is not None:
+            self._plugin_service.remove_status(BlueGreenStatus, self._bg_id)
+
     def _init_status_provider(self, initial_host_info: Optional[HostInfo]) -> None:
         provider = AsyncBlueGreenPlugin._status_providers.compute_if_absent(
             self._bg_id,
@@ -739,6 +745,7 @@ class AsyncBlueGreenPlugin(AsyncPlugin):
             **kwargs: Any) -> Any:
         self._reset_routing_time()
         try:
+            self._discard_dead_status_provider()
             self._init_status_provider(self._plugin_service.current_host_info)
             if method_name in AsyncBlueGreenPlugin._CLOSE_METHODS:
                 return await execute_func()
@@ -874,7 +881,7 @@ class AsyncBlueGreenStatusMonitor:
         self._task: Optional[asyncio.Task[None]] = None
 
     def is_running(self) -> bool:
-        return self._task is not None and not self._task.done()
+        return self._task is not None and not self._task.done() and not self._loop.is_closed()
 
     def start(self) -> None:
         if not self._has_started:
@@ -1107,17 +1114,11 @@ class AsyncBlueGreenStatusMonitor:
             logger.warning("BlueGreenStatusMonitor.HostInfoNone")
             return
 
-        # Divergence from sync: the shared DatabaseDialect only exposes a *sync*
-        # host-list-provider supplier, which would build a blocking provider that
-        # can't be awaited on the event loop. A dedicated async blue/green
-        # host-list provider is deferred; topology-based corresponding-host
-        # mapping therefore relies on host_names collected from the status query
-        # (cluster-DNS mapping), not on a per-monitor topology refresh.
-        async_supplier = getattr(
-            self._plugin_service.database_dialect, "get_async_host_list_provider_supplier", None)
-        if async_supplier is None:
+        dialect = self._plugin_service.database_dialect
+        if dialect is None:
             return
-        self._host_list_provider = async_supplier(self._plugin_service, props_copy)
+        supplier = dialect.get_async_host_list_provider_supplier()
+        self._host_list_provider = supplier(self._plugin_service, props_copy)
 
     async def _stop_host_list_provider(self) -> None:
         stop = getattr(self._host_list_provider, "stop", None)
@@ -1271,6 +1272,7 @@ class AsyncBlueGreenStatusProvider:
         self._plugin_service = plugin_service
         self._props = props
         self._bg_id = bg_id
+        services_container.get_storage_service().register(BlueGreenStatus, item_expiration_time=timedelta(hours=1))
 
         self._interim_status_hashes = [0, 0]
         self._latest_context_hash = 0
@@ -1342,11 +1344,15 @@ class AsyncBlueGreenStatusProvider:
         with self._start_lock:
             if self._started:
                 return
+            for monitor in self._monitors:
+                monitor.start()
             self._started = True
 
-        for monitor in self._monitors:
-            monitor.start()
         register_shutdown_hook(self.stop)
+
+    def is_dead(self) -> bool:
+        """Whether the monitors were started and none can run again, for example because their event loop closed."""
+        return self._started and not any(monitor.is_running() for monitor in self._monitors)
 
     async def stop(self) -> None:
         for monitor in self._monitors:

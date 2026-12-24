@@ -639,6 +639,9 @@ def build_monitor_connection_factory(
                 Messages.get_formatted(
                     "HostListProvider.MonitorConnectionNoSeedHost",
                     type(provider_service).__name__))
+        host = props.get("host")
+        if host and host != host_info.host:
+            host_info = HostInfo(host=host, port=host_info.port)
         monitoring_props = PropertiesUtils.create_topology_monitoring_properties(
             Properties(dict(props)))
         return await provider_service.driver_dialect.connect(
