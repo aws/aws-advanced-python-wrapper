@@ -3,6 +3,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/#semantic-versioning-200).
 
+## [Unreleased]
+
+### :bug: Fixed
+* In the synchronous wrapper, the Blue/Green Deployment Plugin now also routes the connections opened by the failover plugins and the monitors, so these connections wait during a switchover and go to the green cluster after it. Previously, they could reconnect to the old blue cluster, and statements failed with a read-only error.
+* In the synchronous wrapper, `Cursor.executemany` now runs through the failover, host monitoring, read/write splitting and Blue/Green plugins, as `Cursor.execute` already did. Previously, a connection lost during `executemany` raised the driver's error without failover, and a switchover did not hold the call. `socket_timeout` now also applies to the whole `executemany` call.
+
+### :crab: Changed
+* In the synchronous wrapper, the Blue/Green Deployment Plugin now holds all new connections to blue hosts while a switchover is in progress, for up to `bg_connect_timeout_ms`. `bg_suspend_new_blue_connections` is deprecated and only affects the asynchronous wrapper.
+* In the synchronous wrapper, the failover plugins now raise an `executemany` error that does not trigger failover as `AwsWrapperError` with the driver's error as `__cause__`, as they already did for `execute`. Set `preserve_driver_exception_type` to keep the driver's error.
+
 ## [3.2.0] - 2026-12-03
 
 > [!WARNING]

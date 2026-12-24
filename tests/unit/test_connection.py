@@ -679,6 +679,21 @@ def test_next_runs_network_bound_subscribers(methods, new_driver_cursor):
     assert calls == [DbApiMethod.CURSOR_NEXT.method_name]
 
 
+@pytest.mark.parametrize(
+    "methods",
+    [PgDriverDialect(Properties()).network_bound_methods,
+     MySQLDriverDialect(Properties()).network_bound_methods,
+     AbstractReadWriteSplittingPlugin._SUBSCRIBED_METHODS],
+    ids=["pg", "mysql", "read_write_splitting"])
+def test_executemany_runs_network_bound_subscribers(methods):
+    calls: List[str] = []
+    cursor = _cursor_with_plugins(_fetchone_rows_cursor(), [UpperRowsPlugin(methods, calls)])
+
+    cursor.executemany("INSERT INTO t VALUES (%s)", [(1,), (2,)])
+
+    assert calls == [DbApiMethod.CURSOR_EXECUTEMANY.method_name]
+
+
 @pytest.mark.parametrize("new_driver_cursor", [_fetchone_rows_cursor, lambda: _SelfIteratingRowsCursor(["row"])], ids=["fetchone", "own_iterator"])
 def test_next_skips_fetchone_subscribers(new_driver_cursor):
     calls: List[str] = []

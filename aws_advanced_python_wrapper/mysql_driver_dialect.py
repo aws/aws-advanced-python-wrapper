@@ -134,6 +134,7 @@ class MySQLDriverDialect(DriverDialect, EncryptionDriverDialect):
         DbApiMethod.CONNECTION_CURSOR.method_name,
         DbApiMethod.CURSOR_CLOSE.method_name,
         DbApiMethod.CURSOR_EXECUTE.method_name,
+        DbApiMethod.CURSOR_EXECUTEMANY.method_name,
         DbApiMethod.CURSOR_FETCHONE.method_name,
         DbApiMethod.CURSOR_NEXT.method_name,
         DbApiMethod.CURSOR_FETCHMANY.method_name,
