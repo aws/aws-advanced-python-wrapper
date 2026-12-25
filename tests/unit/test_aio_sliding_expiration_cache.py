@@ -223,3 +223,22 @@ def test_put_disposes_displaced_item():
         assert disposed == [1]
 
     asyncio.run(_body())
+
+
+def test_put_replaces_item_without_exposing_absent_key():
+    async def inner():
+        seen_during_disposal = []
+
+        async def dispose(item):
+            seen_during_disposal.append(cache.get("k"))
+
+        cache = AsyncSlidingExpirationCache(item_disposal_func=dispose)
+        one_minute_ns = 60_000_000_000
+        await cache.put("k", 1, one_minute_ns)
+
+        await cache.put("k", 2, one_minute_ns)
+
+        assert seen_during_disposal == [2]
+        assert cache.get("k") == 2
+
+    asyncio.run(inner())

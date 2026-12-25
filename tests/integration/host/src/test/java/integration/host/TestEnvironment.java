@@ -43,8 +43,10 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Queue;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -59,6 +61,7 @@ import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.rds.model.BlueGreenDeployment;
 import software.amazon.awssdk.services.rds.model.DBCluster;
 import software.amazon.awssdk.services.rds.model.DBInstance;
+import software.amazon.awssdk.services.rds.model.DbClusterQuotaExceededException;
 
 public class TestEnvironment implements AutoCloseable {
 
@@ -81,6 +84,8 @@ public class TestEnvironment implements AutoCloseable {
 
   private static final AtomicInteger ipAddressUsageRefCount = new AtomicInteger(0);
   private static final AtomicBoolean ipAuthorizationSkipReported = new AtomicBoolean(false);
+  // Pre-created environments pick their names on envPreCreateExecutor's threads.
+  private static final Queue<String> clusterNamesToCreate = new ConcurrentLinkedQueue<>();
   private static volatile boolean ipRuleAddedByThisJvm;
 
   private final TestEnvironmentInfo info =
@@ -636,6 +641,7 @@ public class TestEnvironment implements AutoCloseable {
           throw new RuntimeException("Can't pick up a cluster name.");
         }
       }
+      clusterNamesToCreate.add(env.rdsDbName);
 
       try {
         String engine = getDbEngine(env.info.getRequest());
@@ -680,6 +686,9 @@ public class TestEnvironment implements AutoCloseable {
         env.auroraUtil.deleteCluster(env.rdsDbName, env.info.getRequest().getDatabaseEngineDeployment(), false);
         LOGGER.finer("Deleted cluster " + env.rdsDbName);
 
+        if (isClusterQuotaExceeded(e)) {
+          throw new RuntimeException(getClusterQuotaMessage(env.rdsDbName), e);
+        }
         throw new RuntimeException(e);
       }
     }
@@ -920,6 +929,23 @@ public class TestEnvironment implements AutoCloseable {
     if (StringUtils.isNullOrEmpty(randomBase)) {
       env.info.setRandomBase(generateRandom(10));
     }
+  }
+
+  private static boolean isClusterQuotaExceeded(Throwable error) {
+    for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+      if (cause instanceof DbClusterQuotaExceededException) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Other runs share the account's cluster quota and may have leaked clusters,
+  // so list this job's own to tell them apart.
+  private static String getClusterQuotaMessage(String clusterName) {
+    return "Cluster " + clusterName + " was not created: the account reached its RDS quota for DB clusters "
+        + "(DBClusterQuotaExceededFault), and the test environment does not retry. "
+        + "Clusters this job tried to create: " + String.join(", ", clusterNamesToCreate) + ".";
   }
 
   private static String getRandomName(TestEnvironment env) {
