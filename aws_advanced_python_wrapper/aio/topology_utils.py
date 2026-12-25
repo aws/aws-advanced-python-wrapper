@@ -37,6 +37,8 @@ from aws_advanced_python_wrapper.utils.rds_url_type import RdsUrlType
 from aws_advanced_python_wrapper.utils.rds_utils import RdsUtils
 
 if TYPE_CHECKING:
+    from aws_advanced_python_wrapper.aio.driver_dialect.base import \
+        AsyncDriverDialect
     from aws_advanced_python_wrapper.utils.properties import Properties
 
 logger = Logger(__name__)
@@ -63,9 +65,11 @@ class AsyncTopologyUtils(ABC):
     def __init__(
             self,
             props: Properties,
+            driver_dialect: AsyncDriverDialect,
             topology_query: str,
             default_port: int) -> None:
         self._props = props
+        self._driver_dialect = driver_dialect
         self._topology_query = topology_query
         self._default_port = default_port
         self._rds_utils = RdsUtils()
@@ -108,11 +112,18 @@ class AsyncTopologyUtils(ABC):
         later attempt could recover from, so callers fall back to whatever is
         already stored. An invalid query raises instead: that is a
         configuration or dialect mismatch, not a transient failure.
+
+        A transaction the query opens is committed, as sync does; one the
+        caller already had is left open.
         """
         # cursor() is inside the try on purpose: on a closed connection
         # psycopg raises from cursor() itself, not only from execute().
         try:
-            return await self._query_for_topology(conn)
+            was_in_transaction = await self._driver_dialect.is_in_transaction(conn)
+            topology = await self._query_for_topology(conn)
+            if not was_in_transaction and await self._driver_dialect.is_in_transaction(conn):
+                await conn.commit()
+            return topology
         except AwsWrapperError:
             raise
         except Exception as ex:
@@ -289,13 +300,14 @@ class AsyncMultiAzTopologyUtils(AsyncTopologyUtils):
     def __init__(
             self,
             props: Properties,
+            driver_dialect: AsyncDriverDialect,
             topology_query: str,
             default_port: int,
             writer_host_query: str,
             host_id_query: str,
             writer_host_column_index: int = 0,
             instance_template_host: Optional[str] = None) -> None:
-        super().__init__(props, topology_query, default_port)
+        super().__init__(props, driver_dialect, topology_query, default_port)
         self._writer_host_query = writer_host_query
         self._host_id_query = host_id_query
         # The PG writer query returns a single column; MySQL's SHOW REPLICA
@@ -371,10 +383,11 @@ class AsyncGlobalAuroraTopologyUtils(AsyncTopologyUtils):
     def __init__(
             self,
             props: Properties,
+            driver_dialect: AsyncDriverDialect,
             topology_query: str,
             default_port: int,
             instance_templates_by_region: Optional[Dict[str, str]] = None) -> None:
-        super().__init__(props, topology_query, default_port)
+        super().__init__(props, driver_dialect, topology_query, default_port)
         if instance_templates_by_region is None:
             raw = WrapperProperties.GLOBAL_CLUSTER_INSTANCE_HOST_PATTERNS.get(props)
             instance_templates_by_region = (
