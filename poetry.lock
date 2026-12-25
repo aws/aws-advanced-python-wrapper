@@ -382,18 +382,18 @@ lxml = ["lxml"]
 
 [[package]]
 name = "boto3"
-version = "1.45.5"
+version = "1.45.6"
 description = "The AWS SDK for Python (Boto3)"
 optional = false
 python-versions = ">=3.10"
 groups = ["main", "test"]
 files = [
-    {file = "boto3-1.45.5-py3-none-any.whl", hash = "sha256:2c409a88c1da3402fbd6d0db87dc4bd77d0815b4ae95f9dc8a79cd7164900b82"},
-    {file = "boto3-1.45.5.tar.gz", hash = "sha256:f1f254d8a83fcc177244188361172ebfc33a6de4b033523b9a233f8f73a722b8"},
+    {file = "boto3-1.45.6-py3-none-any.whl", hash = "sha256:c74d218881508c21cd38632e5dad9e916b5c6a85527d210fdf8450cc9e399faf"},
+    {file = "boto3-1.45.6.tar.gz", hash = "sha256:273fbfef97ca968fbe2accbaab1ca59ae5a367083ef3ac6d5bd5721e01e4ca14"},
 ]
 
 [package.dependencies]
-botocore = ">=1.45.5,<1.46.0"
+botocore = ">=1.45.6,<1.46.0"
 jmespath = ">=0.7.1,<2.0.0"
 s3transfer = ">=0.19.0,<0.20.0"
 
@@ -1040,7 +1040,7 @@ files = [
     {file = "cffi-2.1.1-cp315-cp315t-win_arm64.whl", hash = "sha256:d18e5ac0f2f03f4f518d3e23db0f0cad7faa1da8620e9c09461d443bbf6e6692"},
     {file = "cffi-2.1.1.tar.gz", hash = "sha256:dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be"},
 ]
-markers = {main = "platform_python_implementation != \"PyPy\" and extra == \"encryption\"", dev = "platform_python_implementation != \"PyPy\""}
+markers = {main = "extra == \"encryption\" and platform_python_implementation != \"PyPy\"", dev = "platform_python_implementation != \"PyPy\""}
 
 [package.dependencies]
 pycparser = {version = "*", markers = "implementation_name != \"PyPy\""}
@@ -1406,7 +1406,7 @@ markers = {main = "extra == \"encryption\""}
 
 [package.dependencies]
 cffi = [
-    {version = ">=2.0.0", markers = "python_full_version < \"3.15.0\" and platform_python_implementation != \"PyPy\""},
+    {version = ">=2.0.0", markers = "platform_python_implementation != \"PyPy\""},
     {version = ">=2.1.1", markers = "python_full_version >= \"3.15.0\" and platform_python_implementation != \"PyPy\""},
 ]
 typing-extensions = {version = ">=4.13.2", markers = "python_full_version < \"3.11.0\""}
@@ -3417,7 +3417,7 @@ files = [
     {file = "pycparser-3.11-py3-none-any.whl", hash = "sha256:51d5a8ba2be0bbe440b99d2112604c95bbbc3c2748a64260186c541e1729cd80"},
     {file = "pycparser-3.11.tar.gz", hash = "sha256:d875f09c3507d00e1aba0eecc6dcadc1352f30fff09dc6bff2f1c2935e97c2bc"},
 ]
-markers = {main = "python_version < \"3.13\" and platform_python_implementation != \"PyPy\" and extra == \"encryption\" and implementation_name != \"PyPy\"", dev = "python_version < \"3.13\" and platform_python_implementation != \"PyPy\" and implementation_name != \"PyPy\""}
+markers = {main = "extra == \"encryption\" and platform_python_implementation != \"PyPy\" and implementation_name != \"PyPy\" and python_version < \"3.13\"", dev = "platform_python_implementation != \"PyPy\" and implementation_name != \"PyPy\" and python_version < \"3.13\""}
 
 [[package]]
 name = "pycparser"
@@ -3430,7 +3430,7 @@ files = [
     {file = "pycparser-3.12-py3-none-any.whl", hash = "sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"},
     {file = "pycparser-3.12.tar.gz", hash = "sha256:f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6"},
 ]
-markers = {main = "platform_python_implementation != \"PyPy\" and python_version >= \"3.13\" and extra == \"encryption\" and implementation_name != \"PyPy\"", dev = "platform_python_implementation != \"PyPy\" and python_version >= \"3.13\" and implementation_name != \"PyPy\""}
+markers = {main = "extra == \"encryption\" and platform_python_implementation != \"PyPy\" and implementation_name != \"PyPy\" and python_version >= \"3.13\"", dev = "platform_python_implementation != \"PyPy\" and implementation_name != \"PyPy\" and python_version >= \"3.13\""}
 
 [[package]]
 name = "pydevd-pycharm"
