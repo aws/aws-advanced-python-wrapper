@@ -19,8 +19,10 @@ import threading
 from datetime import timedelta
 from json import JSONDecodeError, loads
 from re import search
+from time import perf_counter_ns
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, Callable, Optional, Set, Tuple
+from typing import (TYPE_CHECKING, Any, Callable, NamedTuple, Optional, Set,
+                    Tuple)
 
 from botocore.exceptions import ClientError, EndpointConnectionError
 
@@ -35,6 +37,8 @@ if TYPE_CHECKING:
     from aws_advanced_python_wrapper.hostinfo import HostInfo
     from aws_advanced_python_wrapper.pep249 import Connection
     from aws_advanced_python_wrapper.plugin_service import PluginService
+    from aws_advanced_python_wrapper.utils.storage.storage_service import \
+        StorageService
 
 from aws_advanced_python_wrapper.errors import AwsConnectError, AwsWrapperError
 from aws_advanced_python_wrapper.pep249_methods import DbApiMethod
@@ -49,6 +53,8 @@ from aws_advanced_python_wrapper.utils.telemetry.telemetry import \
 
 logger = Logger(__name__)
 _secret_fetch = threading.local()
+
+CACHE_DISPOSAL_SEC = 30 * 60
 
 
 def _outside_secret_fetch(record: logging.LogRecord) -> bool:
@@ -66,11 +72,48 @@ def _get_secret_value(client: Any, secret_id: str) -> Any:
         _secret_fetch.active = False
 
 
+class SecretCacheKey(NamedTuple):
+    """The key of a cached secret. The sync and the async plugins build the same key, so they share entries."""
+    secret_id: str
+    region: Optional[str]
+    endpoint: Optional[str]
+    identity: str
+    username_key: Optional[str]
+    password_key: Optional[str]
+
+
 class Secret:
     """Wrapper type for secrets, used as StorageService type key."""
 
     def __init__(self, value: SimpleNamespace):
         self.value = value
+        self.fetch_time_ns = perf_counter_ns()
+
+    def is_older_than(self, seconds: int) -> bool:
+        return perf_counter_ns() - self.fetch_time_ns >= seconds * 1_000_000_000
+
+
+def get_secret_storage_service() -> StorageService:
+    """
+    Returns the current storage service with the :py:class:`Secret` type registered.
+    Look it up on each use: ``release_resources()`` replaces the storage service.
+    """
+    storage_service = services_container.get_storage_service()
+    storage_service.register(Secret, item_expiration_time=timedelta(seconds=CACHE_DISPOSAL_SEC))
+    return storage_service
+
+
+def store_secret(
+        storage_service: StorageService, cache_key: SecretCacheKey, value: SimpleNamespace, expiration_sec: int) -> None:
+    """
+    Stores a fetched secret in the storage service the caller read from, so a fetch that ends after
+    ``release_resources()`` does not start a new services container.
+    """
+    # release_resources() unregisters every type, and put() rejects an unregistered one.
+    storage_service.register(Secret, item_expiration_time=timedelta(seconds=CACHE_DISPOSAL_SEC))
+    # Each reader applies its own expiration to fetch_time_ns, so a short-lived writer must not hide the entry from the others.
+    item_expiration_sec = max(expiration_sec, CACHE_DISPOSAL_SEC)
+    storage_service.put(Secret, cache_key, Secret(value), item_expiration_ns=item_expiration_sec * 1_000_000_000)
 
 
 class AwsSecretsManagerPlugin(Plugin):
@@ -89,8 +132,6 @@ class AwsSecretsManagerPlugin(Plugin):
     def __init__(self, plugin_service: PluginService, props: Properties, session: Optional[Session] = None):
         self._plugin_service = plugin_service
         self._session = session
-        self._storage_service = services_container.get_storage_service()
-        self._storage_service.register(Secret, item_expiration_time=timedelta(minutes=30))
 
         secret_id = WrapperProperties.SECRETS_MANAGER_SECRET_ID.get(props)
         if not secret_id:
@@ -103,6 +144,7 @@ class AwsSecretsManagerPlugin(Plugin):
 
         secrets_endpoint = WrapperProperties.SECRETS_MANAGER_ENDPOINT.get(props)
         self._secret_key: Tuple = (secret_id, region, secrets_endpoint)
+        self._expiration_sec = self._get_expiration_sec(props)
 
         telemetry_factory = self._plugin_service.get_telemetry_factory()
         self._fetch_credentials_counter = telemetry_factory.create_counter("secrets_manager.fetch_credentials.count")
@@ -128,13 +170,7 @@ class AwsSecretsManagerPlugin(Plugin):
         return self._connect(host_info, props, force_connect_func)
 
     def _connect(self, host_info: HostInfo, props: Properties, connect_func: Callable) -> Connection:
-        token_expiration_sec = WrapperProperties.SECRETS_MANAGER_EXPIRATION.get_int(props)
-        # if value is less than 0, default to one year
-        if token_expiration_sec < 0:
-            token_expiration_sec = AwsSecretsManagerPlugin._ONE_YEAR_IN_SECONDS
-        token_expiration_ns = token_expiration_sec * 1_000_000_000
-
-        secret_fetched: bool = self._update_secret(host_info, props, token_expiration_ns)
+        secret_fetched: bool = self._update_secret(host_info, props)
 
         try:
             self._apply_secret_to_properties(props)
@@ -148,7 +184,7 @@ class AwsSecretsManagerPlugin(Plugin):
                 raise AwsWrapperError(
                     Messages.get_formatted("AwsSecretsManagerPlugin.ConnectException", e), e) from e
 
-            secret_fetched = self._update_secret(host_info, props, token_expiration_ns, force_refetch=True)
+            secret_fetched = self._update_secret(host_info, props, force_refetch=True)
 
             if secret_fetched:
                 try:
@@ -160,10 +196,15 @@ class AwsSecretsManagerPlugin(Plugin):
                                                unhandled_error), unhandled_error) from unhandled_error
             raise AwsWrapperError(Messages.get_formatted("AwsSecretsManagerPlugin.FailedLogin", e), e) from e
 
-    def _update_secret(self, host_info: HostInfo, props: Properties, token_expiration_ns: int, force_refetch: bool = False) -> bool:
+    def _get_expiration_sec(self, props: Properties) -> int:
+        expiration_sec = WrapperProperties.SECRETS_MANAGER_EXPIRATION.get_int(props)
+        if expiration_sec < 0:
+            return AwsSecretsManagerPlugin._ONE_YEAR_IN_SECONDS
+        return expiration_sec
+
+    def _update_secret(self, host_info: HostInfo, props: Properties, force_refetch: bool = False) -> bool:
         """
         Called to update credentials from the cache, or from the AWS Secrets Manager service.
-        :param token_expiration_ns: Expiration time in nanoseconds for secret stored in cache.
         :param force_refetch: Allows ignoring cached credentials and force fetches the latest credentials from the service.
         :return: `True`, if credentials were fetched from the service.
         """
@@ -173,36 +214,16 @@ class AwsSecretsManagerPlugin(Plugin):
             self._fetch_credentials_counter.inc()
 
         try:
-            fetched: bool = False
             session = AwsCredentialsManager.get_session(host_info, props, self._secret_key[1])
-            secret_key = self._secret_key + (IamAuthUtils.get_session_credentials_identity(session),)
-            cached_secret = self._storage_service.get(Secret, secret_key)
-            self._secret = cached_secret.value if cached_secret is not None else None
-            endpoint = self._secret_key[2]
-            if not self._secret or force_refetch:
-                try:
-                    self._secret = self._fetch_latest_credentials(host_info, session)
-                    if self._secret:
-                        self._storage_service.put(Secret, secret_key, Secret(self._secret), item_expiration_ns=token_expiration_ns)
-                        fetched = True
-                except (ClientError, AttributeError) as e:
-                    logger.debug("AwsSecretsManagerPlugin.FailedToFetchDbCredentials", e)
-                    raise AwsWrapperError(
-                        Messages.get_formatted("AwsSecretsManagerPlugin.FailedToFetchDbCredentials", e), e) from e
-                except JSONDecodeError as e:
-                    logger.debug("AwsSecretsManagerPlugin.JsonDecodeError", e)
-                    raise AwsWrapperError(
-                        Messages.get_formatted("AwsSecretsManagerPlugin.JsonDecodeError", e), e) from e
-                except EndpointConnectionError as e:
-                    logger.debug("AwsSecretsManagerPlugin.EndpointOverrideInvalidConnection", endpoint)
-                    raise AwsWrapperError(
-                        Messages.get_formatted("AwsSecretsManagerPlugin.EndpointOverrideInvalidConnection", endpoint), e) from e
-                except ValueError as e:
-                    logger.debug("AwsSecretsManagerPlugin.EndpointOverrideMisconfigured", endpoint)
-                    raise AwsWrapperError(
-                        Messages.get_formatted("AwsSecretsManagerPlugin.EndpointOverrideMisconfigured", endpoint), e) from e
+            cache_key = self._get_secret_cache_key(session, props)
+            storage_service = get_secret_storage_service()
+            cached_secret = storage_service.get(Secret, cache_key)
+            if cached_secret is None or force_refetch or cached_secret.is_older_than(self._expiration_sec):
+                self._secret = self._fetch_and_store_secret(host_info, session, storage_service, cache_key)
+                return bool(self._secret)
 
-            return fetched
+            self._secret = cached_secret.value
+            return False
         except Exception as ex:
             if context is not None:
                 context.set_success(False)
@@ -211,6 +232,52 @@ class AwsSecretsManagerPlugin(Plugin):
         finally:
             if context is not None:
                 context.close_context()
+
+    def _get_secret_cache_key(self, session: Session, props: Properties) -> SecretCacheKey:
+        secret_id, region, endpoint = self._secret_key
+        return SecretCacheKey(
+            secret_id, region, endpoint,
+            IamAuthUtils.get_session_credentials_identity(session),
+            WrapperProperties.SECRETS_MANAGER_SECRET_USERNAME_KEY.get(props),
+            WrapperProperties.SECRETS_MANAGER_SECRET_PASSWORD_KEY.get(props))
+
+    def _fetch_and_store_secret(
+            self,
+            host_info: HostInfo,
+            session: Session,
+            storage_service: StorageService,
+            cache_key: SecretCacheKey) -> Optional[SimpleNamespace]:
+        endpoint = self._secret_key[2]
+        try:
+            secret = self._fetch_latest_credentials(host_info, session)
+        except (ClientError, AttributeError) as e:
+            logger.debug("AwsSecretsManagerPlugin.FailedToFetchDbCredentials")
+            raise AwsWrapperError(Messages.get("AwsSecretsManagerPlugin.FailedToFetchDbCredentials"), e) from e
+        except JSONDecodeError as e:
+            logger.debug("AwsSecretsManagerPlugin.JsonDecodeError", e)
+            raise AwsWrapperError(
+                Messages.get_formatted("AwsSecretsManagerPlugin.JsonDecodeError", e), e) from e
+        except EndpointConnectionError as e:
+            logger.debug("AwsSecretsManagerPlugin.EndpointOverrideInvalidConnection", endpoint)
+            raise AwsWrapperError(
+                Messages.get_formatted("AwsSecretsManagerPlugin.EndpointOverrideInvalidConnection", endpoint), e) from e
+        except ValueError as e:
+            logger.debug("AwsSecretsManagerPlugin.EndpointOverrideMisconfigured", endpoint)
+            raise AwsWrapperError(
+                Messages.get_formatted("AwsSecretsManagerPlugin.EndpointOverrideMisconfigured", endpoint), e) from e
+
+        self._validate_secret(secret, cache_key)
+        if secret:
+            store_secret(storage_service, cache_key, secret, self._expiration_sec)
+        return secret
+
+    def _validate_secret(self, secret: Any, cache_key: SecretCacheKey) -> None:
+        """
+        Called with each parsed secret before it is stored. This plugin accepts any value.
+
+        :param secret: the parsed secret.
+        :param cache_key: the key the secret will be stored under.
+        """
 
     def _fetch_latest_credentials(self, host_info: HostInfo, session: Session):
         """
@@ -224,7 +291,16 @@ class AwsSecretsManagerPlugin(Plugin):
 
         secret = _get_secret_value(client, self._secret_key[0])
 
-        return loads(secret.get("SecretString"), object_hook=lambda d: SimpleNamespace(**d))
+        return self._parse_secret_string(secret.get("SecretString"))
+
+    def _parse_secret_string(self, secret_string: Any) -> Any:
+        """
+        Parses the SecretString of the fetched secret.
+
+        :param secret_string: the SecretString, or None for a binary secret, for which ``loads`` raises a TypeError.
+        :return: the parsed secret, with each JSON object as a SimpleNamespace.
+        """
+        return loads(secret_string, object_hook=lambda d: SimpleNamespace(**d))
 
     def _apply_secret_to_properties(self, properties: Properties):
         """
