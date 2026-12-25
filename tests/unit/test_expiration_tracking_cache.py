@@ -66,6 +66,29 @@ def test_compute_if_absent_extends_expiration():
     assert cache.get("k1") == "v1"
 
 
+def test_compute_if_absent_during_sweep_keeps_entry(mocker):
+    clock = [0]
+    mocker.patch(
+        "aws_advanced_python_wrapper.utils.storage.expiration_tracking_cache.perf_counter_ns",
+        side_effect=lambda: clock[0])
+    cache = ExpirationTrackingCache(_LONG_TTL)
+    cache.put("k1", "v1")
+    clock[0] += _LONG_TTL + 1
+
+    def sweep_after(lookup):
+        def call(*args):
+            result = lookup(*args)
+            cache.remove_expired_if("k1", lambda v: True)
+            return result
+        return call
+
+    for name in ("get", "compute_if_absent", "compute_if_present"):
+        mocker.patch.object(cache._cache, name, side_effect=sweep_after(getattr(cache._cache, name)))
+
+    assert cache.compute_if_absent("k1", lambda _: "v2") == "v1"
+    assert len(cache) == 1
+
+
 def test_extend_expiration():
     cache = ExpirationTrackingCache(_SHORT_TTL)
     cache.put("k1", "v1")
