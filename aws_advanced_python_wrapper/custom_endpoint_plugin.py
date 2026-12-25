@@ -22,6 +22,7 @@ from typing import (TYPE_CHECKING, Any, Callable, ClassVar, Dict, List,
 from aws_advanced_python_wrapper.allowed_and_blocked_hosts import \
     AllowedAndBlockedHosts
 from aws_advanced_python_wrapper.errors import AwsWrapperError
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.region_utils import RegionUtils
 from aws_advanced_python_wrapper.utils.storage.cache_map import CacheMap
@@ -236,6 +237,13 @@ class CustomEndpointMonitor:
     def close(self):
         logger.debug("CustomEndpointMonitor.StoppingMonitor", self._custom_endpoint_host_info.host)
         CustomEndpointMonitor._custom_endpoint_info_cache.remove(self._custom_endpoint_host_info.host)
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        cls._custom_endpoint_info_cache = CacheMap()
+
+
+register_after_fork(CustomEndpointMonitor._reset_after_fork)
 
 
 class CustomEndpointPlugin(Plugin):

@@ -21,6 +21,8 @@ from concurrent.futures import TimeoutError as FuturesTimeoutError
 from typing import TYPE_CHECKING, Any, Callable, Optional, Tuple
 from weakref import WeakSet
 
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
+
 if TYPE_CHECKING:
     from concurrent.futures import Executor
 
@@ -41,6 +43,14 @@ if TYPE_CHECKING:
 # abandoned connections are garbage-collected.
 _abandoned_connections: WeakSet = WeakSet()
 _abandoned_connections_lock = threading.Lock()
+
+
+def _reset_after_fork() -> None:
+    global _abandoned_connections_lock
+    _abandoned_connections_lock = threading.Lock()
+
+
+register_after_fork(_reset_after_fork)
 
 
 def mark_connection_abandoned(conn: Connection) -> None:

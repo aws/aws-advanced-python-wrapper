@@ -64,6 +64,7 @@ from aws_advanced_python_wrapper.aio.plugin import AsyncPlugin
 from aws_advanced_python_wrapper.errors import AwsWrapperError
 from aws_advanced_python_wrapper.host_availability import HostAvailability
 from aws_advanced_python_wrapper.pep249_methods import DbApiMethod
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.log import Logger
 from aws_advanced_python_wrapper.utils.messages import Messages
 from aws_advanced_python_wrapper.utils.notifications import (
@@ -147,6 +148,15 @@ def _register_shutdown_hook_once() -> None:
     if not _shutdown_hook_registered:
         register_shutdown_hook(_stop_all_monitors)
         _shutdown_hook_registered = True
+
+
+def _reset_after_fork() -> None:
+    # A forked child starts with no shutdown hooks, so the hook has to be registered again.
+    global _shutdown_hook_registered
+    _shutdown_hook_registered = False
+
+
+register_after_fork(_reset_after_fork)
 
 
 def _cleanup_idle_monitors() -> None:
