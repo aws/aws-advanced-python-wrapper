@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import time
 from datetime import datetime
+from itertools import pairwise
 from typing import Any, List
 from unittest.mock import AsyncMock, MagicMock
 
@@ -542,6 +543,38 @@ def test_topology_monitor_survives_provider_exception():
         await monitor.aclose()
 
     asyncio.run(_body())
+
+
+def test_topology_monitor_waits_between_reconnects_with_zero_refresh_interval():
+    connect_times: List[float] = []
+
+    async def _body() -> None:
+        four_connects = asyncio.Event()
+
+        async def connect() -> Any:
+            connect_times.append(time.monotonic())
+            if len(connect_times) == 4:
+                four_connects.set()
+            return MagicMock()
+
+        utils = _stub_utils()
+        utils.query_for_topology = AsyncMock(side_effect=RuntimeError("topology failure"))  # type: ignore[method-assign]
+        monitor = AsyncClusterTopologyMonitor(
+            topology_utils=utils,
+            cluster_id="test-cluster",
+            key=("test-cluster", "token"),
+            connection_getter=lambda: None,
+            refresh_interval_sec=0,
+            high_refresh_rate_sec=0,
+            connection_factory=connect,
+        )
+        monitor.start()
+        await asyncio.wait_for(four_connects.wait(), 5)
+        await monitor.aclose()
+
+    asyncio.run(_body())
+
+    assert min(later - earlier for earlier, later in pairwise(connect_times[:4])) >= 0.04
 
 
 def test_topology_monitor_start_is_idempotent():

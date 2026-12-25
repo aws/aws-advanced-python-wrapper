@@ -14,7 +14,9 @@
 
 from __future__ import annotations
 
+import threading
 import time
+from itertools import pairwise
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -379,3 +381,114 @@ def test_monitor_reading_its_own_topology_does_not_extend_its_expiration(
 
     storage.get.assert_called_once_with(
         Topology, cluster_monitor._cluster_id, register_data_access=False)
+
+
+def test_monitor_waits_between_connects_while_topology_query_fails(cluster_monitor, topology_utils_mock):
+    connect_times = []
+
+    def connect(host_info, props):
+        connect_times.append(time.monotonic())
+        if len(connect_times) == 4:
+            cluster_monitor._stop.set()
+        return MagicMock()
+
+    cluster_monitor._plugin_service.force_connect.side_effect = connect
+    topology_utils_mock.get_writer_id_if_connected.return_value = None
+    topology_utils_mock.query_for_topology.side_effect = Exception("Table 'replica_host_status' doesn't exist")
+    cluster_monitor._get_stored_hosts = MagicMock(return_value=())
+    cluster_monitor._request_to_update_topology.set()
+    cluster_monitor._stop.clear()
+
+    cluster_monitor._monitor()
+
+    assert len(connect_times) == 4
+    assert min(later - earlier for earlier, later in pairwise(connect_times)) >= 0.04
+
+
+def test_delay_waits_with_zero_refresh_rate(cluster_monitor):
+    cluster_monitor._refresh_rate_nano = 0
+    cluster_monitor._stop.clear()
+
+    start = time.monotonic()
+    cluster_monitor._delay(False)
+
+    assert time.monotonic() - start >= 0.04
+
+
+def test_delay_returns_after_one_step_when_woken_before_it_waits(cluster_monitor):
+    cluster_monitor._refresh_rate_nano = 30_000_000_000
+    cluster_monitor._high_refresh_rate_nano = 30_000_000_000
+    cluster_monitor._stop.clear()
+    cluster_monitor.wake_up_monitoring_loop()
+
+    start = time.monotonic()
+    cluster_monitor._delay(False)
+    elapsed = time.monotonic() - start
+
+    assert 0.04 <= elapsed < 1
+
+
+@pytest.mark.parametrize("wake_up", [
+    lambda monitor: monitor.force_refresh(False, 0),
+    lambda monitor: monitor.wake_up_monitoring_loop(),
+    lambda monitor: monitor.stop(),
+], ids=["force_refresh", "wake_up_monitoring_loop", "stop"])
+def test_delay_with_pending_update_request_returns_on_wake_up(cluster_monitor, wake_up):
+    cluster_monitor._stop.clear()
+    cluster_monitor._request_to_update_topology.set()
+    condition = cluster_monitor._wake_up_condition
+    wait = condition.wait
+    waker = threading.Thread(target=wake_up, args=(cluster_monitor,))
+
+    def start_waker_and_wait(timeout):
+        # The waker blocks on the condition until wait() releases it, so its notify cannot be lost.
+        waker.start()
+        return wait(timeout)
+
+    with patch.object(ClusterTopologyMonitorImpl, "_DELAY_STEP_SEC", 10), \
+            patch.object(condition, "wait", start_waker_and_wait):
+        start = time.monotonic()
+        cluster_monitor._delay(True)
+        elapsed = time.monotonic() - start
+
+    assert waker.ident is not None
+    waker.join()
+    assert elapsed < 5
+
+
+class _ContendedConditionSignal(threading.Condition):
+    def __init__(self, contended: threading.Event):
+        super().__init__()
+        self._contended = contended
+
+    def __enter__(self):
+        if not self.acquire(blocking=False):
+            self._contended.set()
+            self.acquire()
+        return True
+
+
+def test_update_topology_cache_keeps_request_made_while_storing(cluster_monitor):
+    hosts = (HostInfo("new-writer.com", 5432, HostRole.WRITER),)
+    request_made_or_blocked = threading.Event()
+    cluster_monitor._wake_up_condition = _ContendedConditionSignal(request_made_or_blocked)
+    storage = MagicMock()
+    storage.get.return_value = hosts
+
+    def request_update():
+        cluster_monitor.force_refresh(False, 0)
+        request_made_or_blocked.set()
+
+    waiter = threading.Thread(target=request_update, name="waiter")
+
+    def put(item_type, key, value):
+        waiter.start()
+        request_made_or_blocked.wait(0.5)
+
+    storage.put.side_effect = put
+    with patch('aws_advanced_python_wrapper.cluster_topology_monitor.services_container.get_storage_service',
+               return_value=storage):
+        cluster_monitor._update_topology_cache(hosts)
+        waiter.join()
+
+    assert cluster_monitor._request_to_update_topology.is_set() is True

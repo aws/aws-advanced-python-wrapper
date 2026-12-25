@@ -97,6 +97,8 @@ class ClusterTopologyMonitorImpl(ClusterTopologyMonitor):
     INITIAL_BACKOFF_MS = 100
     MAX_BACKOFF_MS = 10000
 
+    _DELAY_STEP_SEC = 0.05
+
     def __init__(self, plugin_service: PluginService, topology_utils: TopologyUtils, cluster_id: str,
                  initial_host_info: HostInfo, properties: Properties, instance_template: HostInfo,
                  refresh_rate_nano: int, high_refresh_rate_nano: int):
@@ -115,6 +117,7 @@ class ClusterTopologyMonitorImpl(ClusterTopologyMonitor):
 
         self._topology_updated = threading.Event()
         self._request_to_update_topology = threading.Event()
+        self._wake_up_condition = threading.Condition()
         self._ignore_new_topology_requests_end_time_nano = -1
         self._submitted_hosts: Dict[str, bool] = {}
 
@@ -170,7 +173,9 @@ class ClusterTopologyMonitorImpl(ClusterTopologyMonitor):
 
     def wake_up_monitoring_loop(self) -> None:
         """Notify the main monitoring loop (e.g. when an async upgrade completes)."""
-        self._request_to_update_topology.set()
+        with self._wake_up_condition:
+            self._request_to_update_topology.set()
+            self._wake_up_condition.notify_all()
 
     def force_refresh(self, should_verify_writer: bool, timeout_sec: float) -> Topology:
         current_time_nano = time.time_ns()
@@ -196,7 +201,7 @@ class ClusterTopologyMonitorImpl(ClusterTopologyMonitor):
     def _wait_till_topology_gets_updated(self, timeout_sec: float) -> Topology:
         current_hosts = self._get_stored_hosts()
 
-        self._request_to_update_topology.set()
+        self.wake_up_monitoring_loop()
 
         if timeout_sec == 0:
             logger.debug("ClusterTopologyMonitor.TimeoutSetToZero", self._cluster_id, LogUtils.log_topology(current_hosts))
@@ -257,7 +262,7 @@ class ClusterTopologyMonitorImpl(ClusterTopologyMonitor):
 
     def close(self) -> None:
         logger.debug("ClusterTopologyMonitor.ClosingMonitor", self._cluster_id)
-        self._request_to_update_topology.set()
+        self.wake_up_monitoring_loop()
 
         self._close_host_monitors()
 
@@ -741,8 +746,13 @@ class ClusterTopologyMonitorImpl(ClusterTopologyMonitor):
         start_time = time.time()
         end_time = start_time + delay_sec
 
-        while not self._request_to_update_topology.is_set() and time.time() < end_time and not self._stop.is_set():
-            time.sleep(0.05)
+        # Wait at least one step even when an update is already requested: a failed
+        # topology fetch leaves the request set, and returning at once reconnects in a tight loop.
+        with self._wake_up_condition:
+            while True:
+                self._wake_up_condition.wait(self._DELAY_STEP_SEC)
+                if self._request_to_update_topology.is_set() or time.time() >= end_time or self._stop.is_set():
+                    return
 
     def _fetch_topology_and_update_cache(self, connection: Optional[Connection]) -> Topology:
         if connection is None:
@@ -778,10 +788,12 @@ class ClusterTopologyMonitorImpl(ClusterTopologyMonitor):
         return self._instance_template
 
     def _update_topology_cache(self, hosts: Topology) -> None:
-        services_container.get_storage_service().put(Topology, self._cluster_id, hosts)
-        # Notify waiting threads
-        self._request_to_update_topology.clear()
-        self._topology_updated.set()
+        # A waiter can read these hosts and request an update before the clear; the lock keeps that request.
+        with self._wake_up_condition:
+            services_container.get_storage_service().put(Topology, self._cluster_id, hosts)
+            # Notify waiting threads
+            self._request_to_update_topology.clear()
+            self._topology_updated.set()
 
 
 class HostMonitor:
