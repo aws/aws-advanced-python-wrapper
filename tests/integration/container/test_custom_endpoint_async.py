@@ -107,6 +107,8 @@ async def _query_host_role_async(
 @disable_on_features([TestEnvironmentFeatures.RUN_AUTOSCALING_TESTS_ONLY,
                       TestEnvironmentFeatures.BLUE_GREEN_DEPLOYMENT,
                       TestEnvironmentFeatures.PERFORMANCE])
+# Custom-endpoint changes can outlast the harness's 600 s per-test timeout.
+@pytest.mark.timeout(1800)
 class TestCustomEndpointAsync:
     logger: ClassVar[Logger] = Logger(__name__)
     endpoint_id: ClassVar[str] = f"test-endpoint-1-async-{uuid4()}"
