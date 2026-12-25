@@ -14,10 +14,13 @@
 
 from __future__ import annotations
 
+import pickle
 from unittest.mock import patch
 
 import pytest
+import requests
 
+from aws_advanced_python_wrapper.errors import AwsWrapperError
 from aws_advanced_python_wrapper.federated_plugin import \
     AdfsCredentialsProviderFactory
 from aws_advanced_python_wrapper.utils.properties import (Properties,
@@ -69,3 +72,22 @@ def test_get_saml_assertion(mock_request, mock_plugin_service):
                 assert params["Password"] == PASSWORD
                 assert params["Kmsi"] == "true"
                 assert params["AuthMethod"] == "FormsAuthentication"
+
+
+def test_get_saml_assertion_connection_error_omits_password(mocker, mock_plugin_service):
+    properties = Properties()
+    WrapperProperties.IDP_ENDPOINT.set(properties, "ec2amaz-ab3cdef.example.com")
+    WrapperProperties.IDP_USERNAME.set(properties, USERNAME)
+    WrapperProperties.IDP_PASSWORD.set(properties, PASSWORD)
+    mock_get = mocker.patch("requests.get")
+    mock_get.return_value.status_code = 200
+    mock_get.return_value.text = ""
+    request = requests.Request("POST", "https://ec2amaz-ab3cdef.example.com", data={"Password": PASSWORD}).prepare()
+    mocker.patch("requests.post", side_effect=requests.ConnectionError("Connection refused", request=request))
+    factory = AdfsCredentialsProviderFactory(mock_plugin_service, properties)
+
+    with pytest.raises(AwsWrapperError) as e_info:
+        factory.get_saml_assertion(properties)
+
+    assert e_info.value.driver_error is None
+    assert PASSWORD.encode() not in pickle.dumps(e_info.value)

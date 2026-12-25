@@ -773,9 +773,11 @@ def test_okta_unescapes_saml_response():
     assert AsyncOktaAuthPlugin._extract_saml_assertion(html) == "a&b<c=="
 
 
-def test_okta_flow_validates_url_and_scrapes_saml():
+def test_okta_flow_validates_url_and_scrapes_saml(caplog):
     """Okta flow: POST authn -> sessionToken, GET app SSO (validated https
     URL) -> scrape SAML."""
+    caplog.set_level(logging.DEBUG)
+
     async def _body():
         props = _okta_props()
         plugin = AsyncOktaAuthPlugin(_svc(props), props)
@@ -801,6 +803,7 @@ def test_okta_flow_validates_url_and_scrapes_saml():
         assert get_url.startswith("https://mycorp.okta.com/app/amazon_aws/")
 
     asyncio.run(_body())
+    assert "sess-123" not in caplog.text
 
 
 def test_okta_flow_raises_without_session_token():
