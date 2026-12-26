@@ -1241,6 +1241,7 @@ class BlueGreenStatusProvider:
         self._interim_status_hashes = [0, 0]
         self._latest_context_hash = 0
         self._interim_statuses: List[Optional[BlueGreenInterimStatus]] = [None, None]
+        self._last_known_phases: Dict[BlueGreenRole, BlueGreenPhase] = {}
         self._host_ip_addresses: ConcurrentDict[str, ValueContainer[str]] = ConcurrentDict()
         # The second element of the Tuple is None when no corresponding host is found.
         self._corresponding_hosts: ConcurrentDict[str, Tuple[HostInfo, Optional[HostInfo]]] = ConcurrentDict()
@@ -1356,24 +1357,24 @@ class BlueGreenStatusProvider:
         return current_hash * 31 + hash(val)
 
     def _update_phase(self, bg_role: BlueGreenRole, interim_status: BlueGreenInterimStatus):
-        role_status = self._interim_statuses[bg_role.value]
-        latest_phase = BlueGreenPhase.NOT_CREATED if role_status is None else role_status.phase
-        if latest_phase is not None and \
-                interim_status.phase is not None and \
-                interim_status.phase.value < latest_phase.value:
+        phase = interim_status.phase
+        # NOT_CREATED can also mean the monitor could not read the deployment status.
+        # Compare each role's next reported phase with its last known one across that gap.
+        if phase is None or phase == BlueGreenPhase.NOT_CREATED:
+            return
+
+        previous = self._last_known_phases.get(bg_role)
+        self._last_known_phases[bg_role] = phase
+        if previous is not None and phase.phase_value < previous.phase_value:
             self._rollback = True
             logger.debug("BlueGreenStatusProvider.Rollback", self._bg_id)
 
-        if interim_status.phase is None:
-            return
-
         # The phase should not move backwards unless we're rolling back.
         if self._rollback:
-            if interim_status.phase.value < self._latest_phase.value:
-                self._latest_phase = interim_status.phase
-        else:
-            if interim_status.phase.value >= self._latest_phase.value:
-                self._latest_phase = interim_status.phase
+            if phase.phase_value < self._latest_phase.phase_value:
+                self._latest_phase = phase
+        elif phase.phase_value >= self._latest_phase.phase_value:
+            self._latest_phase = phase
 
     def _update_corresponding_hosts(self):
         """
@@ -1960,6 +1961,7 @@ class BlueGreenStatusProvider:
         self._interim_status_hashes = [0, 0]
         self._latest_context_hash = 0
         self._interim_statuses = [None, None]
+        self._last_known_phases.clear()
         self._host_ip_addresses.clear()
         self._corresponding_hosts.clear()
         self._roles_by_host.clear()
