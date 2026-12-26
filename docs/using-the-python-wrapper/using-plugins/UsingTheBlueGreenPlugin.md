@@ -64,6 +64,8 @@ All factors mentioned above may cause application disruption. The AWS Advanced P
 - Automatically rejects new connection requests to green hosts when the switchover is completed, although DNS entries for green hosts remain temporarily available
 - Intelligently detects switchover failures and rollbacks to the original state, implementing appropriate connection handling measures to maintain application stability
 
+If a monitor temporarily loses access to the deployment status, the plugin keeps the last known phase for that environment.
+When status becomes available again, the plugin detects a rollback only if the same environment reports an earlier phase.
 
 ## How do I use the Blue/Green Deployment Plugin with the AWS Python Wrapper?
 

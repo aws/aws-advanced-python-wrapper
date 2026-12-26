@@ -18,8 +18,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from aws_advanced_python_wrapper.blue_green_plugin import (
-    BlueGreenPhase, BlueGreenRole, BlueGreenStatus, BlueGreenStatusMonitor,
-    BlueGreenStatusProvider, SubstituteConnectRouting,
+    BlueGreenInterimStatus, BlueGreenPhase, BlueGreenRole, BlueGreenStatus,
+    BlueGreenStatusMonitor, BlueGreenStatusProvider, SubstituteConnectRouting,
     SuspendUntilCorrespondingHostFoundConnectRouting)
 from aws_advanced_python_wrapper.database_dialect import BlueGreenDialect
 from aws_advanced_python_wrapper.federated_plugin import FederatedAuthPlugin
@@ -82,6 +82,23 @@ def test_status_monitor_reconnect_by_ip_sets_iam_host_to_host_name():
     assert host_info.host == BLUE_IP
     assert WrapperProperties.IAM_HOST.get(props) == BLUE_HOST
     assert IamAuthUtils.get_iam_host(props, host_info) == BLUE_HOST
+
+
+def test_unreadable_target_status_does_not_prevent_switchover():
+    service = MagicMock()
+    service.database_dialect = MagicMock(spec=BlueGreenDialect)
+    service.current_host_info = HostInfo(BLUE_HOST, PORT)
+    with patch.object(BlueGreenStatusMonitor, "start"):
+        provider = BlueGreenStatusProvider(service, Properties(), BG_ID)
+
+    for phase in (BlueGreenPhase.CREATED, BlueGreenPhase.NOT_CREATED, BlueGreenPhase.CREATED, BlueGreenPhase.IN_PROGRESS):
+        status = BlueGreenInterimStatus(
+            phase, "1.0", PORT, (), ConcurrentDict(), (), ConcurrentDict(), {GREEN_HOST}, False, False, False)
+        provider._process_interim_status(BlueGreenRole.TARGET, status)
+
+    assert [call.args[1].phase for call in service.set_status.call_args_list] == [
+        BlueGreenPhase.CREATED, BlueGreenPhase.CREATED, BlueGreenPhase.CREATED, BlueGreenPhase.IN_PROGRESS]
+    assert not provider._rollback
 
 
 def _corresponding_hosts() -> ConcurrentDict[str, Tuple[HostInfo, Optional[HostInfo]]]:
