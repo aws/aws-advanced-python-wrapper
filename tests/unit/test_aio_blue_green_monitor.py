@@ -539,6 +539,19 @@ def test_post_routings_reject_only_when_all_green_changed_and_dns_kept() -> None
 # ----- Provider: rollback detection -------------------------------
 
 
+@pytest.mark.parametrize("role", [BlueGreenRole.SOURCE, BlueGreenRole.TARGET])
+def test_unreadable_status_does_not_trigger_rollback(role) -> None:
+    provider = _make_provider()
+    provider._process_interim_status(role, _interim(BlueGreenPhase.CREATED))
+    provider._process_interim_status(role, _interim(BlueGreenPhase.NOT_CREATED))
+    assert provider._rollback is False
+    assert provider._latest_phase == BlueGreenPhase.CREATED
+
+    provider._process_interim_status(role, _interim(BlueGreenPhase.CREATED))
+    assert provider._rollback is False
+    assert provider._latest_phase == BlueGreenPhase.CREATED
+
+
 def test_rollback_detected_when_phase_moves_backwards() -> None:
     provider = _make_provider()
     provider._process_interim_status(BlueGreenRole.SOURCE, _interim(BlueGreenPhase.IN_PROGRESS, host_names={BLUE_WRITER}))
