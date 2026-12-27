@@ -141,3 +141,33 @@ def test_post_status_routings_register_iam_success_for_their_own_green_host():
         registered[routing._endpoint.split(":")[0]] = provider._register_iam_host.call_args.args[0]
 
     assert registered == {BLUE_HOST: GREEN_HOST, blue_reader: green_reader}
+
+
+@pytest.mark.parametrize("role", [BlueGreenRole.SOURCE, BlueGreenRole.TARGET])
+def test_unreadable_status_does_not_trigger_rollback(role):
+    provider = BlueGreenStatusProvider.__new__(BlueGreenStatusProvider)
+    provider._bg_id = BG_ID
+    provider._rollback = False
+    provider._latest_phase = BlueGreenPhase.CREATED
+    provider._interim_statuses = [MagicMock(phase=BlueGreenPhase.CREATED), MagicMock(phase=BlueGreenPhase.CREATED)]
+
+    unreadable = MagicMock(phase=BlueGreenPhase.NOT_CREATED)
+    provider._update_phase(role, unreadable)
+    assert provider._rollback is False
+    assert provider._latest_phase == BlueGreenPhase.CREATED
+
+    provider._interim_statuses[role.value] = unreadable
+    provider._update_phase(role, MagicMock(phase=BlueGreenPhase.CREATED))
+    assert provider._rollback is False
+    assert provider._latest_phase == BlueGreenPhase.CREATED
+
+
+def test_actual_backwards_phase_still_triggers_rollback():
+    provider = BlueGreenStatusProvider.__new__(BlueGreenStatusProvider)
+    provider._bg_id = BG_ID
+    provider._rollback = False
+    provider._latest_phase = BlueGreenPhase.IN_PROGRESS
+    provider._interim_statuses = [None, MagicMock(phase=BlueGreenPhase.IN_PROGRESS)]
+    provider._update_phase(BlueGreenRole.TARGET, MagicMock(phase=BlueGreenPhase.PREPARATION))
+    assert provider._rollback is True
+    assert provider._latest_phase == BlueGreenPhase.PREPARATION
