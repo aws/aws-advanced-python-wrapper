@@ -3976,14 +3976,14 @@ files = [
 
 [[package]]
 name = "types-boto3"
-version = "1.45.6"
-description = "Type annotations for boto3 1.45.6 generated with mypy-boto3-builder 8.12.0"
+version = "1.45.8"
+description = "Type annotations for boto3 1.45.8 generated with mypy-boto3-builder 8.12.0"
 optional = false
 python-versions = ">=3.9"
 groups = ["test"]
 files = [
-    {file = "types_boto3-1.45.6-py3-none-any.whl", hash = "sha256:03e83dc93c1f60efac93ca002c94fe8e65dd723b35250c226a9947562ba3958b"},
-    {file = "types_boto3-1.45.6.tar.gz", hash = "sha256:92573d56b63bbb196193f8fe0dedcada8df873d1ee88458d58591f039b5cc5c9"},
+    {file = "types_boto3-1.45.8-py3-none-any.whl", hash = "sha256:1f42e707483cffacb9d223548b1f56867c7c2cc0bef698ab2e9eb1c204a5cb52"},
+    {file = "types_boto3-1.45.8.tar.gz", hash = "sha256:21cfd3ff65074d9140c2ea1bd288f76656989c11d5c9ae11d0e039deaa1d3793"},
 ]
 
 [package.dependencies]
@@ -4056,7 +4056,7 @@ bedrock-data-automation-runtime = ["types-boto3-bedrock-data-automation-runtime 
 bedrock-runtime = ["types-boto3-bedrock-runtime (>=1.45.0,<1.46.0)"]
 billing = ["types-boto3-billing (>=1.45.0,<1.46.0)"]
 billingconductor = ["types-boto3-billingconductor (>=1.45.0,<1.46.0)"]
-boto3 = ["boto3 (==1.45.6)"]
+boto3 = ["boto3 (==1.45.8)"]
 braket = ["types-boto3-braket (>=1.45.0,<1.46.0)"]
 budgets = ["types-boto3-budgets (>=1.45.0,<1.46.0)"]
 ce = ["types-boto3-ce (>=1.45.0,<1.46.0)"]
