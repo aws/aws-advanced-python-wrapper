@@ -530,7 +530,7 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
         except JSONDecodeError as e:
             raise AwsWrapperError(
                 Messages.get_formatted(
-                    "AwsSecretsManagerPlugin.JsonDecodeError", e), e) from e
+                    "AwsSecretsManagerPlugin.JsonDecodeError", e)) from e
         except EndpointConnectionError as e:
             raise AwsWrapperError(
                 Messages.get_formatted(
