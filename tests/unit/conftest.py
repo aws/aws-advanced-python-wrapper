@@ -27,6 +27,7 @@ from aws_advanced_python_wrapper.database_dialect import DatabaseDialectManager
 from aws_advanced_python_wrapper.driver_dialect_manager import \
     DriverDialectManager
 from aws_advanced_python_wrapper.exception_handling import ExceptionManager
+from aws_advanced_python_wrapper.host_list_provider import AuroraTopologyUtils
 from aws_advanced_python_wrapper.pg_driver_dialect import PgDriverDialect
 from aws_advanced_python_wrapper.plugin_service import PluginServiceImpl
 from aws_advanced_python_wrapper.utils import services_container
@@ -50,6 +51,12 @@ def pytest_runtest_setup(item):
     DatabaseDialectManager.reset_custom_dialect()
     DriverDialectManager.reset_custom_dialect()
     ExceptionManager.reset_custom_handler()
+
+
+@pytest.fixture
+def release_topology_utils_pool():
+    yield
+    services_container.release_thread_pool(AuroraTopologyUtils._executor_name, wait=True)
 
 
 def _wait_then_return(event, value):

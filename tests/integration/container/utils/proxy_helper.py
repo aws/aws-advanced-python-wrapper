@@ -14,7 +14,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .proxy_info import ProxyInfo
@@ -24,13 +24,12 @@ from toxiproxy.api import APIConsumer  # type: ignore[import-untyped]
 from toxiproxy.exceptions import NotFound  # type: ignore[import-untyped]
 
 from aws_advanced_python_wrapper.utils.log import Logger
+from tests.integration.container.utils.attempt_state import AttemptState
 from .test_environment import TestEnvironment
 
 
 class ProxyHelper:
     logger = Logger(__name__)
-    # Set when a test cuts connectivity, so that a failure it causes is not rerun as a cluster outage
-    connectivity_disabled: ClassVar[bool] = False
 
     @staticmethod
     def disable_all_connectivity():
@@ -45,7 +44,7 @@ class ProxyHelper:
 
     @staticmethod
     def _disable_proxy_connectivity(proxy_info: ProxyInfo):
-        ProxyHelper.connectivity_disabled = True
+        AttemptState.connectivity_disabled = True
         APIConsumer.host = proxy_info.control_host
         APIConsumer.port = proxy_info.control_port
 
