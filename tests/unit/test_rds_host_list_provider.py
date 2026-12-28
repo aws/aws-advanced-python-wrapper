@@ -247,3 +247,24 @@ def test_force_monitoring_refresh_with_topology(mocker, mock_provider_service, p
     result = provider.force_monitoring_refresh(True, 5)
     assert result == expected_topology
     mock_monitor.force_refresh.assert_called_once_with(True, 5)
+
+
+class _WriterQueryError(Exception):
+    pass
+
+
+def test_get_writer_id_if_connected_query_error_raises(
+        mocker, mock_conn, mock_cursor, props, release_topology_utils_pool):
+    topology_utils = AuroraTopologyUtils(AuroraPgDialect(), props)
+    mock_cursor.execute.side_effect = _WriterQueryError("the connection is closed")
+
+    with pytest.raises(_WriterQueryError):
+        topology_utils.get_writer_id_if_connected(mock_conn, mocker.MagicMock())
+
+
+def test_get_writer_id_if_connected_empty_result_returns_none(
+        mocker, mock_conn, mock_cursor, props, release_topology_utils_pool):
+    topology_utils = AuroraTopologyUtils(AuroraPgDialect(), props)
+    mock_cursor.fetchone.return_value = None
+
+    assert topology_utils.get_writer_id_if_connected(mock_conn, mocker.MagicMock()) is None

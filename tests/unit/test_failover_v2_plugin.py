@@ -29,6 +29,7 @@ from aws_advanced_python_wrapper.failover_v2_plugin import (
     FailoverV2Plugin, ReaderFailoverResult)
 from aws_advanced_python_wrapper.hostinfo import HostInfo, HostRole
 from aws_advanced_python_wrapper.pep249 import Error
+from aws_advanced_python_wrapper.plugin_service import PluginServiceImpl
 from aws_advanced_python_wrapper.utils.failover_mode import FailoverMode
 from aws_advanced_python_wrapper.utils.notifications import HostEvent
 from aws_advanced_python_wrapper.utils.properties import (Properties,
@@ -260,6 +261,22 @@ class TestFailoverV2Plugin:
 
         with pytest.raises(FailoverFailedError):
             failover_v2_plugin._failover_reader()
+
+    def test_reader_failover_empty_refresh_raises_unable_to_refresh(self, mocker, properties):
+        hosts = (
+            HostInfo("writer.com", 5432, HostRole.WRITER),
+            HostInfo("reader1.com", 5432, HostRole.READER),
+            HostInfo("reader2.com", 5432, HostRole.READER))
+        plugin_service = PluginServiceImpl(
+            mocker.MagicMock(), Properties({"host": "writer.com"}), lambda: None, mocker.MagicMock(), mocker.MagicMock())
+        plugin_service._all_hosts = hosts
+        plugin_service.host_list_provider = mocker.MagicMock()
+        plugin_service.host_list_provider.force_monitoring_refresh.return_value = ()
+        plugin = FailoverV2Plugin(plugin_service, properties)
+        plugin._failover_timeout_sec = 0.001
+
+        with pytest.raises(FailoverFailedError, match="Unable to refresh host list"):
+            plugin._failover_reader()
 
     def test_get_reader_failover_connection_timeout(self, failover_v2_plugin):
         failover_v2_plugin._failover_timeout_sec = 0.001

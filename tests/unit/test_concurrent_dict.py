@@ -25,6 +25,12 @@ def test_dict():
     return ConcurrentDict()
 
 
+def test_put_returns_previous_value(test_dict):
+    assert test_dict.put(1, "a") is None
+    assert "a" == test_dict.put(1, "b")
+    assert "b" == test_dict.get(1)
+
+
 def test_put_if_absent(test_dict):
     assert "a" == test_dict.put_if_absent(1, "a")
     assert "a" == test_dict.get(1)
