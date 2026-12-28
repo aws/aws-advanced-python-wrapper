@@ -32,15 +32,22 @@ import asyncio
 import json
 import re
 from datetime import datetime, timedelta
+from functools import partial
 from types import SimpleNamespace
 from typing import (TYPE_CHECKING, Any, Awaitable, Callable, Optional, Set,
                     Tuple)
+
+from botocore.exceptions import BotoCoreError
 
 from aws_advanced_python_wrapper.aio.plugin import AsyncPlugin
 from aws_advanced_python_wrapper.aws_credentials_manager import \
     AwsCredentialsManager
 from aws_advanced_python_wrapper.aws_secrets_manager_plugin import (
-    Secret, _get_secret_value)
+    CACHE_DISPOSAL_SEC, Secret, SecretCacheKey, _get_secret_value,
+    get_secret_storage_service, store_secret)
+from aws_advanced_python_wrapper.aws_secrets_manager_v2_plugin import (
+    SecretRefresher, get_expiration_sec, is_past_stale_limit,
+    refresh_if_expired, validate_secret_format, validate_secret_key_properties)
 from aws_advanced_python_wrapper.errors import AwsConnectError, AwsWrapperError
 from aws_advanced_python_wrapper.pep249_methods import DbApiMethod
 from aws_advanced_python_wrapper.utils import services_container
@@ -52,6 +59,8 @@ from aws_advanced_python_wrapper.utils.rds_url_type import RdsUrlType
 from aws_advanced_python_wrapper.utils.rds_utils import RdsUtils
 from aws_advanced_python_wrapper.utils.region_utils import (GdbRegionUtils,
                                                             RegionUtils)
+from aws_advanced_python_wrapper.utils.telemetry.telemetry import \
+    TelemetryTraceLevel
 
 if TYPE_CHECKING:
     from aws_advanced_python_wrapper.aio.driver_dialect.base import \
@@ -60,6 +69,8 @@ if TYPE_CHECKING:
         AsyncPluginService
     from aws_advanced_python_wrapper.hostinfo import HostInfo
     from aws_advanced_python_wrapper.utils.properties import Properties
+    from aws_advanced_python_wrapper.utils.storage.storage_service import \
+        StorageService
 
 logger = Logger(__name__)
 
@@ -166,9 +177,7 @@ class AsyncAuthPluginBase(AsyncPlugin):
             # aws_secrets_manager_plugin.py:128-130).
             if not was_cached or not self._plugin_service.is_login_exception(error=exc):
                 raise self._wrap_connect_exception(exc) from exc
-            # Cached credentials failed auth -- invalidate, refetch, retry once.
-            self._invalidate_cache(host_info, props)
-            user, password, _ = await self._resolve_credentials(host_info, props)
+            user, password, _ = await self._refetch_credentials(host_info, props)
             self._inject_credentials(props, user, password)
             try:
                 return await connect_func()
@@ -225,6 +234,14 @@ class AsyncAuthPluginBase(AsyncPlugin):
         (so a login failure should trigger invalidation + one retry).
         """
         raise NotImplementedError
+
+    async def _refetch_credentials(
+            self,
+            host_info: HostInfo,
+            props: Properties) -> Tuple[Optional[str], Optional[str], bool]:
+        """Return fresh credentials after the cached ones failed to log in."""
+        self._invalidate_cache(host_info, props)
+        return await self._resolve_credentials(host_info, props)
 
     def _invalidate_cache(
             self,
@@ -457,11 +474,10 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
     and the common RDS-auto-created ``{"username": ..., "password": ...}``
     schema.
 
-    Features (E.3):
+    Features:
 
     * Per-entry TTL honored via ``SECRETS_MANAGER_EXPIRATION`` (seconds);
-      negative or absent falls back to 1 year, matching the sync plugin's
-      "effectively forever" sentinel.
+      absent means 1 year and a negative value means 30 minutes.
     * Optional custom endpoint via ``SECRETS_MANAGER_ENDPOINT`` (for VPC
       endpoint / test doubles) forwarded to ``boto3.client`` as
       ``endpoint_url=``.
@@ -478,55 +494,51 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
             plugin_service: AsyncPluginService,
             props: Properties) -> None:
         super().__init__(plugin_service, props)
-        # Process-wide secret cache shared with sync AwsSecretsManagerPlugin
-        # (aws_secrets_manager_plugin.py:73-74): same Secret type key and the
-        # same 3-tuple ``(secret_id, region, endpoint)`` cache key. Plugin
-        # instances are rebuilt on every connect(), so an instance-level cache
-        # would call get_secret_value on each new connection.
-        self._storage_service = services_container.get_storage_service()
-        self._storage_service.register(
-            Secret, item_expiration_time=timedelta(minutes=30))
         # Telemetry counter -- matches sync aws_secrets_manager_plugin.py:89.
         tf = self._plugin_service.get_telemetry_factory()
         self._fetch_secret_counter = tf.create_counter(
             "secrets_manager.fetch_credentials.count")
+        self._expiration_sec = self._get_expiration_sec(props)
+
+    def _get_expiration_sec(self, props: Properties) -> int:
+        expiration_sec = WrapperProperties.SECRETS_MANAGER_EXPIRATION.get_int(props)
+        # Unlike the sync plugin's one year, a negative value keeps the 30-minute storage default that async users rely on.
+        if expiration_sec < 0:
+            return CACHE_DISPOSAL_SEC
+        return expiration_sec
 
     async def _resolve_credentials(
             self,
             host_info: HostInfo,
             props: Properties) -> Tuple[Optional[str], Optional[str], bool]:
         cache_key = self._secret_key_for(host_info, props)
-        secret_id, region, endpoint, _ = cache_key
+        user_key, password_key = self._credential_keys(props)
+        storage_service = get_secret_storage_service()
+        cached_secret = storage_service.get(Secret, cache_key)
+        if cached_secret is None or cached_secret.is_older_than(self._expiration_sec):
+            if self._fetch_secret_counter is not None:
+                self._fetch_secret_counter.inc()
+            secret = await asyncio.to_thread(
+                self._fetch_and_store_secret, host_info, props, storage_service, cache_key)
+            return getattr(secret, user_key, None), getattr(secret, password_key, None), False
 
-        # Sync-parity lookup (aws_secrets_manager_plugin.py:158-159): the
-        # shared StorageService owns expiration (30-min registration, or the
-        # SECRETS_MANAGER_EXPIRATION override applied at put time).
-        cached_secret = self._storage_service.get(Secret, cache_key)
-        if cached_secret is not None:
-            user_key, password_key = self._credential_keys(props)
-            return (getattr(cached_secret.value, user_key, None),
-                    getattr(cached_secret.value, password_key, None),
-                    True)
+        return getattr(cached_secret.value, user_key, None), getattr(cached_secret.value, password_key, None), True
 
-        if self._fetch_secret_counter is not None:
-            self._fetch_secret_counter.inc()
-        # Wrap raw botocore/parse errors in AwsWrapperError, mirroring the sync
-        # plugin's _update_secret (aws_secrets_manager_plugin.py:167-182). A bad
-        # secret id raises ClientError (ResourceNotFoundException); a bad region
-        # raises EndpointConnectionError; a non-JSON SecretString raises
-        # JSONDecodeError. Callers (and the negative-path tests) expect
-        # AwsWrapperError, not the raw exception.
+    def _fetch_and_store_secret(
+            self,
+            host_info: HostInfo,
+            props: Properties,
+            storage_service: StorageService,
+            cache_key: SecretCacheKey) -> SimpleNamespace:
         from json import JSONDecodeError
 
         from botocore.exceptions import ClientError, EndpointConnectionError
+        secret_id, region, endpoint = cache_key.secret_id, cache_key.region, cache_key.endpoint
         try:
-            secret = await asyncio.to_thread(
-                self._fetch_secret_blocking, host_info, props, secret_id, region, endpoint
-            )
+            secret = self._fetch_secret_blocking(host_info, props, secret_id, region, endpoint)
         except (ClientError, AttributeError) as e:
             raise AwsWrapperError(
-                Messages.get_formatted(
-                    "AwsSecretsManagerPlugin.FailedToFetchDbCredentials", e), e) from e
+                Messages.get("AwsSecretsManagerPlugin.FailedToFetchDbCredentials"), e) from e
         except JSONDecodeError as e:
             raise AwsWrapperError(
                 Messages.get_formatted(
@@ -539,22 +551,19 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
             raise AwsWrapperError(
                 Messages.get_formatted(
                     "AwsSecretsManagerPlugin.EndpointOverrideMisconfigured", endpoint), e) from e
-        user_key, password_key = self._credential_keys(props)
-        user = secret.get(user_key)
-        password = secret.get(password_key)
 
-        # Store the FULL secret as sync does (Secret(SimpleNamespace), 30-min
-        # registered expiry); honor the async SECRETS_MANAGER_EXPIRATION
-        # override via put's per-item expiration when explicitly set.
-        ttl_sec = WrapperProperties.SECRETS_MANAGER_EXPIRATION.get_int(props)
-        if ttl_sec is not None and ttl_sec >= 0:
-            self._storage_service.put(
-                Secret, cache_key, Secret(SimpleNamespace(**secret)),
-                item_expiration_ns=int(ttl_sec * 1_000_000_000))
-        else:
-            self._storage_service.put(
-                Secret, cache_key, Secret(SimpleNamespace(**secret)))
-        return user, password, False
+        self._validate_secret(secret, cache_key)
+        value = SimpleNamespace(**secret)
+        store_secret(storage_service, cache_key, value, self._expiration_sec)
+        return value
+
+    def _validate_secret(self, secret: Any, cache_key: SecretCacheKey) -> None:
+        """
+        Called with each parsed secret before it is stored. This plugin accepts any value.
+
+        :param secret: the parsed secret JSON.
+        :param cache_key: the key the secret will be stored under.
+        """
 
     @staticmethod
     def _credential_keys(props: Properties) -> Tuple[str, str]:
@@ -573,12 +582,10 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
     def _secret_key_for(
             self,
             host_info: HostInfo,
-            props: Properties) -> Tuple[str, Optional[str], Optional[str], str]:
-        """Return the ``(secret_id, region, endpoint, identity)`` cache key, raising
-        ``MissingRequiredConfigParameter`` when a required value is absent.
+            props: Properties) -> SecretCacheKey:
+        """Return the cache key, raising ``MissingRequiredConfigParameter`` when a required value is absent.
 
-        Mirrors sync ``AwsSecretsManagerPlugin.__init__`` + ``_get_rds_region``
-        (aws_secrets_manager_plugin.py:76-86, 223-238): region comes from the
+        Mirrors sync ``AwsSecretsManagerPlugin.__init__`` and ``_get_rds_region``: region comes from the
         explicit property first, then the secret ARN."""
         secret_id = WrapperProperties.SECRETS_MANAGER_SECRET_ID.get(props)
         if not secret_id:
@@ -596,17 +603,18 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
                 WrapperProperties.SECRETS_MANAGER_REGION.name))
         endpoint = WrapperProperties.SECRETS_MANAGER_ENDPOINT.get(props)
         session = AwsCredentialsManager.get_session(host_info, props, region)
-        return (secret_id, region, endpoint,
-                IamAuthUtils.get_session_credentials_identity(session))
+        user_key, password_key = self._credential_keys(props)
+        return SecretCacheKey(secret_id, region, endpoint,
+                              IamAuthUtils.get_session_credentials_identity(session), user_key, password_key)
 
     def _invalidate_cache(
             self,
             host_info: HostInfo,
             props: Properties) -> None:
-        """Drop the cached secret for this (secret_id, region, endpoint) so a
-        subsequent ``_resolve_credentials`` call refetches it."""
+        """Drop the cached secret for this cache key so a subsequent
+        ``_resolve_credentials`` call refetches it."""
         try:
-            self._storage_service.remove(Secret, self._secret_key_for(host_info, props))
+            get_secret_storage_service().remove(Secret, self._secret_key_for(host_info, props))
         except AwsWrapperError:
             # No valid key derivable (missing secret_id/region) -- nothing to drop.
             pass
@@ -660,3 +668,93 @@ class AsyncAwsSecretsManagerPlugin(AsyncAuthPluginBase):
         if not secret_str:
             return {}
         return json.loads(secret_str)
+
+
+class AsyncAwsSecretsManagerV2Plugin(AsyncAwsSecretsManagerPlugin):
+    """Async twin of :class:`AwsSecretsManagerV2Plugin`: connects with a
+    stale cached secret while one shared fetch refreshes it."""
+
+    def _get_expiration_sec(self, props: Properties) -> int:
+        return get_expiration_sec(props)
+
+    async def _resolve_credentials(
+            self,
+            host_info: HostInfo,
+            props: Properties) -> Tuple[Optional[str], Optional[str], bool]:
+        return await self._update_secret(host_info, props, force_refetch=False)
+
+    async def _refetch_credentials(
+            self,
+            host_info: HostInfo,
+            props: Properties) -> Tuple[Optional[str], Optional[str], bool]:
+        return await self._update_secret(host_info, props, force_refetch=True)
+
+    async def _update_secret(
+            self,
+            host_info: HostInfo,
+            props: Properties,
+            force_refetch: bool) -> Tuple[Optional[str], Optional[str], bool]:
+        validate_secret_key_properties(props)
+        telemetry_factory = self._plugin_service.get_telemetry_factory()
+        context = telemetry_factory.open_telemetry_context("fetch credentials", TelemetryTraceLevel.NESTED)
+        if context is not None:
+            context.set_attribute("force_fetch", force_refetch)
+
+        try:
+            cache_key = self._secret_key_for(host_info, props)
+            secret_id = cache_key.secret_id
+            user_key, password_key = self._credential_keys(props)
+            storage_service = get_secret_storage_service()
+            cached_secret = storage_service.get(Secret, cache_key)
+            fetch = partial(self._fetch_and_store_secret, host_info, props, storage_service, cache_key)
+            if cached_secret is None or force_refetch or is_past_stale_limit(cached_secret):
+                secret = await SecretRefresher.wait_async(SecretRefresher.refresh(secret_id, cache_key, fetch))
+                user, password = self._read_credentials(secret, user_key, password_key)
+                return user, password, False
+
+            refresh_if_expired(cached_secret, self._expiration_sec, cache_key, fetch, context)
+            user, password = self._read_credentials(cached_secret.value, user_key, password_key)
+            return user, password, True
+        except Exception as ex:
+            if context is not None:
+                context.set_success(False)
+                context.set_exception(ex)
+            raise
+        except asyncio.CancelledError:
+            if context is not None:
+                context.set_success(False)
+            raise
+        finally:
+            if context is not None:
+                context.close_context()
+
+    def _secret_key_for(self, host_info: HostInfo, props: Properties) -> SecretCacheKey:
+        try:
+            return super()._secret_key_for(host_info, props)
+        except BotoCoreError as e:
+            # For example an unknown aws_profile, or a credential provider that fails.
+            raise AwsWrapperError(Messages.get("AwsSecretsManagerPlugin.FailedToFetchDbCredentials"), e) from e
+
+    def _fetch_and_store_secret(
+            self,
+            host_info: HostInfo,
+            props: Properties,
+            storage_service: StorageService,
+            cache_key: SecretCacheKey) -> SimpleNamespace:
+        if self._fetch_secret_counter is not None:
+            self._fetch_secret_counter.inc()
+        try:
+            return super()._fetch_and_store_secret(host_info, props, storage_service, cache_key)
+        except BotoCoreError as e:
+            # The aws_secrets_manager plugin lets botocore errors such as a read timeout through unwrapped.
+            raise AwsWrapperError(Messages.get("AwsSecretsManagerPlugin.FailedToFetchDbCredentials"), e) from e
+
+    def _validate_secret(self, secret: Any, cache_key: SecretCacheKey) -> None:
+        validate_secret_format(secret, cache_key)
+
+    @staticmethod
+    def _read_credentials(secret: Optional[SimpleNamespace], user_key: str, password_key: str) -> Tuple[str, str]:
+        try:
+            return getattr(secret, user_key), getattr(secret, password_key)
+        except AttributeError as e:
+            raise AwsWrapperError(Messages.get_formatted("AwsSecretsManagerPlugin.ConnectException", e), e) from e

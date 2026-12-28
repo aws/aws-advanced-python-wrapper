@@ -28,7 +28,8 @@ from typing import (TYPE_CHECKING, Any, Awaitable, Callable, Dict, List,
 from aws_advanced_python_wrapper.aio.aurora_connection_tracker import \
     AsyncAuroraConnectionTrackerPlugin
 from aws_advanced_python_wrapper.aio.auth_plugins import (
-    AsyncAwsSecretsManagerPlugin, AsyncIamAuthPlugin)
+    AsyncAwsSecretsManagerPlugin, AsyncAwsSecretsManagerV2Plugin,
+    AsyncIamAuthPlugin)
 from aws_advanced_python_wrapper.aio.custom_endpoint_monitor import \
     AsyncCustomEndpointPlugin as AsyncCustomEndpointPluginActive
 from aws_advanced_python_wrapper.aio.failover_plugin import AsyncFailoverPlugin
@@ -143,6 +144,12 @@ class _AwsSecretsManagerFactory:
     def get_instance(
             self, plugin_service, props, host_list_provider=None):
         return AsyncAwsSecretsManagerPlugin(plugin_service, props)
+
+
+class _AwsSecretsManagerV2Factory:
+    def get_instance(
+            self, plugin_service, props, host_list_provider=None):
+        return AsyncAwsSecretsManagerV2Plugin(plugin_service, props)
 
 
 class _FederatedAuthFactory:
@@ -280,6 +287,7 @@ PLUGIN_FACTORIES: Dict[str, AsyncPluginFactory] = {
     "srw": _SimpleReadWriteSplittingFactory(),
     "iam": _IamAuthFactory(),
     "aws_secrets_manager": _AwsSecretsManagerFactory(),
+    "aws_secrets_manager_v2": _AwsSecretsManagerV2Factory(),
     "federated_auth": _FederatedAuthFactory(),
     "okta": _OktaAuthFactory(),
     "aurora_connection_tracker": _AuroraConnectionTrackerFactory(),
@@ -323,6 +331,7 @@ PLUGIN_FACTORY_WEIGHTS: Dict[Type[Any], int] = {
     _FastestResponseFactory: 600,
     _IamAuthFactory: 700,
     _AwsSecretsManagerFactory: 800,
+    _AwsSecretsManagerV2Factory: 810,
     _FederatedAuthFactory: 900,
     _LimitlessFactory: 950,
     _OktaAuthFactory: 1000,

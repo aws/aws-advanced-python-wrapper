@@ -49,7 +49,8 @@ _TEST_ACCESS_KEY = "AKIATESTACCESSKEY"
 _TEST_SECRET_KEY = "test-secret-key"
 _TEST_CREDENTIALS = ReadOnlyCredentials(_TEST_ACCESS_KEY, _TEST_SECRET_KEY, None)
 _SECRET_CACHE_KEY = (_TEST_SECRET_ID, _TEST_REGION, _TEST_ENDPOINT,
-                     IamAuthUtils.get_credentials_identity(_TEST_ACCESS_KEY, _TEST_SECRET_KEY, None))
+                     IamAuthUtils.get_credentials_identity(_TEST_ACCESS_KEY, _TEST_SECRET_KEY, None),
+                     "username", "password")
 _TEST_HOST_INFO = HostInfo(_TEST_HOST, _TEST_PORT)
 _TEST_SECRET = SimpleNamespace(username="testUser", password="testPassword")
 _INVALID_TEST_SECRET = SimpleNamespace(username="oldUser", password="oldPassword")
@@ -320,6 +321,27 @@ def test_connect_with_different_secret_keys(
     assert _TEST_PASSWORD == test_properties.get("password")
 
 
+def test_connect_with_other_secret_key_names_ignores_cached_secret(
+        mocker, mock_plugin_service, mock_session, mock_func, mock_client, test_properties):
+    storage = services_container.get_storage_service()
+    mock_client.get_secret_value.return_value = {'SecretString': (
+        f'{{"username":"{_TEST_USERNAME}","password":"{_TEST_PASSWORD}",'
+        f'"{_TEST_USERNAME_KEY}":"keyedUser","{_TEST_PASSWORD_KEY}":"keyedPassword"}}')}
+    AwsSecretsManagerPlugin(mock_plugin_service, test_properties, mock_session).connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, Properties(test_properties), True, mock_func)
+
+    keyed_properties = Properties(test_properties)
+    keyed_properties["secrets_manager_secret_username_key"] = _TEST_USERNAME_KEY
+    keyed_properties["secrets_manager_secret_password_key"] = _TEST_PASSWORD_KEY
+    AwsSecretsManagerPlugin(mock_plugin_service, keyed_properties, mock_session).connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, keyed_properties, True, mock_func)
+
+    assert 2 == storage.size(Secret)
+    assert 2 == mock_client.get_secret_value.call_count
+    assert "keyedUser" == keyed_properties.get("user")
+    assert "keyedPassword" == keyed_properties.get("password")
+
+
 def test_connect_drops_botocore_response_body_log(
         caplog, mocker, mock_plugin_service, mock_session, mock_func, mock_client, test_properties):
     def _get_secret_value(**kwargs):
@@ -362,3 +384,63 @@ def test_connect_keeps_other_botocore_parsers_logs(
     assert _TEST_PASSWORD == test_properties.get("password")
     assert "other-thread-pw" in caplog.text
     assert "after-fetch-pw" in caplog.text
+
+
+def test_connect_refetches_secret_older_than_own_expiration(
+        mocker, mock_plugin_service, mock_session, mock_func, mock_client, test_properties, put_secret):
+    put_secret(_SECRET_CACHE_KEY, _INVALID_TEST_SECRET, age_sec=10)
+    test_properties["secrets_manager_expiration"] = "5"
+
+    AwsSecretsManagerPlugin(mock_plugin_service, test_properties, mock_session).connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, test_properties, True, mock_func)
+
+    mock_client.get_secret_value.assert_called_once()
+    assert _TEST_USERNAME == test_properties.get("user")
+
+
+def test_connect_uses_secret_younger_than_own_expiration(
+        mocker, mock_plugin_service, mock_session, mock_func, mock_client, test_properties, put_secret):
+    put_secret(_SECRET_CACHE_KEY, _TEST_SECRET, age_sec=10)
+    test_properties["secrets_manager_expiration"] = "60"
+
+    AwsSecretsManagerPlugin(mock_plugin_service, test_properties, mock_session).connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, test_properties, True, mock_func)
+
+    mock_client.get_secret_value.assert_not_called()
+
+
+def test_connect_keeps_secret_in_storage_for_cache_disposal_time(
+        mocker, mock_plugin_service, mock_session, mock_func, test_properties):
+    put = mocker.spy(services_container.get_storage_service(), "put")
+    test_properties["secrets_manager_expiration"] = "5"
+
+    AwsSecretsManagerPlugin(mock_plugin_service, test_properties, mock_session).connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, test_properties, True, mock_func)
+
+    assert 30 * 60 * 1_000_000_000 == put.call_args.kwargs["item_expiration_ns"]
+
+
+def test_connect_after_release_resources_fetches_secret(
+        mocker, mock_plugin_service, mock_session, mock_func, mock_client, test_properties):
+    target_plugin = AwsSecretsManagerPlugin(mock_plugin_service, test_properties, mock_session)
+    services_container.release_resources()
+
+    target_plugin.connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, test_properties, True, mock_func)
+
+    mock_client.get_secret_value.assert_called_once()
+    assert 1 == services_container.get_storage_service().size(Secret)
+
+
+def test_fetch_that_ends_after_release_resources_starts_no_services(
+        mocker, mock_plugin_service, mock_session, mock_func, mock_client, test_properties):
+    def _release_during_fetch(**kwargs):
+        services_container.release_resources()
+        return _VALID_SECRET_STRING
+    mock_client.get_secret_value.side_effect = _release_during_fetch
+
+    AwsSecretsManagerPlugin(mock_plugin_service, test_properties, mock_session).connect(
+        mocker.MagicMock(), mocker.MagicMock(), _TEST_HOST_INFO, test_properties, True, mock_func)
+
+    assert _TEST_USERNAME == test_properties.get("user")
+    assert "BatchingEventPublisher" not in [thread.name for thread in threading.enumerate()]

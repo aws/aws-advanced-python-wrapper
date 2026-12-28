@@ -19,6 +19,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import threading
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -1078,6 +1080,108 @@ def test_secrets_plugin_cache_key_includes_endpoint():
         assert calls[0] == 2
 
     asyncio.run(_body())
+
+
+def _secrets_props(**extra: str) -> Properties:
+    return Properties({
+        "host": "h", "port": "5432",
+        "secrets_manager_secret_id": "my-secret",
+        "secrets_manager_region": "us-east-1",
+        **extra,
+    })
+
+
+def test_secrets_plugin_cache_key_includes_secret_key_names():
+    async def _body():
+        props1 = _secrets_props()
+        props2 = _secrets_props(
+            secrets_manager_secret_username_key="db_login", secrets_manager_secret_password_key="db_pass")
+        plugin = AsyncAwsSecretsManagerPlugin(_svc(props1), props1)
+        host = HostInfo("h", 5432)
+        secret = {"username": "u", "password": "p", "db_login": "u2", "db_pass": "p2"}
+
+        with patch.object(AsyncAwsSecretsManagerPlugin, "_fetch_secret_blocking",
+                          return_value=secret) as fetch:
+            await plugin._resolve_credentials(host, props1)
+            user, password, was_cached = await plugin._resolve_credentials(host, props2)
+        assert fetch.call_count == 2
+        assert (user, password, was_cached) == ("u2", "p2", False)
+
+    asyncio.run(_body())
+
+
+def test_secrets_plugin_refetches_secret_older_than_own_expiration(put_secret):
+    props = _secrets_props(secrets_manager_expiration="5")
+    plugin = AsyncAwsSecretsManagerPlugin(_svc(props), props)
+    host = HostInfo("h", 5432)
+
+    with patch.object(AwsCredentialsManager, "get_session", return_value=_session_with_credentials()), \
+            patch.object(AsyncAwsSecretsManagerPlugin, "_fetch_secret_blocking",
+                         return_value={"username": "u", "password": "p"}) as fetch:
+        put_secret(plugin._secret_key_for(host, props), SimpleNamespace(username="old", password="old"), age_sec=10)
+        user, _, was_cached = asyncio.run(plugin._resolve_credentials(host, props))
+
+    assert fetch.call_count == 1
+    assert (user, was_cached) == ("u", False)
+
+
+def test_secrets_plugin_uses_secret_younger_than_own_expiration(put_secret):
+    props = _secrets_props(secrets_manager_expiration="60")
+    plugin = AsyncAwsSecretsManagerPlugin(_svc(props), props)
+    host = HostInfo("h", 5432)
+
+    with patch.object(AwsCredentialsManager, "get_session", return_value=_session_with_credentials()), \
+            patch.object(AsyncAwsSecretsManagerPlugin, "_fetch_secret_blocking") as fetch:
+        put_secret(plugin._secret_key_for(host, props), SimpleNamespace(username="cached", password="p"), age_sec=10)
+        user, _, was_cached = asyncio.run(plugin._resolve_credentials(host, props))
+
+    fetch.assert_not_called()
+    assert (user, was_cached) == ("cached", True)
+
+
+def test_secrets_plugin_keeps_secret_in_storage_for_cache_disposal_time():
+    props = _secrets_props(secrets_manager_expiration="5")
+    plugin = AsyncAwsSecretsManagerPlugin(_svc(props), props)
+
+    with patch.object(AwsCredentialsManager, "get_session", return_value=_session_with_credentials()), \
+            patch.object(AsyncAwsSecretsManagerPlugin, "_fetch_secret_blocking",
+                         return_value={"username": "u", "password": "p"}), \
+            patch.object(services_container.get_storage_service(), "put") as put:
+        asyncio.run(plugin._resolve_credentials(HostInfo("h", 5432), props))
+
+    assert put.call_args.kwargs["item_expiration_ns"] == 30 * 60 * 1_000_000_000
+
+
+def test_secrets_plugin_after_release_resources_fetches_secret():
+    props = _secrets_props()
+    plugin = AsyncAwsSecretsManagerPlugin(_svc(props), props)
+    services_container.release_resources()
+
+    with patch.object(AwsCredentialsManager, "get_session", return_value=_session_with_credentials()), \
+            patch.object(AsyncAwsSecretsManagerPlugin, "_fetch_secret_blocking",
+                         return_value={"username": "u", "password": "p"}) as fetch:
+        user, _, _ = asyncio.run(plugin._resolve_credentials(HostInfo("h", 5432), props))
+
+    assert fetch.call_count == 1
+    assert user == "u"
+    assert services_container.get_storage_service().size(Secret) == 1
+
+
+def test_secrets_plugin_fetch_that_ends_after_release_resources_starts_no_services():
+    props = _secrets_props()
+    plugin = AsyncAwsSecretsManagerPlugin(_svc(props), props)
+
+    def _release_during_fetch(*args, **kwargs):
+        services_container.release_resources()
+        return {"username": "u", "password": "p"}
+
+    with patch.object(AwsCredentialsManager, "get_session", return_value=_session_with_credentials()), \
+            patch.object(AsyncAwsSecretsManagerPlugin, "_fetch_secret_blocking",
+                         side_effect=_release_during_fetch):
+        user, _, _ = asyncio.run(plugin._resolve_credentials(HostInfo("h", 5432), props))
+
+    assert user == "u"
+    assert "BatchingEventPublisher" not in [thread.name for thread in threading.enumerate()]
 
 
 def test_secrets_plugin_json_decode_error_raises_json_decode_key():
