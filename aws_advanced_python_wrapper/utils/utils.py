@@ -100,6 +100,19 @@ class Utils:
         return False
 
     @staticmethod
+    def is_host_name_mismatch(error: Optional[BaseException]) -> bool:
+        """Whether a connection failed because the server's certificate is issued for other host names.
+
+        libpq reports it only in the message of the error, which a plugin may have wrapped in its own.
+        """
+        while error is not None:
+            if "does not match host name" in str(error):
+                return True
+            error = error.__cause__
+
+        return False
+
+    @staticmethod
     def requires_host_identification(url_type: RdsUrlType) -> bool:
         """Whether the instance behind ``url_type`` has to be looked up.
 

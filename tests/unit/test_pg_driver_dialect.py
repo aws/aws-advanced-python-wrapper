@@ -191,6 +191,16 @@ def test_prepare_connect_info(dialect):
     assert result == expected_props
 
 
+def test_prepare_connect_info_by_ip_address_keeps_the_host_name_for_certificate_verification(dialect):
+    """libpq connects to hostaddr and verifies the server's certificate against host, so with sslmode=verify-full a
+    connection that is opened by IP address is still verified against the name."""
+    host_info = HostInfo("db.example.com", 5432).with_ip_address("10.0.1.10")
+
+    result = dialect.prepare_connect_info(host_info, Properties({"sslmode": "verify-full", "hostaddr": "10.0.9.9"}))
+
+    assert result == {"host": "db.example.com", "hostaddr": "10.0.1.10", "port": "5432", "sslmode": "verify-full"}
+
+
 def test_fold_identifier(dialect):
     assert dialect.fold_identifier("Users", quoted=False) == "users"
     assert dialect.fold_identifier("Users", quoted=True) == "Users"

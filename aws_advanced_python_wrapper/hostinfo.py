@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+from copy import copy
 from dataclasses import dataclass
 from enum import Enum, auto
 from typing import TYPE_CHECKING, ClassVar, Optional, Tuple, TypeAlias
@@ -47,7 +48,8 @@ class HostInfo:
             host_availability_strategy: Optional[HostAvailabilityStrategy] = None,
             weight: int = DEFAULT_WEIGHT,
             host_id: Optional[str] = None,
-            last_update_time: Optional[datetime] = None):
+            last_update_time: Optional[datetime] = None,
+            dns_name: Optional[str] = None):
         self.host = host
         self.port = port
         self.role = role
@@ -60,6 +62,9 @@ class HostInfo:
         self.weight = weight
         self.host_id = host_id
         self.last_update_time = last_update_time
+        # Set when host is an IP address used in place of this name. The server's certificate is issued for the name,
+        # so a driver dialect that can tell the two apart connects to host and verifies the certificate against this.
+        self.dns_name = dns_name
 
     def __eq__(self, other: object):
         if self is other:
@@ -89,8 +94,16 @@ class HostInfo:
             host_availability_strategy=self.host_availability_strategy,
             weight=self.weight,
             host_id=self.host_id,
-            last_update_time=self.last_update_time
+            last_update_time=self.last_update_time,
+            dns_name=self.dns_name
         )
+
+    def with_ip_address(self, ip_address: str) -> HostInfo:
+        """Returns a copy of this host to connect to by ``ip_address``, which keeps the name of this host."""
+        host_info = copy(self)
+        host_info.host = ip_address
+        host_info.dns_name = self.host
+        return host_info
 
     @property
     def url(self):

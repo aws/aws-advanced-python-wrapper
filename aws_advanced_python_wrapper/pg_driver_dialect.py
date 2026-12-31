@@ -333,7 +333,12 @@ class PgDriverDialect(DriverDialect, EncryptionDriverDialect):
         driver_props: Properties = Properties(original_props.copy())
         PropertiesUtils.remove_wrapper_props(driver_props)
 
-        driver_props["host"] = host_info.host
+        if host_info.dns_name is None:
+            driver_props["host"] = host_info.host
+        else:
+            # libpq connects to hostaddr and verifies the server's certificate against host.
+            driver_props["host"] = host_info.dns_name
+            driver_props["hostaddr"] = host_info.host
         if host_info.is_port_specified():
             driver_props["port"] = str(host_info.port)
 

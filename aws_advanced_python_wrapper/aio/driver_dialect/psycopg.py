@@ -104,6 +104,11 @@ class AsyncPsycopgDriverDialect(AsyncDriverDialect):
             WrapperProperties
         prepared = super().prepare_connect_info(host_info, props)
 
+        if host_info.dns_name is not None:
+            # libpq connects to hostaddr and verifies the server's certificate against host.
+            prepared["host"] = host_info.dns_name
+            prepared["hostaddr"] = host_info.host
+
         # The base strips the wrapper-level ``database`` prop; psycopg spells
         # it ``dbname``. Without this, URL-style connects
         # (postgresql://host/db) and database= kwargs land on the DEFAULT
