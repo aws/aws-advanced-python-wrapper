@@ -1358,8 +1358,10 @@ class BlueGreenStatusProvider:
     def _update_phase(self, bg_role: BlueGreenRole, interim_status: BlueGreenInterimStatus):
         role_status = self._interim_statuses[bg_role.value]
         latest_phase = BlueGreenPhase.NOT_CREATED if role_status is None else role_status.phase
+        # An unreadable status can be reported as NOT_CREATED; it is not evidence of a rollback.
         if latest_phase is not None and \
                 interim_status.phase is not None and \
+                interim_status.phase != BlueGreenPhase.NOT_CREATED and \
                 interim_status.phase.value < latest_phase.value:
             self._rollback = True
             logger.debug("BlueGreenStatusProvider.Rollback", self._bg_id)
