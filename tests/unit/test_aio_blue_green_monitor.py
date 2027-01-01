@@ -539,6 +539,29 @@ def test_post_routings_reject_only_when_all_green_changed_and_dns_kept() -> None
 # ----- Provider: rollback detection -------------------------------
 
 
+def test_unreadable_target_status_does_not_prevent_switchover() -> None:
+    provider = _make_provider()
+    for phase in (BlueGreenPhase.CREATED, BlueGreenPhase.NOT_CREATED, BlueGreenPhase.CREATED, BlueGreenPhase.IN_PROGRESS):
+        provider._process_interim_status(BlueGreenRole.TARGET, _interim(phase, host_names={GREEN_WRITER}))
+
+    assert provider._summary_status is not None
+    assert provider._summary_status.phase == BlueGreenPhase.IN_PROGRESS
+    assert not provider._rollback
+
+
+def test_unreadable_status_does_not_hide_or_interrupt_a_real_rollback() -> None:
+    provider = _make_provider()
+    for phase in (BlueGreenPhase.IN_PROGRESS, BlueGreenPhase.NOT_CREATED, BlueGreenPhase.PREPARATION, BlueGreenPhase.NOT_CREATED):
+        provider._process_interim_status(BlueGreenRole.TARGET, _interim(phase, host_names={GREEN_WRITER}))
+
+    assert provider._rollback
+    assert provider._latest_phase == BlueGreenPhase.PREPARATION
+
+    provider._process_interim_status(BlueGreenRole.TARGET, _interim(BlueGreenPhase.CREATED, host_names={GREEN_WRITER}))
+    assert not provider._rollback
+    assert provider._latest_phase == BlueGreenPhase.NOT_CREATED
+
+
 def test_rollback_detected_when_phase_moves_backwards() -> None:
     provider = _make_provider()
     provider._process_interim_status(BlueGreenRole.SOURCE, _interim(BlueGreenPhase.IN_PROGRESS, host_names={BLUE_WRITER}))
