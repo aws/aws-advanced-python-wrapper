@@ -242,7 +242,7 @@ class AsyncAuroraHostListProvider:
         # cluster without a provider.
         self._topology_utils: AsyncTopologyUtils = (
             topology_utils if topology_utils is not None
-            else AsyncAuroraTopologyUtils(props, topology_query, default_port))
+            else AsyncAuroraTopologyUtils(props, driver_dialect, topology_query, default_port))
         self._last_conn: Optional[Any] = None
 
         # produced_data_type is what links a topology read to this monitor:
@@ -566,6 +566,7 @@ class AsyncMultiAzHostListProvider(AsyncAuroraHostListProvider):
             monitor_connection_factory=monitor_connection_factory,
             topology_utils=AsyncMultiAzTopologyUtils(
                 props=props,
+                driver_dialect=driver_dialect,
                 topology_query=topology_query,
                 default_port=default_port,
                 writer_host_query=writer_host_query,
@@ -610,6 +611,7 @@ class AsyncGlobalAuroraHostListProvider(AsyncAuroraHostListProvider):
             monitor_connection_factory=monitor_connection_factory,
             topology_utils=AsyncGlobalAuroraTopologyUtils(
                 props=props,
+                driver_dialect=driver_dialect,
                 topology_query=topology_query,
                 default_port=default_port,
                 instance_templates_by_region=instance_templates_by_region),
@@ -641,6 +643,9 @@ def build_monitor_connection_factory(
                     type(provider_service).__name__))
         monitoring_props = PropertiesUtils.create_topology_monitoring_properties(
             Properties(dict(props)))
+        # aiomysql does not report the transaction a SELECT opens, so
+        # query_for_topology cannot see it to commit it.
+        monitoring_props["autocommit"] = True
         return await provider_service.driver_dialect.connect(
             host_info, monitoring_props, target_func)
 

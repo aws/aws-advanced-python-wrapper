@@ -47,7 +47,7 @@ NEW = (HostInfo("green-writer.example", 5432, HostRole.WRITER),)
 def _utils(topology=()) -> AsyncAuroraTopologyUtils:
     utils = AsyncAuroraTopologyUtils(
         Properties({"host": "cluster-xyz.us-east-1.rds.amazonaws.com", "port": "5432"}),
-        "SELECT 1", 5432)
+        MagicMock(), "SELECT 1", 5432)
     utils.query_for_topology = AsyncMock(return_value=topology)  # type: ignore[method-assign]
     return utils
 
@@ -221,7 +221,7 @@ def test_a_cluster_on_a_non_default_port_keeps_that_port() -> None:
     utils = AsyncAuroraTopologyUtils(
         Properties({"host": "mydb.cluster-abc123.us-east-2.rds.amazonaws.com",
                     "port": "5433"}),
-        "SELECT 1", 5432)
+        MagicMock(), "SELECT 1", 5432)
     host = utils.create_host("instance-1", is_writer=True)
     assert host.port == 5433
 
@@ -235,7 +235,7 @@ def test_global_aurora_reduces_two_writers_to_one() -> None:
     utils = AsyncGlobalAuroraTopologyUtils(
         Properties({"host": "mydb.cluster-abc123.us-east-2.rds.amazonaws.com",
                     "port": "5432"}),
-        "SELECT 1", 5432,
+        MagicMock(), "SELECT 1", 5432,
         instance_templates_by_region={"us-east-1": "?.a.us-east-1.rds.amazonaws.com",
                                       "us-west-2": "?.b.us-west-2.rds.amazonaws.com"})
     rows = [

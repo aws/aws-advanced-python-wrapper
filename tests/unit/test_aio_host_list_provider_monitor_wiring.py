@@ -27,8 +27,9 @@ from unittest.mock import AsyncMock, MagicMock
 from aws_advanced_python_wrapper.aio import cleanup as aio_cleanup
 from aws_advanced_python_wrapper.aio.cluster_topology_monitor import \
     AsyncClusterTopologyMonitor
-from aws_advanced_python_wrapper.aio.host_list_provider import \
-    AsyncAuroraHostListProvider
+from aws_advanced_python_wrapper.aio.host_list_provider import (
+    AsyncAuroraHostListProvider, build_monitor_connection_factory)
+from aws_advanced_python_wrapper.hostinfo import HostInfo
 from aws_advanced_python_wrapper.utils import services_container
 from aws_advanced_python_wrapper.utils.properties import Properties
 
@@ -39,7 +40,8 @@ def _provider(rows: list, **props: str) -> AsyncAuroraHostListProvider:
     """A provider whose topology query returns ``rows``."""
     base = {"host": HOST, "port": "5432"}
     base.update(props)
-    provider = AsyncAuroraHostListProvider(Properties(base), MagicMock())
+    provider = AsyncAuroraHostListProvider(
+        Properties(base), MagicMock(is_in_transaction=AsyncMock(return_value=False)))
 
     async def _fetch_all(_conn, _query):
         return rows
@@ -191,3 +193,19 @@ def test_refresh_returns_the_stored_topology_without_building_a_monitor() -> Non
         assert _monitor_count() == 0
 
     asyncio.run(_body())
+
+
+def test_the_monitoring_connection_is_opened_with_autocommit() -> None:
+    provider_service = MagicMock()
+    provider_service.initial_connection_host_info = HostInfo(HOST, 5432)
+    provider_service.driver_dialect.connect = AsyncMock()
+    connect = build_monitor_connection_factory(
+        provider_service, Properties({"host": HOST, "port": "5432", "autocommit": False}))
+
+    async def _body():
+        await connect()
+
+    asyncio.run(_body())
+
+    monitoring_props = provider_service.driver_dialect.connect.await_args.args[1]
+    assert monitoring_props["autocommit"] is True
