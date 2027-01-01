@@ -27,6 +27,7 @@ from aws_advanced_python_wrapper.host_list_provider import (
     AuroraTopologyUtils, ConnectionStringHostListProvider,
     GlobalAuroraHostListProvider, GlobalAuroraTopologyUtils,
     MultiAzTopologyUtils, RdsHostListProvider)
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.rds_url_type import RdsUrlType
 
 if TYPE_CHECKING:
@@ -1130,6 +1131,13 @@ class DatabaseDialectManager(DatabaseDialectProvider):
     def _log_current_dialect(self):
         dialect_class = "<null>" if self._dialect is None else type(self._dialect).__name__
         logger.debug("DatabaseDialectManager.CurrentDialectCanUpdate", self._dialect_code, dialect_class, self._can_update)
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        cls._known_endpoint_dialects = CacheMap()
+
+
+register_after_fork(DatabaseDialectManager._reset_after_fork)
 
 
 class DialectUtils:

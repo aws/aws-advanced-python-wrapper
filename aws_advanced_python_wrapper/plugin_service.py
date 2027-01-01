@@ -37,6 +37,7 @@ from aws_advanced_python_wrapper.limitless_plugin import LimitlessPluginFactory
 from aws_advanced_python_wrapper.okta_plugin import OktaAuthPluginFactory
 from aws_advanced_python_wrapper.states.session_state_service import (
     SessionStateService, SessionStateServiceImpl)
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.utils import Utils
 
 if TYPE_CHECKING:
@@ -884,6 +885,13 @@ class PluginServiceImpl(PluginService, HostListProviderService, CanReleaseResour
                     status))
 
         return status
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        cls._host_availability_expiring_cache = CacheMap()
+
+
+register_after_fork(PluginServiceImpl._reset_after_fork)
 
 
 class PluginCallContext:

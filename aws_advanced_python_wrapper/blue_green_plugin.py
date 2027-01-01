@@ -21,6 +21,8 @@ from typing import TYPE_CHECKING, FrozenSet, List, cast
 
 from aws_advanced_python_wrapper.database_dialect import BlueGreenDialect
 from aws_advanced_python_wrapper.host_list_provider import HostListProvider
+from aws_advanced_python_wrapper.utils.after_fork import (keep_after_fork,
+                                                          register_after_fork)
 from aws_advanced_python_wrapper.utils.value_container import ValueContainer
 
 if TYPE_CHECKING:
@@ -730,6 +732,11 @@ class BlueGreenPlugin(Plugin):
             self._bg_id,
             lambda key: self._provider_supplier(self._plugin_service, self._props, self._bg_id))
 
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        keep_after_fork(cls._status_providers)
+        cls._status_providers = ConcurrentDict()
+
     def execute(self, target: type, method_name: str, execute_func: Callable, *args: Any, **kwargs: Any) -> Any:
         self._reset_routing_time()
         try:
@@ -804,6 +811,9 @@ class BlueGreenPluginFactory(PluginFactory):
 
 
 BlueGreenInterimStatusProcessor = Callable[[BlueGreenRole, BlueGreenInterimStatus], None]
+
+
+register_after_fork(BlueGreenPlugin._reset_after_fork)
 
 
 class BlueGreenStatusMonitor:

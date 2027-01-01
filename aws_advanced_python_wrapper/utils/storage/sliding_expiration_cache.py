@@ -48,6 +48,9 @@ class SlidingExpirationCache(Generic[K, V]):
     def set_cleanup_interval_ns(self, interval_ns):
         self._cleanup_interval_ns = interval_ns
 
+    def empty_copy(self) -> SlidingExpirationCache[K, V]:
+        return SlidingExpirationCache(self._cleanup_interval_ns, self._should_dispose_func, self._item_disposal_func)
+
     def keys(self) -> List[K]:
         return self._cdict.keys()
 

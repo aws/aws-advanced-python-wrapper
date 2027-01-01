@@ -18,6 +18,7 @@ import random
 from re import search
 from typing import TYPE_CHECKING, Dict, List, Optional, Protocol, Tuple
 
+from aws_advanced_python_wrapper.utils.after_fork import register_after_fork
 from aws_advanced_python_wrapper.utils.log import Logger
 from .host_availability import HostAvailability
 
@@ -196,6 +197,13 @@ class RoundRobinHostSelector(HostSelector):
 
     def clear_cache(self):
         RoundRobinHostSelector._round_robin_cache.clear()
+
+    @classmethod
+    def _reset_after_fork(cls) -> None:
+        cls._round_robin_cache = CacheMap()
+
+
+register_after_fork(RoundRobinHostSelector._reset_after_fork)
 
 
 class WeightedRandomHostSelector(HostSelector):
