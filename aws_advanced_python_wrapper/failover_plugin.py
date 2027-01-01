@@ -69,7 +69,8 @@ class FailoverPlugin(Plugin):
         DbApiMethod.CONNECTION_ROLLBACK.method_name,
         DbApiMethod.CONNECTION_CURSOR.method_name,
         DbApiMethod.CURSOR_CALLPROC.method_name,
-        DbApiMethod.CURSOR_EXECUTE.method_name
+        DbApiMethod.CURSOR_EXECUTE.method_name,
+        DbApiMethod.CURSOR_EXECUTEMANY.method_name
     }
 
     def __init__(self, plugin_service: PluginService, props: Properties):

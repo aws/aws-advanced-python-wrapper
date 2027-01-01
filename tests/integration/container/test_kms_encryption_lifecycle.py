@@ -367,26 +367,26 @@ class TestKmsEncryptionLifecycle(KmsEncryptionTestBase):
         refused = {key: error_chain(err) for key, err in refusals.items()}
         messages = {key: str(err if type(err) is MetadataError else getattr(err, "__cause__", None))
                     for key, err in refusals.items()}
-        # By default the plugin refuses the unlisted INSERT with MetadataError, which failover_v2's execute() wraps in
+        # By default the plugin refuses the unlisted INSERT with MetadataError, which failover_v2 wraps in
         # AwsWrapperError unless preserve_driver_exception_type is on.
         assert refused == {
             ("kms_encryption", "execute"): "MetadataError",
             ("kms_encryption", "executemany"): "MetadataError",
             ("failover_v2,kms_encryption", "execute"): "AwsWrapperError from MetadataError",
-            ("failover_v2,kms_encryption", "executemany"): "MetadataError",
+            ("failover_v2,kms_encryption", "executemany"): "AwsWrapperError from MetadataError",
             ("failover_v2,kms_encryption preserving the driver's class", "execute"): "MetadataError",
             ("failover_v2,kms_encryption preserving the driver's class", "executemany"): "MetadataError"}
         # Each refusal names the setting that turns it off and the reason.
         assert [key for key, message in messages.items() if _FAIL_ON_UNMAPPED not in message] == []
         assert [key for key, message in messages.items() if AnalysisGap.NO_COLUMN_LIST.value not in message] == []
         assert stored == 0
-        # A trigger rejection reaches the application as the driver's error, except from execute() under
-        # failover_v2, which wraps it in AwsWrapperError unless preserve_driver_exception_type is on.
+        # A trigger rejection reaches the application as the driver's error, except under failover_v2,
+        # which wraps it in AwsWrapperError unless preserve_driver_exception_type is on.
         assert rejected == {
             ("kms_encryption", "execute"): "the driver's error",
             ("kms_encryption", "executemany"): "the driver's error",
             ("failover_v2,kms_encryption", "execute"): "AwsWrapperError from the driver's error",
-            ("failover_v2,kms_encryption", "executemany"): "the driver's error",
+            ("failover_v2,kms_encryption", "executemany"): "AwsWrapperError from the driver's error",
             ("failover_v2,kms_encryption preserving the driver's class", "execute"): "the driver's error",
             ("failover_v2,kms_encryption preserving the driver's class", "executemany"): "the driver's error"}
 

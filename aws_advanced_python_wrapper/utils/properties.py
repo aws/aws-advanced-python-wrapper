@@ -656,8 +656,8 @@ class WrapperProperties:
     )  # 3 minutes
     BG_SUSPEND_NEW_BLUE_CONNECTIONS = WrapperProperty(
         "bg_suspend_new_blue_connections",
-        "Enables Blue/Green Deployment switchover to suspend new blue connection requests while the "
-        "switchover process is in progress.",
+        "Deprecated and has no effect in the synchronous wrapper, which always suspends new blue connection requests "
+        "while the switchover is in progress. In the asynchronous wrapper, enables that suspension.",
         False,
     )
 

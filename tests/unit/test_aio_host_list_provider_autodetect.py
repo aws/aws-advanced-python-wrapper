@@ -23,7 +23,9 @@ and default port that come with it.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Callable, Optional
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -33,7 +35,8 @@ from aws_advanced_python_wrapper.aio.driver_dialect.psycopg import \
     AsyncPsycopgDriverDialect
 from aws_advanced_python_wrapper.aio.host_list_provider import (
     AsyncAuroraHostListProvider, AsyncGlobalAuroraHostListProvider,
-    AsyncMultiAzHostListProvider, AsyncStaticHostListProvider)
+    AsyncMultiAzHostListProvider, AsyncStaticHostListProvider,
+    build_monitor_connection_factory)
 from aws_advanced_python_wrapper.aio.topology_utils import \
     AsyncMultiAzTopologyUtils
 from aws_advanced_python_wrapper.database_dialect import (
@@ -163,3 +166,17 @@ def test_provider_receives_provider_service_for_dialect_confirmation() -> None:
     provider = _build(AuroraPgDialect(), service=service)
     assert isinstance(provider, AsyncAuroraHostListProvider)
     assert provider._provider_service is service
+
+
+def test_monitor_connection_goes_to_the_host_in_the_provider_props():
+    """A provider built for another cluster than the application's connection monitors that cluster."""
+    driver_dialect = MagicMock()
+    driver_dialect.connect = AsyncMock()
+    service = _FakeProviderService(driver_dialect)
+    service.initial_connection_host_info = HostInfo("blue.example.com", MYSQL_PORT)
+    service.get_target_driver_func = MagicMock()
+
+    asyncio.run(build_monitor_connection_factory(service, Properties({"host": "green.example.com"}))())
+
+    host_info = driver_dialect.connect.await_args.args[0]
+    assert (host_info.host, host_info.port) == ("green.example.com", MYSQL_PORT)

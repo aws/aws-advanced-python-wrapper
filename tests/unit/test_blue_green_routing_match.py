@@ -23,17 +23,24 @@ connection to that host is then routed by them.
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
-from unittest.mock import MagicMock
+from typing import Any, Tuple
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from aws_advanced_python_wrapper.blue_green_plugin import (
     BlueGreenPhase, BlueGreenPlugin, BlueGreenRole, BlueGreenStatus,
-    RejectConnectRouting, SubstituteConnectRouting, SuspendConnectRouting,
-    SuspendExecuteRouting, SuspendUntilCorrespondingHostFoundConnectRouting)
+    BlueGreenStatusMonitor, BlueGreenStatusProvider, RejectConnectRouting,
+    SubstituteConnectRouting, SuspendConnectRouting, SuspendExecuteRouting,
+    SuspendUntilCorrespondingHostFoundConnectRouting)
+from aws_advanced_python_wrapper.database_dialect import BlueGreenDialect
 from aws_advanced_python_wrapper.hostinfo import HostInfo
-from aws_advanced_python_wrapper.utils.properties import Properties
+from aws_advanced_python_wrapper.pep249_methods import DbApiMethod
+from aws_advanced_python_wrapper.utils.concurrent import ConcurrentDict
+from aws_advanced_python_wrapper.utils.properties import (Properties,
+                                                          PropertiesUtils,
+                                                          WrapperProperties)
+from aws_advanced_python_wrapper.utils.value_container import ValueContainer
 
 BG_ID = "1"
 PORT = 3306
@@ -155,3 +162,104 @@ def test_connect_during_preparation_goes_to_the_blue_ip():
 
     assert conn.host == BLUE_IP, \
         f"C7: connect() during PREPARATION opened '{conn.host}' instead of the blue IP '{BLUE_IP}'"
+
+
+def _forced_connection_plugin(status: BlueGreenStatus, iam: bool = False) -> Tuple[BlueGreenPlugin, MagicMock]:
+    plugin_service = MagicMock()
+    plugin_service.network_bound_methods = set()
+    plugin_service.get_status.return_value = status
+    plugin_service.is_plugin_in_use.return_value = iam
+    plugin_service.force_connect.side_effect = \
+        lambda target_host, props, plugin_to_skip=None: SimpleNamespace(host=target_host.host)
+    return BlueGreenPlugin(plugin_service, Properties()), plugin_service
+
+
+def _force_connect(plugin: BlueGreenPlugin, host_info: HostInfo, props: Properties) -> Any:
+    return plugin.force_connect(
+        target_driver_func=MagicMock(),
+        driver_dialect=MagicMock(),
+        host_info=host_info,
+        props=props,
+        is_initial_connection=True,
+        force_connect_func=lambda: SimpleNamespace(host=host_info.host))
+
+
+def _post_status() -> BlueGreenStatus:
+    role_by_host: ConcurrentDict[str, BlueGreenRole] = ConcurrentDict()
+    role_by_host.put(BLUE_HOST, BlueGreenRole.SOURCE)
+    return BlueGreenStatus(
+        BG_ID,
+        BlueGreenPhase.POST,
+        connect_routings=[SubstituteConnectRouting(
+            HostInfo(GREEN_IP, PORT), BLUE_HOST, BlueGreenRole.SOURCE, (HostInfo(GREEN_HOST, PORT),))],
+        role_by_host=role_by_host)
+
+
+@pytest.mark.timeout(20)
+@pytest.mark.parametrize("iam", [False, True])
+def test_force_connect_during_post_goes_to_the_green_ip(iam):
+    """Failover and the monitors reconnect with force_connect. During POST the blue name may still resolve to the
+    old cluster, so a forced connection goes to the green IP too, and stays on the force_connect pipeline."""
+    plugin, plugin_service = _forced_connection_plugin(_post_status(), iam)
+
+    assert DbApiMethod.FORCE_CONNECT.method_name in plugin.subscribed_methods
+    assert _force_connect(plugin, HostInfo(BLUE_HOST), Properties()).host == GREEN_IP
+    plugin_service.connect.assert_not_called()
+
+
+def test_force_connect_leaves_the_state_of_a_running_call_alone(monkeypatch):
+    """A monitor thread can force a connection through the plugin while the application's call is held, so a forced
+    connection doesn't change that call's hold time or status, and doesn't start the status provider."""
+    init_status_provider = MagicMock()
+    monkeypatch.setattr(BlueGreenPlugin, "_init_status_provider", init_status_provider)
+    plugin, _ = _forced_connection_plugin(_post_status())
+    held_status = BlueGreenStatus(BG_ID, BlueGreenPhase.IN_PROGRESS)
+    plugin._bg_status = held_status
+    plugin._start_time_ns.set(1)
+
+    _force_connect(plugin, HostInfo(BLUE_HOST), Properties())
+
+    assert (plugin._bg_status, plugin._start_time_ns.get(), plugin._end_time_ns.get()) == (held_status, 1, 0)
+    init_status_provider.assert_not_called()
+
+
+def test_status_monitor_connections_are_not_routed():
+    """The status monitors must reach the host they watch in every phase, so their properties carry a marker that
+    skips routing. The driver never receives the marker."""
+    provider = BlueGreenStatusProvider.__new__(BlueGreenStatusProvider)
+    provider._props = Properties({"blue-green-monitoring-connect_timeout": 3})
+    props = provider._get_monitoring_props()
+    plugin, _ = _forced_connection_plugin(_post_status())
+
+    assert _force_connect(plugin, HostInfo(BLUE_HOST), props).host == BLUE_HOST
+
+    PropertiesUtils.remove_wrapper_props(props)
+    assert not props
+
+
+@pytest.mark.parametrize("host", [BLUE_HOST, GREEN_HOST, BLUE_IP, GREEN_IP])
+@pytest.mark.parametrize("suspend_property", ["false", "true"])
+def test_in_progress_suspends_every_new_connection(host, suspend_property):
+    """While the switchover is in progress the blue writer is read-only, so a new connection to blue waits like one
+    to green, by name or by IP, whatever bg_suspend_new_blue_connections is set to."""
+    dialect = MagicMock(spec=BlueGreenDialect)
+    plugin_service = MagicMock(database_dialect=dialect, current_host_info=HostInfo(BLUE_HOST, PORT))
+    with patch.object(BlueGreenStatusMonitor, "start"):
+        provider = BlueGreenStatusProvider(
+            plugin_service,
+            Properties({WrapperProperties.BG_SUSPEND_NEW_BLUE_CONNECTIONS.name: suspend_property}),
+            BG_ID)
+    for index, (name, ip) in enumerate([(BLUE_HOST, BLUE_IP), (GREEN_HOST, GREEN_IP)]):
+        role = BlueGreenRole(index)
+        provider._roles_by_host.put(name, role)
+        provider._host_ip_addresses.put(name, ValueContainer.of(ip))
+        start_ips: ConcurrentDict = ConcurrentDict()
+        start_ips.put(name, ValueContainer.of(ip))
+        provider._interim_statuses[index] = MagicMock(port=PORT, start_ip_addresses_by_host_map=start_ips)
+    provider._corresponding_hosts.put(BLUE_HOST, (HostInfo(BLUE_HOST, PORT), HostInfo(GREEN_HOST, PORT)))
+
+    routings = provider._get_status_of_in_progress().connect_routings
+    role = BlueGreenRole.SOURCE if host in (BLUE_HOST, BLUE_IP) else BlueGreenRole.TARGET
+    match = next(r for r in routings if r.is_match(HostInfo(host, PORT), role))
+
+    assert isinstance(match, SuspendConnectRouting)

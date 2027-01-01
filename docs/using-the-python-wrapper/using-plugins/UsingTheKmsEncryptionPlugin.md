@@ -365,8 +365,7 @@ If the database host can't be reached, close the connection (with SQLAlchemy, ca
 
 The plugin's own errors keep their classes with or without a failover plugin in the chain (on mysql-connector, see the note on unread rows below).
 A trigger's rejection reaches the application as the driver's own error (`psycopg.errors.RaiseException`, `mysql.connector.errors.DatabaseError`) when no failover plugin is in the chain.
-Under `failover` or `failover_v2`, which the default plugin lists include, or under `gdb_failover`, `execute()` raises it as `AwsWrapperError` with the driver's error as `__cause__`, unless [`preserve_driver_exception_type`](./UsingTheFailover2Plugin.md#failover-plugin-v2-configuration-parameters) is on: then it is the driver's own error.
-From `executemany()` it is still the driver's own error, because the failover plugins don't intercept `executemany`.
+Under `failover` or `failover_v2`, which the default plugin lists include, or under `gdb_failover`, `execute()` and `executemany()` raise it as `AwsWrapperError` with the driver's error as `__cause__`, unless [`preserve_driver_exception_type`](./UsingTheFailover2Plugin.md#failover-plugin-v2-configuration-parameters) is on: then it is the driver's own error.
 
 A setup failure at the first statement, such as an `aws_profile` that doesn't exist or a malformed `encryption_kms_endpoint`, raises the AWS SDK's or Python's own error (`botocore.exceptions.ProfileNotFound`, `ValueError`), not a plugin error class.
 Nothing is sent, and the next statement tries the setup again.

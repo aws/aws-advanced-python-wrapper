@@ -2547,7 +2547,7 @@ names. It also detects a failed switchover and a rollback.
 | `bg_interval_increased_ms` | `1000` | Faster interval in milliseconds. The docs suggest 500 to 2000. |
 | `bg_interval_high_ms` | `100` | Fastest interval in milliseconds, during switchover. The docs suggest 50 to 500. |
 | `bg_switchover_timeout_ms` | `180000` | If switchover takes longer than this, the wrapper treats it as finished and resumes normal operation. |
-| `bg_suspend_new_blue_connections` | `False` | Also suspend new connection requests to blue hosts during switchover. |
+| `bg_suspend_new_blue_connections` | `False` | Deprecated, no effect in the synchronous wrapper, which always suspends new connection requests to blue hosts during switchover. In the asynchronous wrapper, `True` suspends them. |
 
 The plugin's status monitor connections take driver settings with the
 `blue-green-monitoring-` prefix, and the docs say to always give them a
