@@ -227,7 +227,7 @@ class CustomEndpointMonitor:
 
     @property
     def can_dispose(self) -> bool:
-        return self._stop_event.is_set()
+        return True
 
     @property
     def last_activity_ns(self) -> int:

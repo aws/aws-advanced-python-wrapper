@@ -31,8 +31,9 @@ class _CacheItem(Generic[V]):
     def is_expired(self) -> bool:
         return perf_counter_ns() > self.expiration_ns
 
-    def extend(self, duration_ns: int) -> None:
+    def extend(self, duration_ns: int) -> _CacheItem[V]:
         self.expiration_ns = perf_counter_ns() + duration_ns
+        return self
 
 
 class ExpirationTrackingCache(Generic[K, V]):
@@ -58,12 +59,14 @@ class ExpirationTrackingCache(Generic[K, V]):
         return old.item if old is not None else None
 
     def compute_if_absent(self, key: K, factory: Callable[[K], V]) -> Optional[V]:
-        entry = self._cache.compute_if_absent(
-            key, lambda k: _CacheItem(factory(k), perf_counter_ns() + self._expiration_timeout_ns))
+        # Extend under the dict lock: a concurrent remove_expired_if then either
+        # runs first, so a new entry is created, or sees the new expiry.
+        entry = self._cache.compute_if_present(
+            key, lambda _key, existing: existing.extend(self._expiration_timeout_ns))
         if entry is None:
-            return None
-        entry.extend(self._expiration_timeout_ns)
-        return entry.item
+            entry = self._cache.compute_if_absent(
+                key, lambda k: _CacheItem(factory(k), perf_counter_ns() + self._expiration_timeout_ns))
+        return entry.item if entry is not None else None
 
     def extend_expiration(self, key: K) -> None:
         entry = self._cache.get(key)
