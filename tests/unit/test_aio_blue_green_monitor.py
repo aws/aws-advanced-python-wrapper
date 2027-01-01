@@ -30,6 +30,7 @@ from time import perf_counter_ns
 from typing import Any, List, Optional
 from unittest.mock import AsyncMock, MagicMock
 
+import psycopg
 import pytest
 
 from aws_advanced_python_wrapper.aio.blue_green_plugin import (
@@ -39,7 +40,7 @@ from aws_advanced_python_wrapper.aio.blue_green_plugin import (
     RejectConnectRouting, SubstituteConnectRouting, SuspendConnectRouting,
     SuspendExecuteRouting, SuspendUntilCorrespondingHostFoundConnectRouting)
 from aws_advanced_python_wrapper.database_dialect import BlueGreenDialect
-from aws_advanced_python_wrapper.errors import AwsWrapperError
+from aws_advanced_python_wrapper.errors import AwsConnectError, AwsWrapperError
 from aws_advanced_python_wrapper.hostinfo import HostInfo, HostRole
 from aws_advanced_python_wrapper.utils.concurrent import ConcurrentDict
 from aws_advanced_python_wrapper.utils.iam_utils import IamAuthUtils
@@ -52,6 +53,7 @@ BLUE_WRITER = "bg-blue.cluster-abc123.us-east-2.rds.amazonaws.com"
 BLUE_WRITER_IP = "10.0.1.10"
 BLUE_READER_CLUSTER = "bg-blue.cluster-ro-abc123.us-east-2.rds.amazonaws.com"
 GREEN_WRITER = "bg-green.cluster-abc123.us-east-2.rds.amazonaws.com"
+GREEN_WRITER_IP = "10.0.1.20"
 
 
 def _run(coro):
@@ -269,6 +271,92 @@ def test_substitute_routing_all_iam_login_failures_raises_cant_open() -> None:
     with pytest.raises(AwsWrapperError, match="Can't establish connection"):
         _run(routing.apply(plugin, HostInfo(BLUE_WRITER), Properties({"plugins": "iam"}), False, AsyncMock()))
     assert svc.connect.await_count == 2
+
+
+def _verify_certificate(certificate_host: str, host_info: HostInfo) -> str:
+    """Verifies the host name as libpq does with sslmode=verify-full. Returns the verified name as the connection."""
+    verified_host = host_info.dns_name or host_info.host
+    if verified_host != certificate_host:
+        raise psycopg.OperationalError(
+            f'connection failed: connection to server at "{host_info.host}", port 5432 failed: server certificate for '
+            f'"{certificate_host}" (and 3 other names) does not match host name "{verified_host}"')
+    return verified_host
+
+
+def _apply_post_routing(svc: Any, props: Properties) -> Any:
+    routing = SubstituteConnectRouting(
+        HostInfo(GREEN_WRITER, 5432).with_ip_address(GREEN_WRITER_IP), BLUE_WRITER, BlueGreenRole.SOURCE,
+        (HostInfo(GREEN_WRITER, 5432), HostInfo(BLUE_WRITER, 5432)))
+    return _run(routing.apply(_make_plugin(svc), HostInfo(BLUE_WRITER, 5432), props, False, AsyncMock()))
+
+
+@pytest.mark.parametrize("certificate_host, expected_attempts", [
+    pytest.param(GREEN_WRITER, [GREEN_WRITER], id="before the certificate is regenerated"),
+    pytest.param(BLUE_WRITER, [GREEN_WRITER, BLUE_WRITER], id="after the certificate is regenerated"),
+])
+def test_substitute_routing_to_an_ip_verifies_the_certificate_against_a_host_name(certificate_host, expected_attempts) -> None:
+    svc = _mock_plugin_service()
+    svc.connect = AsyncMock(side_effect=lambda host_info, *args, **kwargs: _verify_certificate(certificate_host, host_info))
+
+    assert _apply_post_routing(svc, Properties()) == certificate_host
+
+    hosts = [call.args[0] for call in svc.connect.call_args_list]
+    assert [host.host for host in hosts] == [GREEN_WRITER_IP] * len(expected_attempts)
+    assert [host.dns_name for host in hosts] == expected_attempts
+
+
+def test_substitute_routing_with_iam_tries_the_requested_host_name_when_the_certificate_was_regenerated() -> None:
+    """The IAM plugin wraps the driver's error."""
+    def connect(host_info, *args, **kwargs):
+        try:
+            return _verify_certificate(BLUE_WRITER, host_info)
+        except psycopg.OperationalError as e:
+            raise AwsConnectError("connect failed") from e
+
+    svc = _mock_plugin_service()
+    svc.connect = AsyncMock(side_effect=connect)
+
+    assert _apply_post_routing(svc, Properties({"plugins": "iam"})) == BLUE_WRITER
+
+
+def test_substitute_routing_to_an_ip_fails_when_the_certificate_is_for_another_host() -> None:
+    svc = _mock_plugin_service()
+    svc.connect = AsyncMock(side_effect=lambda host_info, *args, **kwargs: _verify_certificate("other.example.com", host_info))
+
+    with pytest.raises(psycopg.OperationalError, match="does not match host name"):
+        _apply_post_routing(svc, Properties())
+
+    # Only names of the two hosts are tried, never the IP address or no name at all.
+    assert [call.args[0].dns_name for call in svc.connect.call_args_list] == [GREEN_WRITER, BLUE_WRITER]
+
+
+def test_substitute_routing_to_an_ip_does_not_try_again_after_another_error() -> None:
+    svc = _mock_plugin_service()
+    svc.connect = AsyncMock(side_effect=psycopg.OperationalError("connection failed: Connection refused"))
+
+    with pytest.raises(psycopg.OperationalError, match="Connection refused"):
+        _apply_post_routing(svc, Properties())
+
+    svc.connect.assert_awaited_once()
+
+
+def test_routings_to_an_ip_keep_the_name_the_ip_belongs_to() -> None:
+    bw = HostInfo(BLUE_WRITER, 5432, HostRole.WRITER)
+    gw = HostInfo(GREEN_WRITER, 5432, HostRole.WRITER)
+
+    for phase, expected in (
+            (BlueGreenPhase.PREPARATION, (BLUE_WRITER_IP, BLUE_WRITER)),
+            (BlueGreenPhase.POST, (GREEN_WRITER_IP, GREEN_WRITER))):
+        provider = _make_provider()
+        provider._process_interim_status(
+            BlueGreenRole.TARGET, _interim(phase, start_topology=(gw,), start_ips={GREEN_WRITER: GREEN_WRITER_IP}))
+        provider._process_interim_status(
+            BlueGreenRole.SOURCE, _interim(phase, start_topology=(bw,), start_ips={BLUE_WRITER: BLUE_WRITER_IP}))
+
+        status = provider._summary_status
+        assert status is not None
+        substitutes = [r._substitute_host_info for r in status.connect_routings if isinstance(r, SubstituteConnectRouting)]
+        assert {(host_info.host, host_info.dns_name) for host_info in substitutes} == {expected}
 
 
 # ----- SuspendConnectRouting --------------------------------------
@@ -741,6 +829,7 @@ def test_monitor_reconnect_by_ip_sets_iam_host_to_host_name() -> None:
 
     host_info, props = svc.force_connect.call_args.args
     assert host_info.host == BLUE_WRITER_IP
+    assert host_info.dns_name == BLUE_WRITER
     assert WrapperProperties.IAM_HOST.get(props) == BLUE_WRITER
     assert IamAuthUtils.get_iam_host(props, host_info) == BLUE_WRITER
 

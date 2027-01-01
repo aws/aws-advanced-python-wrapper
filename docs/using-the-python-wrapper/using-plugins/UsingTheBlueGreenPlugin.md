@@ -60,6 +60,7 @@ All factors mentioned above may cause application disruption. The AWS Advanced P
 - Prior to Blue/Green switchover initiation, compiles a comprehensive inventory of cluster and instance endpoints for both blue and green hosts along with their corresponding IP addresses
 - During the active switchover phase, temporarily suspends database traffic to connected blue hosts, which helps unload database hosts and reduces transaction lag for green hosts, thereby enhancing overall switchover performance
 - Substitutes provided hostnames with corresponding IP addresses when establishing new blue connections, effectively eliminating stale DNS data and ensuring connections to the current blue hosts
+- With psycopg, keeps verifying server certificates by host name (`sslmode=verify-full`) on the connections it opens by IP address. Green hosts get new certificates during the switchover, so the certificate has to match either the name of the green host or the hostname provided by the application
 - During the brief post-switchover period, continuously monitors DNS entries, confirms that blue endpoints have been reconfigured, and discontinues hostname-to-IP address substitution since it is no longer unnecessary
 - Automatically rejects new connection requests to green hosts when the switchover is completed, although DNS entries for green hosts remain temporarily available
 - Intelligently detects switchover failures and rollbacks to the original state, implementing appropriate connection handling measures to maintain application stability

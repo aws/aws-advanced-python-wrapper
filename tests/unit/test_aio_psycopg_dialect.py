@@ -30,6 +30,13 @@ def test_prepare_connect_info_sets_host_port():
     assert prepared["user"] == "u"
 
 
+def test_prepare_connect_info_by_ip_address_keeps_the_host_name_for_certificate_verification():
+    # libpq connects to hostaddr and verifies the server's certificate against host.
+    host_info = HostInfo("db.example.com", 5432).with_ip_address("10.0.1.10")
+    prepared = AsyncPsycopgDriverDialect().prepare_connect_info(host_info, Properties({"sslmode": "verify-full"}))
+    assert prepared == {"host": "db.example.com", "hostaddr": "10.0.1.10", "port": "5432", "sslmode": "verify-full"}
+
+
 def test_prepare_connect_info_propagates_connect_timeout():
     # Regression: the base prepare_connect_info strips connect_timeout via
     # remove_wrapper_props; the async psycopg dialect must re-add it (parity with

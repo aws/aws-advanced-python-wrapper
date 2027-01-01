@@ -73,6 +73,7 @@ from aws_advanced_python_wrapper.utils.properties import (Properties,
 from aws_advanced_python_wrapper.utils.rds_utils import RdsUtils
 from aws_advanced_python_wrapper.utils.telemetry.telemetry import \
     TelemetryTraceLevel
+from aws_advanced_python_wrapper.utils.utils import Utils
 from aws_advanced_python_wrapper.utils.value_container import ValueContainer
 
 if TYPE_CHECKING:
@@ -391,7 +392,7 @@ class SubstituteConnectRouting(BaseRouting, ConnectRouting):
             return await plugin_service.connect(self._substitute_host_info, props, plugin_to_skip=plugin)
 
         if not _is_iam_in_use(props):
-            return await plugin_service.connect(self._substitute_host_info, props, plugin_to_skip=plugin)
+            return await self._connect_by_ip(plugin_service, self._substitute_host_info, host_info, props, plugin)
 
         if not self._iam_hosts:
             raise AwsWrapperError(Messages.get("SubstituteConnectRouting.RequireIamHost"))
@@ -407,7 +408,7 @@ class SubstituteConnectRouting(BaseRouting, ConnectRouting):
                 WrapperProperties.IAM_DEFAULT_PORT.set(rerouted_props, iam_host.port)
 
             try:
-                conn = await plugin_service.connect(rerouted_host_info, rerouted_props)
+                conn = await self._connect_by_ip(plugin_service, rerouted_host_info, host_info, rerouted_props)
                 if self._iam_auth_success_handler is not None:
                     try:
                         self._iam_auth_success_handler(iam_host.host)
@@ -423,6 +424,33 @@ class SubstituteConnectRouting(BaseRouting, ConnectRouting):
         raise AwsWrapperError(
             Messages.get_formatted(
                 "SubstituteConnectRouting.InProgressCantOpenConnection", self._substitute_host_info.url))
+
+    @staticmethod
+    async def _connect_by_ip(
+            plugin_service: AsyncPluginService,
+            ip_host_info: HostInfo,
+            requested_host_info: HostInfo,
+            props: Properties,
+            plugin_to_skip: Optional[AsyncBlueGreenPlugin] = None) -> Any:
+        """
+        Connects to an IP address, with the server's certificate verified against the name the address belongs to.
+
+        The certificates of the green hosts are regenerated for the blue names at some point during the switchover.
+        From then on the certificate matches the host that was requested instead, so that name is tried second.
+        """
+        try:
+            return await plugin_service.connect(ip_host_info, props, plugin_to_skip=plugin_to_skip)
+        except Exception as e:
+            dns_name = ip_host_info.dns_name
+            requested_host = requested_host_info.host
+            if dns_name is None or dns_name.lower() == requested_host.lower() or not Utils.is_host_name_mismatch(e):
+                raise
+            logger.debug(
+                "SubstituteConnectRouting.RetryWithRequestedHostName", ip_host_info.host, dns_name, requested_host)
+
+        requested_name_host_info = copy(ip_host_info)
+        requested_name_host_info.dns_name = requested_host
+        return await plugin_service.connect(requested_name_host_info, props, plugin_to_skip=plugin_to_skip)
 
 
 class SuspendConnectRouting(BaseRouting, ConnectRouting):
@@ -958,8 +986,7 @@ class AsyncBlueGreenStatusMonitor:
 
         try:
             if self.use_ip_address and ip_address is not None:
-                ip_host_info = copy(host_info)
-                ip_host_info.host = ip_address
+                ip_host_info = host_info.with_ip_address(ip_address)
                 props_copy = copy(self._props)
                 WrapperProperties.IAM_HOST.set(props_copy, host_info.host)
 
@@ -1621,8 +1648,7 @@ class AsyncBlueGreenStatusProvider:
             if blue_ip_container is None or not blue_ip_container.is_present():
                 blue_ip_host_info = blue_host_info
             else:
-                blue_ip_host_info = copy(blue_host_info)
-                blue_ip_host_info.host = blue_ip_container.get()
+                blue_ip_host_info = blue_host_info.with_ip_address(blue_ip_container.get())
 
             host_routing = SubstituteConnectRouting(blue_ip_host_info, host, role, (blue_host_info,))
             interim_status = self._interim_statuses[role.value]
@@ -1766,8 +1792,7 @@ class AsyncBlueGreenStatusProvider:
                 if green_ip_container is None or not green_ip_container.is_present():
                     green_ip_host_info = green_host_info
                 else:
-                    green_ip_host_info = copy(green_host_info)
-                    green_ip_host_info.host = green_ip_container.get()
+                    green_ip_host_info = green_host_info.with_ip_address(green_ip_container.get())
 
                 # Check whether the green host has already been connected to a non-prefixed blue IAM host name.
                 if self._is_already_successfully_connected(green_host, blue_host):

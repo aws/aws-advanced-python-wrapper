@@ -58,6 +58,18 @@ def test_copy_carries_the_availability_strategy():
     assert copy(original).host_availability_strategy is strategy
 
 
+def test_with_ip_address_keeps_the_name_of_the_host():
+    from copy import copy
+
+    original = HostInfo("testhost", 1234, HostRole.READER, host_id="instance-1")
+    by_ip = original.with_ip_address("10.0.1.10")
+
+    assert (by_ip.host, by_ip.dns_name) == ("10.0.1.10", "testhost")
+    assert (by_ip.port, by_ip.role, by_ip.host_id) == (1234, HostRole.READER, "instance-1")
+    assert copy(by_ip).dns_name == "testhost"
+    assert (original.host, original.dns_name) == ("testhost", None)
+
+
 def test_host_info_eq():
     a = HostInfo("testhost", 1234, HostRole.WRITER, HostAvailability.AVAILABLE)
     b = HostInfo("testhost", 1234, HostRole.WRITER, HostAvailability.AVAILABLE)
