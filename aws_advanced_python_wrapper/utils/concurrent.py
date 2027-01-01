@@ -77,9 +77,11 @@ class ConcurrentDict(Generic[K, V]):
                     return new_value
             return value
 
-    def put(self, key: K, value: V):
+    def put(self, key: K, value: V) -> Optional[V]:
         with self._lock:
+            old_value = self._dict.get(key)
             self._dict[key] = value
+            return old_value
 
     def put_if_absent(self, key: K, new_value: V) -> V:
         with self._lock:

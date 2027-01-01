@@ -205,6 +205,32 @@ def test_cache_item_dataclass_holds_value_and_expiration():
     assert item.expiration_time == 12345
 
 
+def test_get_expired_item_returns_none(cache_clock):
+    async def inner():
+        cache: AsyncSlidingExpirationCache[str, str] = AsyncSlidingExpirationCache()
+        item_expiration_ns = 1_000
+        await cache.put("key", "value", item_expiration_ns)
+        cache_clock.return_value = item_expiration_ns + 1
+
+        assert cache.get("key") is None
+        assert "key" not in cache
+
+    asyncio.run(inner())
+
+
+def test_get_expired_non_disposable_item_returns_it(cache_clock):
+    async def inner():
+        cache: AsyncSlidingExpirationCache[str, str] = AsyncSlidingExpirationCache(should_dispose_func=lambda item: False)
+        item_expiration_ns = 1_000
+        await cache.put("key", "value", item_expiration_ns)
+        cache_clock.return_value = item_expiration_ns + 1
+
+        assert cache.get("key") == "value"
+        assert "key" in cache
+
+    asyncio.run(inner())
+
+
 def test_put_disposes_displaced_item():
     """put() over an existing key disposes the displaced item (parity with
     the sync cache's replace-and-dispose semantics)."""
@@ -223,3 +249,22 @@ def test_put_disposes_displaced_item():
         assert disposed == [1]
 
     asyncio.run(_body())
+
+
+def test_put_replaces_item_without_exposing_absent_key():
+    async def inner():
+        seen_during_disposal = []
+
+        async def dispose(item):
+            seen_during_disposal.append(cache.get("k"))
+
+        cache = AsyncSlidingExpirationCache(item_disposal_func=dispose)
+        one_minute_ns = 60_000_000_000
+        await cache.put("k", 1, one_minute_ns)
+
+        await cache.put("k", 2, one_minute_ns)
+
+        assert seen_during_disposal == [2]
+        assert cache.get("k") == 2
+
+    asyncio.run(inner())
