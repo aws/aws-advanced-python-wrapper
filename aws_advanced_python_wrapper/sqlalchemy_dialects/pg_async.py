@@ -36,16 +36,28 @@ Example::
 
 from __future__ import annotations
 
+import inspect
 from typing import Any
 
+import sqlalchemy.dialects.postgresql.psycopg as sa_psycopg
+import sqlalchemy.util.concurrency as sa_concurrency
 from sqlalchemy.dialects.postgresql.psycopg import (
-    AsyncAdapt_psycopg_connection, AsyncAdaptFallback_psycopg_connection,
-    PGDialectAsync_psycopg)
+    AsyncAdapt_psycopg_connection, PGDialectAsync_psycopg)
 from sqlalchemy.util import asbool
-from sqlalchemy.util.concurrency import await_fallback, await_only
+from sqlalchemy.util.concurrency import await_only
 
 from aws_advanced_python_wrapper.sqlalchemy_dialects._exception_handling import \
     _AsyncDriverErrorNormalizeMixin
+
+# SQLAlchemy 2.1 builds the adapter from (dbapi, connection); 2.0 from
+# (connection) alone.
+_ADAPTER_TAKES_DBAPI = "dbapi" in inspect.signature(
+    AsyncAdapt_psycopg_connection.__init__).parameters
+
+# The async_fallback mode exists in SQLAlchemy 2.0 only; 2.1 removed it.
+_AsyncAdaptFallback_psycopg_connection = getattr(
+    sa_psycopg, "AsyncAdaptFallback_psycopg_connection", None)
+_await_fallback = getattr(sa_concurrency, "await_fallback", None)
 
 
 class AwsWrapperAsyncPsycopgAdaptDBAPI:
@@ -63,8 +75,13 @@ class AwsWrapperAsyncPsycopgAdaptDBAPI:
     def __init__(self) -> None:
         # Import lazily -- avoids a circular import during pyproject
         # entry-point loading in some environments.
+        from psycopg.pq import ExecStatus
+
         import aws_advanced_python_wrapper.aio.psycopg as aio_psycopg
         self._aio_psycopg = aio_psycopg
+        # SQLAlchemy 2.1's async cursor reads ``dbapi.ExecStatus`` to decide
+        # whether a result has rows to buffer.
+        self.ExecStatus = ExecStatus
         # Copy the PEP 249 surface onto self (apilevel, paramstyle, Error,
         # Date, STRING, etc.) except the connect callable (handled below).
         for name, value in aio_psycopg.__dict__.items():
@@ -102,9 +119,15 @@ class AwsWrapperAsyncPsycopgAdaptDBAPI:
         # to an AsyncAwsWrapperConnection.
         coro = self._aio_psycopg.connect(*args, **kwargs)
 
-        if asbool(async_fallback):
-            return AsyncAdaptFallback_psycopg_connection(await_fallback(coro))
-        return AsyncAdapt_psycopg_connection(await_only(coro))
+        if asbool(async_fallback) and _AsyncAdaptFallback_psycopg_connection is not None:
+            return _AsyncAdaptFallback_psycopg_connection(_await_fallback(coro))  # type: ignore[misc]
+        conn = await_only(coro)
+        # The installed SQLAlchemy accepts only one of these signatures, so
+        # mypy reports the other; build the call through Any.
+        adapter_cls: Any = AsyncAdapt_psycopg_connection
+        if _ADAPTER_TAKES_DBAPI:
+            return adapter_cls(self, conn)
+        return adapter_cls(conn)
 
 
 class AwsWrapperPGPsycopgAsyncDialect(
@@ -193,7 +216,7 @@ class AwsWrapperPGPsycopgAsyncDialect(
         adapted = connection.connection
         wrapper = adapted.driver_connection
         native = getattr(wrapper, "target_connection", wrapper)
-        return adapted.await_(TypeInfo.fetch(native, name))
+        return await_only(TypeInfo.fetch(native, name))
 
     @classmethod
     def import_dbapi(cls) -> AwsWrapperAsyncPsycopgAdaptDBAPI:
@@ -201,7 +224,7 @@ class AwsWrapperPGPsycopgAsyncDialect(
         # SA's AsyncAdapt_psycopg_cursor.execute reads
         # self._psycopg_ExecStatus.TUPLES_OK
         # (sqlalchemy/dialects/postgresql/psycopg.py:679). The class-
-        # level attribute defaults to None; SA's native import_dbapi
+        # level attribute defaults to None; SA 2.0's native import_dbapi
         # sets it during engine init. Our override replaced the parent
         # import_dbapi wholesale and skipped the assignment, so
         # cursor.execute() crashed with
@@ -213,11 +236,10 @@ class AwsWrapperPGPsycopgAsyncDialect(
         from sqlalchemy.dialects.postgresql.psycopg import \
             AsyncAdapt_psycopg_cursor
 
-        # SA types this class attribute as ``None`` (its default value);
-        # narrow the ignore to the exact code rather than using a bare
-        # ``# type: ignore`` so unrelated errors on this line would
-        # still surface.
-        AsyncAdapt_psycopg_cursor._psycopg_ExecStatus = ExecStatus  # type: ignore[assignment]
+        # SQLAlchemy 2.1 has no such attribute; its cursor reads
+        # ``dbapi.ExecStatus``, which the adapter sets.
+        if hasattr(AsyncAdapt_psycopg_cursor, "_psycopg_ExecStatus"):
+            setattr(AsyncAdapt_psycopg_cursor, "_psycopg_ExecStatus", ExecStatus)  # noqa: B010
         return AwsWrapperAsyncPsycopgAdaptDBAPI()
 
     @classmethod
@@ -250,15 +272,15 @@ class AwsWrapperPGPsycopgAsyncDialect(
         # AsyncConnection has no ping(); run a lightweight ``SELECT 1``.
         # dbapi_connection is SA's AsyncAdapt_psycopg_connection; reach the
         # native AsyncConnection via ``driver_connection`` ->
-        # ``wrapper.target_connection`` and await it through the adapter's
-        # ``await_`` greenlet bridge. A failure -> return False so SA's pool
+        # ``wrapper.target_connection`` and await it through the
+        # ``await_only`` greenlet bridge. A failure -> return False so SA's pool
         # recycles the connection. Adopts AWS PR #1245 for the async PG
         # dialect (AWS ships sync MySQL only).
         adapted = dbapi_connection
         wrapper = getattr(adapted, "driver_connection", adapted)
         native = getattr(wrapper, "target_connection", wrapper)
         try:
-            adapted.await_(native.execute("SELECT 1"))
+            await_only(native.execute("SELECT 1"))
             return True
         except Exception:
             return False

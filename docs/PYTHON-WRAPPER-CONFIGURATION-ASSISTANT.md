@@ -592,7 +592,7 @@ The asyncio API, async SQLAlchemy and Aurora Global Database support
    from `aws_advanced_python_wrapper.aio`, the helper modules
    `aws_advanced_python_wrapper.aio.psycopg` and
    `aws_advanced_python_wrapper.aio.aiomysql`, or async SQLAlchemy with
-   `create_async_engine` (install `"sqlalchemy[asyncio]>=2.0,<2.1"`).
+   `create_async_engine` (install `"sqlalchemy[asyncio]>=2.0.49,<2.2"`).
    Every call is awaited, including cursor methods, `set_autocommit`
    and `set_read_only`.
 3. **Does it run on Windows?** psycopg async refuses the default Windows
@@ -731,9 +731,9 @@ Facts to state when you give these commands:
   `create_async_engine("postgresql+aws_wrapper_psycopg://...")` raises
   `ImportError` in 3.2.0. Django must be 3.2 or later.
 - The internal connection pool (§3.17) is built on SQLAlchemy, so it
-  also needs `pip install "SQLAlchemy>=2.0,<2.1"`, even in an application
+  also needs `pip install "SQLAlchemy>=2.0.49,<2.2"`, even in an application
   that does not use the SQLAlchemy ORM.
-- Async SQLAlchemy needs `pip install "sqlalchemy[asyncio]>=2.0,<2.1"`,
+- Async SQLAlchemy needs `pip install "sqlalchemy[asyncio]>=2.0.49,<2.2"`,
   which includes `greenlet`.
 - The async `federated_auth` and `okta` plugins need `pip install aiohttp`.
   The sync versions of those plugins use `requests`, which is already a
@@ -1092,7 +1092,7 @@ For Aurora MySQL, the URL is
 with `?wrapper_dialect=aurora-mysql&wrapper_plugins=failover_v2`. The
 `aiomysql` driver supports `host_monitoring_v2`, so it may be added.
 
-Install `"sqlalchemy[asyncio]>=2.0,<2.1"` and the async driver (§3.1).
+Install `"sqlalchemy[asyncio]>=2.0.49,<2.2"` and the async driver (§3.1).
 Failover errors arrive as `OperationalError`, as in the sync case.
 Read/write splitting is not supported here either.
 
@@ -4062,8 +4062,9 @@ Recipe §3.5 has a full example. Facts to state:
 ### 15.3 SQLAlchemy (sync)
 
 **Dialects.** The wrapper registers SQLAlchemy dialects through entry
-points. Use SQLAlchemy 2.0.x (`pip install "SQLAlchemy>=2.0,<2.1"`). It
-is not a dependency of the wrapper, so install it separately.
+points. Use SQLAlchemy 2.0.49 or later, or 2.1
+(`pip install "SQLAlchemy>=2.0.49,<2.2"`). It is not a dependency of
+the wrapper, so install it separately.
 
 | URL scheme | Dialect class (in `aws_advanced_python_wrapper.sqlalchemy_dialects`) | Driver | Mode |
 |---|---|---|---|
@@ -4213,7 +4214,7 @@ must fail with an error rather than fall back to the writer.
 
 Recipe §3.7 has the full example. Facts to state:
 
-- Install `"sqlalchemy[asyncio]>=2.0,<2.1"` (it includes `greenlet`) and
+- Install `"sqlalchemy[asyncio]>=2.0.49,<2.2"` (it includes `greenlet`) and
   the async driver: `psycopg` for PostgreSQL, `aiomysql` for MySQL.
 - PostgreSQL uses the same URL for sync and async:
   `create_async_engine("postgresql+aws_wrapper_psycopg://...")` selects the
